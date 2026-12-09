@@ -1,14 +1,14 @@
-/* The two check-in cards in "How you've been" (Figma 51:294). Side by side from 721px, stacked on
-   phones. The chip and the section title come from wellbeing.css. */
+/* The check-in cards in "How you've been" (Figma 51:294, face check 470:2158). As many side by side as
+   fit (two, or three with the face check, from about 800px wide), stacked on phones. The chip and the
+   section title come from wellbeing.css. */
 @layer pages {
   .wellbeing-checkins {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
     gap: var(--space-5);
   }
   @media (max-width: 720px) {
     .wellbeing-checkins {
-      grid-template-columns: minmax(0, 1fr);
       gap: var(--space-4);
     }
   }
@@ -65,6 +65,30 @@
     font: 600 var(--text-xl) / 28px var(--font-ui);
     color: var(--text-primary);
     overflow-wrap: anywhere;
+  }
+
+  .wellbeing-checkin__body {
+    margin: 0;
+    font: 400 var(--text-sm) / 20px var(--font-ui);
+    color: var(--text-secondary);
+  }
+
+  /* The face check's last readings: five short bars, the newest in the accent. */
+  .wellbeing-face__bars {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-end;
+    gap: 6px;
+    height: 40px;
+  }
+  .wellbeing-face__bar {
+    width: 14px;
+    height: var(--bar);
+    border-radius: var(--radius-sm);
+    background: var(--accent-soft);
+  }
+  .wellbeing-face__bar[data-latest] {
+    background: var(--accent);
   }
 
   /* The history line: oldest to latest, in the accent. */

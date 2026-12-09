@@ -119,6 +119,9 @@
     color: var(--text-primary);
     font: 500 var(--text-sm) / var(--text-sm-lh) var(--font-ui);
   }
+  .settings-row__text > p {
+    margin: 0;
+  }
   .settings-row__hint {
     color: var(--text-secondary);
     font: 400 var(--text-sm) / var(--text-sm-lh) var(--font-ui);

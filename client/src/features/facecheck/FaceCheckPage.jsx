@@ -1,0 +1,140 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Button } from "@/shared/ui";
+import { giveFaceConsent } from "@/shared/api/face";
+import { useAuth } from "@/pages/authentication/AuthContext";
+import usePageTitle from "@/app/usePageTitle";
+import { isCheckInKind } from "@/features/checkin/questionnaires";
+import "@/features/checkin/checkin.css";
+import "./facecheck.css";
+import { cameraPermission } from "./cameraPermission";
+import CameraPreview from "./CameraPreview";
+import { CaptureBody, CaptureHeading } from "./CaptureScreen";
+import ConsentScreen from "./ConsentScreen";
+import FailureScreen from "./FailureScreen";
+import LoadingScreen from "./LoadingScreen";
+import PermissionScreen from "./PermissionScreen";
+import ResultScreen from "./ResultScreen";
+import useFaceCheck from "./useFaceCheck";
+import useHasCamera from "./useHasCamera";
+
+const HOME = "/wellbeing";
+const WORKING = ["starting", "loading"];
+
+// The check-in the face check followed, from the link (?kind=pss&id=...) and the score the check-in
+// result sent along. Anything that isn't a real kind and an id means no link.
+function useCheckInLink() {
+  const [params] = useSearchParams();
+  const { state } = useLocation();
+  const kind = params.get("kind");
+  const id = params.get("id");
+  if (!isCheckInKind(kind) || !id) return null;
+  return { kind, id, score: typeof state?.score === "number" ? state.score : null };
+}
+
+// /wellbeing/face-check (Figma 469:1756 to 469:2742): consent the first time, then the camera, the
+// 20 second check and the result. It saves nothing on any failure. The camera is only ever on inside
+// useFaceCheck, which turns it off on leaving, so Exit, Esc and every route change are safe.
+export default function FaceCheckPage() {
+  usePageTitle("Face check");
+  const navigate = useNavigate();
+  const from = useLocation().state?.from;
+  const checkIn = useCheckInLink();
+  const { userData, getUserData } = useAuth();
+  const camera = useHasCamera();
+  const check = useFaceCheck();
+  const { status, start, stop } = check;
+  const [consenting, setConsenting] = useState(false);
+  const [consentError, setConsentError] = useState("");
+  const autoStarted = useRef(false);
+
+  const hasConsent = Boolean(userData?.faceConsentAt);
+  const idle = status === "idle";
+  const sampling = status === "sampling";
+
+  // Back to the page the student came from, or Wellbeing when they opened the link directly.
+  const leave = useCallback(() => {
+    navigate(typeof from === "string" && from.startsWith("/") ? from : HOME, { replace: true });
+  }, [navigate, from]);
+
+  // Esc leaves, as Exit does, except on the result: a stray key shouldn't throw a reading away.
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key === "Escape" && status !== "done") leave();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [leave, status]);
+
+  // A browser that already allows this site's camera goes straight to the check: the explainer is for
+  // the first time. Only once per visit, so Cancel and Stop don't start it again.
+  const canAutoStart = hasConsent && camera === true && idle;
+  useEffect(() => {
+    if (!canAutoStart || autoStarted.current) return undefined;
+    let live = true;
+    cameraPermission().then((permission) => {
+      if (live && permission === "granted" && !autoStarted.current) {
+        autoStarted.current = true;
+        start();
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [canAutoStart, start]);
+
+  const turnOn = async () => {
+    setConsenting(true);
+    setConsentError("");
+    const { error } = await giveFaceConsent();
+    if (!error) await getUserData();
+    setConsenting(false);
+    if (error) setConsentError(error);
+  };
+
+  // Which screen is up. `head` is the one screen with words above the picture; the rest is all `body`.
+  let screen = "wait";
+  let head = null;
+  let body = null;
+  if (camera === false && idle) {
+    screen = "no-camera";
+    body = <FailureScreen failure="no-camera" backLabel="Back to Wellbeing" onLeave={leave} />;
+  } else if (camera === null || userData === null) {
+    screen = "wait";
+  } else if (status === "done") {
+    screen = "result";
+    body = <ResultScreen reading={check.reading} checkIn={checkIn} onLeave={leave} />;
+  } else if (status === "failed") {
+    screen = `failed-${check.failure}`;
+    body = <FailureScreen failure={check.failure} backLabel="Back to Wellbeing" onRetry={start} onLeave={leave} />;
+  } else if (WORKING.includes(status)) {
+    screen = "loading";
+    body = <LoadingScreen asking={status === "starting"} onCancel={stop} />;
+  } else if (sampling) {
+    screen = "capture";
+    head = <CaptureHeading />;
+    body = <CaptureBody progress={check.progress} hint={check.hint} onStop={stop} />;
+  } else if (!hasConsent) {
+    screen = "consent";
+    body = <ConsentScreen busy={consenting} error={consentError} onTurnOn={turnOn} onNotNow={leave} />;
+  } else {
+    screen = "permission";
+    body = <PermissionScreen onStart={start} onNotNow={leave} />;
+  }
+
+  return (
+    <div className="checkin">
+      <header className="checkin-top">
+        <Button variant="ghost" onClick={leave}>Exit</Button>
+        <span className="checkin-top__label">Face check</span>
+      </header>
+      <div className="checkin-main">
+        <div className="checkin-column fc-column">
+          {head && <div className="fc-screen">{head}</div>}
+          <CameraPreview videoRef={check.videoRef} live={sampling} />
+          {body && <div className="fc-screen" key={screen}>{body}</div>}
+        </div>
+      </div>
+    </div>
+  );
+}

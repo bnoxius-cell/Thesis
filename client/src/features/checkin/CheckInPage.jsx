@@ -14,7 +14,7 @@ function CheckInFlow({ questionnaire }) {
   const navigate = useNavigate();
   const from = useLocation().state?.from;
   const flow = useCheckIn(questionnaire.kind);
-  const { step, answers, saving, error, score } = flow;
+  const { step, answers, saving, error, score, savedId } = flow;
   const saved = score !== null;
   usePageTitle(`${questionnaire.name} check-in`);
 
@@ -39,7 +39,7 @@ function CheckInFlow({ questionnaire }) {
         <span className="checkin-top__label">{questionnaire.name} check-in</span>
       </header>
       <div className="checkin-main">
-        {saved && <CheckInResult questionnaire={questionnaire} score={score} />}
+        {saved && <CheckInResult questionnaire={questionnaire} score={score} savedId={savedId} />}
         {!saved && step === -1 && <CheckInIntro questionnaire={questionnaire} onStart={flow.start} onExit={exit} />}
         {!saved && step >= 0 && (
           <CheckInQuestion

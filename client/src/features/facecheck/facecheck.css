@@ -1,0 +1,293 @@
+/* The face check page (Figma 469:1756 to 469:2742, phone 469:1972 to 469:2840). It is a check-in style
+   focus screen, so the page, the column, the headings and the buttons come from checkin.css; this is
+   what is only here: the camera picture, the countdown, the result card and the small pieces. Tokens only. */
+@layer pages {
+  .fc-column {
+    max-width: 560px;
+  }
+  /* One screen is a column of its own, so a screen change fades in as one piece. */
+  .fc-screen {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    min-width: 0;
+    animation: page-in var(--dur-3) var(--ease-out) backwards;
+  }
+  @media (max-width: 720px) {
+    .fc-column,
+    .fc-screen {
+      gap: var(--space-4);
+    }
+  }
+
+  /* ---- Icon chip tones and the wait ---- */
+  .fc-icon--watch {
+    background: var(--watch-soft);
+    color: var(--watch);
+  }
+  .fc-icon--spin svg {
+    animation: fc-turn 2.4s linear infinite;
+  }
+  @keyframes fc-turn {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  /* A bar with no known length: a short fill slides back and forth. With reduced motion it sits still. */
+  .fc-wait {
+    height: 8px;
+    overflow: hidden;
+    border-radius: var(--radius-pill);
+    background: var(--progress-track);
+  }
+  .fc-wait__fill {
+    display: block;
+    width: 40%;
+    height: 100%;
+    border-radius: var(--radius-pill);
+    background: var(--accent);
+    animation: fc-slide 1.4s var(--ease-out) infinite alternate;
+  }
+  @keyframes fc-slide {
+    to {
+      transform: translateX(150%);
+    }
+  }
+
+  /* ---- The consent tick: a whole bordered row is the tap target ---- */
+  .fc-agree {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-3);
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 56px;
+    margin: 0;
+    padding: var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    font: 400 var(--text-md) / 24px var(--font-ui);
+    color: var(--text-primary);
+    cursor: pointer;
+  }
+  .fc-agree input {
+    width: 24px;
+    height: 24px;
+    margin: 0;
+  }
+
+  /* ---- The camera picture ---- */
+  /* The stage stays dark and its marks white in light and dark mode: it is a picture, not a surface. */
+  .fc-preview {
+    --stage-ink: #fff;
+    position: relative;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 480px;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border-radius: var(--radius-xl);
+    background: var(--overlay-media);
+  }
+  /* Before and after the check the picture is a one pixel video nobody sees. It has to stay a real,
+     playing video (not display: none), because the check starts from a tap and reads frames from it. */
+  .fc-preview--standby {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0.01;
+    pointer-events: none;
+  }
+  .fc-preview__video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1); /* mirrored, like a mirror */
+  }
+  .fc-preview__guide {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 40%;
+    aspect-ratio: 190 / 256;
+    transform: translate(-50%, -50%);
+    border: 2px dashed var(--stage-ink);
+    border-radius: 50%;
+    opacity: 0.9;
+  }
+  .fc-preview__tag {
+    position: absolute;
+    top: var(--space-3);
+    left: var(--space-3);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: calc(100% - 2 * var(--space-3));
+    padding: var(--space-1) 10px;
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    font: 400 var(--text-xs) / 18px var(--font-ui);
+    color: var(--text-primary);
+  }
+  .fc-preview__dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: var(--radius-pill);
+    background: var(--good);
+  }
+  @media (max-width: 720px) {
+    .fc-preview {
+      max-width: none;
+      aspect-ratio: auto;
+      height: 300px;
+    }
+    .fc-preview--standby {
+      height: 1px;
+    }
+  }
+
+  /* ---- While the check runs ---- */
+  .fc-progress {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .fc-progress__row {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    font: 500 var(--text-sm) / 20px var(--font-ui);
+    color: var(--text-primary);
+  }
+  .fc-progress__row span:last-child {
+    color: var(--text-secondary);
+  }
+  .fc-hint {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--accent-soft);
+    font: 400 var(--text-sm) / 20px var(--font-ui);
+    color: var(--text-primary);
+    transition: background-color var(--dur-2) var(--ease-out);
+  }
+  .fc-hint svg {
+    flex: none;
+    color: var(--accent);
+  }
+  .fc-hint--watch {
+    background: var(--watch-soft);
+  }
+  .fc-hint--watch svg {
+    color: var(--watch);
+  }
+
+  /* ---- Blocked camera ---- */
+  .fc-steps {
+    margin: 0;
+    padding-left: var(--space-5);
+    font: 400 var(--text-md) / 24px var(--font-ui);
+    color: var(--text-secondary);
+  }
+
+  /* ---- The result ---- */
+  .fc-side {
+    box-shadow: none;
+  }
+  .fc-side__part {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+  .fc-side__label {
+    margin: 0;
+    font: 600 var(--text-xs) / 16px var(--font-ui);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .fc-side__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+  }
+  .fc-side__headline,
+  .fc-estimate__headline {
+    margin: 0;
+    font: 600 var(--text-lg) / 26px var(--font-ui);
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+  }
+  .fc-side__divider {
+    width: 100%;
+    height: 1px;
+    margin: 0;
+    border: 0;
+    background: var(--border);
+  }
+  .fc-estimate__note {
+    margin: 0;
+    font: 400 var(--text-sm) / 20px var(--font-ui);
+    color: var(--text-secondary);
+  }
+  /* Three steps, relaxed to tense, this reading filled. Shown in words, so colour is never the only cue. */
+  .fc-scale {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .fc-scale__step {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-2);
+    border-radius: var(--radius-pill);
+    background: var(--surface-2);
+    font: 400 var(--text-xs) / 18px var(--font-ui);
+    color: var(--text-secondary);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .fc-scale__step[aria-current="true"] {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .fc-differ {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--accent-soft);
+  }
+  .fc-differ svg {
+    flex: none;
+    color: var(--accent);
+  }
+  .fc-differ__title,
+  .fc-differ__body {
+    margin: 0;
+    font: 400 var(--text-sm) / 20px var(--font-ui);
+    color: var(--text-secondary);
+  }
+  .fc-differ__title {
+    margin-bottom: var(--space-1);
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+}

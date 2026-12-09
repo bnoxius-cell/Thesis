@@ -1,0 +1,24 @@
+import { del, get, post } from "./http";
+
+// The consent text the student agrees to on the face check's first screen. It must match
+// FACE_CONSENT_VERSION in server/utils/faceCheck.js: the server refuses any other version, so bump both
+// together when that text changes.
+export const FACE_CONSENT_VERSION = "2026-12-09";
+
+// Turns the face check on. Answers { data: { faceConsentAt } } or { error }.
+export const giveFaceConsent = () => post("/api/face/consent", { version: FACE_CONSENT_VERSION });
+
+// Turns it off and deletes every reading. Answers { data: { deleted } } or { error }.
+export const withdrawFaceConsent = () => del("/api/face/consent");
+
+// Saves one reading's numbers ({ tension, blinkPerMin, quality, modelVersion } from useFaceCheck),
+// optionally linked to the check-in it followed ({ kind: "pss" | "who", id }). Nothing else is ever
+// sent: no picture, no landmarks. Answers { data: { reading } } or { error } (403 without consent,
+// 429 past the daily limit, with a plain message either way).
+export const saveFaceReading = (reading, checkIn = null) => post("/api/face/readings", { ...reading, checkIn });
+
+// The student's own readings, newest first: { data: { readings: [{ tension, blinkPerMin, quality, createdAt }] } }.
+export const fetchFaceReadings = (limit = 20) => get(`/api/face/readings?limit=${limit}`);
+
+// Deletes every reading and leaves the face check on. Answers { data: { deleted } } or { error }.
+export const deleteFaceReadings = () => del("/api/face/readings");
