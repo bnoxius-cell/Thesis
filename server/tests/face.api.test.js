@@ -71,12 +71,14 @@ describe('POST /api/face/consent', () => {
 
         const { userData } = (await request(app).get('/api/user/data').set('Cookie', cookieOf(student))).body;
         expect(new Date(userData.faceConsentAt).getTime()).toBe(saved.faceConsentAt.getTime());
+        expect(userData.faceConsentVersion).toBe(FACE_CONSENT_VERSION);
     });
 
     test('getUserData shows null when it is off', async () => {
         const student = await makeUser();
         const { userData } = (await request(app).get('/api/user/data').set('Cookie', cookieOf(student))).body;
         expect(userData.faceConsentAt).toBeNull();
+        expect(userData.faceConsentVersion).toBeNull();
     });
 
     test.each([

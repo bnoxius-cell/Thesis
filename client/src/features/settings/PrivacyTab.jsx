@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "@/pages/authentication/AuthContext";
 import { SUPPORT_EMAILS } from "@/pages/legal/legalContent";
+import FaceCheckGroup from "./FaceCheckGroup";
 import SettingsRow, { SettingsGroup } from "./SettingsRow";
 
 const formatDate = (value) => {
@@ -22,7 +23,7 @@ const ReadLink = ({ to, label }) => (
 );
 
 // Privacy (Figma 290:15766, phone 292:2270): the agreement with links to the real text, what other
-// students can see, and how to ask for the account to be deleted.
+// students can see, the optional face check, and how to ask for the account to be deleted.
 export default function PrivacyTab() {
   const { userData } = useAuth();
   const agreed = userData?.termsAcceptedAt ? formatDate(userData.termsAcceptedAt) : null;
@@ -41,6 +42,7 @@ export default function PrivacyTab() {
         <SettingsRow label="Name, picture, program and bio" hint="Friends and group members can see these." />
         <SettingsRow label="Never shared" hint="Your email and your check-in results stay private." />
       </SettingsGroup>
+      <FaceCheckGroup agreedOn={userData?.faceConsentAt ? formatDate(userData.faceConsentAt) : null} />
       {/* Interim: until the server can delete an account, ask by email. The Delete my account row replaces this one. */}
       <SettingsGroup title="Delete your account">
         <SettingsRow

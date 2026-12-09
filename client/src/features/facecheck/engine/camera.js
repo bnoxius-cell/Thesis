@@ -26,17 +26,10 @@ export class CameraError extends Error {
 
 const canAsk = () => typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
 
-// Whether to offer the face check at all. Browsers list cameras before permission (without names);
-// if listing fails, say yes and let opening the camera give the real answer.
-export async function hasCamera() {
-  if (!canAsk()) return false;
-  try {
-    const devices = await navigator.mediaDevices.enumerateDevices();
-    return devices.some((device) => device.kind === "videoinput");
-  } catch {
-    return true;
-  }
-}
+// Whether to offer the face check at all: only when the browser has the camera API. Firefox and Safari
+// list no cameras until permission is given, so the device list can't tell "none" from "not asked yet".
+// A device that truly has no camera finds out when the check opens it, and says so ("no-camera").
+export const hasCamera = canAsk;
 
 export function stopCamera(stream) {
   stream?.getTracks().forEach((track) => track.stop());

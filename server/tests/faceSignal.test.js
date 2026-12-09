@@ -1,8 +1,9 @@
-import { describe, test, expect } from 'vitest';
+import { describe, test, expect, vi } from 'vitest';
 import {
     FACE_MODEL_VERSION, MIN_LUMA, USUAL_BAND,
     compareToUsual, countBlinks, expressionTension, eyeAspectRatio, isTooSlow, liveHint, summarize,
 } from '@/features/facecheck/engine/faceSignal.js';
+import { sampleFace } from '@/features/facecheck/engine/sampler.js';
 import { meanLuma } from '@/features/facecheck/engine/brightness.js';
 import { FACE_MODEL_VERSIONS, readingFrom } from '../utils/faceCheck.js';
 
@@ -173,5 +174,33 @@ describe('meanLuma', () => {
         expect(meanLuma(new Uint8ClampedArray([0, 0, 0, 255, 0, 0, 0, 255]))).toBe(0);
         expect(meanLuma(new Uint8ClampedArray([255, 255, 255, 255]))).toBeCloseTo(255);
         expect(meanLuma(new Uint8ClampedArray([]))).toBe(0);
+    });
+});
+
+describe('sampleFace', () => {
+    // A phone's first inference can take seconds (shader compile). It must not count as a slow device.
+    test('a slow first inference is not a slow device', async () => {
+        vi.useFakeTimers();
+        try {
+            let calls = 0;
+            const detect = async () => {
+                calls += 1;
+                if (calls === 1) await new Promise((resolve) => setTimeout(resolve, 2500));
+                return { expressions: NEUTRAL, eyeOpenness: OPEN };
+            };
+            const pending = sampleFace({
+                video: {},
+                detect,
+                readLuma: () => LIGHT,
+                durationMs: 5000,
+                signal: new AbortController().signal,
+            });
+            await vi.advanceTimersByTimeAsync(10_000);
+            const result = await pending;
+            expect(result.failure).toBeUndefined();
+            expect(result.reading.quality).toBe(1);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });

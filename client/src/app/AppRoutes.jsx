@@ -29,6 +29,7 @@ const NotificationsPage = lazy(() => import("@/features/notifications/Notificati
 const SettingsPage = lazy(() => import("@/features/settings/SettingsPage"));
 const WellbeingPage = lazy(() => import("@/features/wellbeing/WellbeingPage"));
 const CheckInPage = lazy(() => import("@/features/checkin/CheckInPage"));
+const FaceCheckPage = lazy(() => import("@/features/facecheck/FaceCheckPage"));
 const AdminPage = lazy(() => import("@/features/admin/AdminPage"));
 // Development-only specimen of the shared primitives, and live face check numbers for tuning.
 const UiSpecimen = import.meta.env.DEV ? lazy(() => import("./dev/UiSpecimen")) : null;
@@ -107,6 +108,7 @@ export default function AppRoutes() {
           <Route path="/study/reviewers/:reviewerId/practice" element={<PracticePage />} />
           <Route path="/study/flashcards/review" element={<FlashcardReviewPage />} />
           <Route path="/wellbeing/check-in/:kind" element={<CheckInPage />} />
+          <Route path="/wellbeing/face-check" element={<FaceCheckPage />} />
         </Route>
       </Route>
     </Routes>
