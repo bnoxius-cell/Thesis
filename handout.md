@@ -2,6 +2,13 @@
 
 Main session: read this first after a `/clear` (state and rules), then `roadmap.md` (the ordered open work) and `next-prompt.md` (the single next task, if it exists). Subagents skip all three unless the brief says otherwise. Rules are in `CLAUDE.md`, feature notes in `.claude/docs/`. History: `.claude/docs/archive/2026-11-13/handout.md` and `.claude/docs/archive/2026-11-14/handout.md` (the long per-day log).
 
+## LATEST (2026-12-09, panel revisions; read this first)
+- Owner order: build ALL of `.claude/docs/plans/42-panel-revisions-plan.md` batch by batch (R1 face signal, R2 progress graphs, R3 rename, R4 admin, R5 honesty gate, plus T1 check-in timing, extras, and account deletion plan 41 unpaused). Everything else stays pushed back. Plan section 9 has every owner answer. Roadmap top section mirrors it.
+- Branch `feature/admin-stats-server`: A1 built (cfffc60), code-reviewer said Fix first (two privacy holes), fix round running on builder-opus (agent a24ca159a70b8b3fe). After it reports: read diff, `npm test`, merge to `main` and push, then AD1 account deletion server, A2 dashboard (needs Figma sitting 1), P1, P2, L1, H1, H2, F1 to F3, T1, N1, L2, extras. Tag `pre-plan-42` pushed.
+- Owner answers: face tech face-api.js (must tell stressed vs happy; it is an estimate from expression probabilities), face check optional after each check-in plus Wellbeing card, admins = team's verified emails in `ADMIN_EMAILS` (excluded from stats), name still undecided (ask before N1), all planner defaults approved.
+- Ping the owner on mobile (AskUserQuestion, short) at 200k context and stop. At 160k save state here and ping.
+- Do not touch: nothing to `production` between H1 and L2; the owner pushes.
+
 ## LATEST (2026-11-19, P7 and C1 merged, C3 building; read this first)
 - MERGED to `main` and pushed (NOT on `production`): P7a per-day class times when adding (4891dac, AM/PM 320px fix e1b46b4), P7c "How big is it?" task size, P7d Tonight card bedtime field (all tester-passed), and plan 34 C1 (class time form leftovers: editor read-only subject, "Not in your subjects" plus "Make it a subject" in the details window, `withLook` by subject id; builder only, no tester). 2045 server tests pass.
 - PRODUCTION: owner pushed `production` = f616be0 (P7, C1, C3) BEFORE the What's new note existed. Note `2026-11-19.js` is now on `main` (branch `chore/whats-new-r4`): owner must push again: `! git branch -f production main && git push origin production`. Next after /clear: tell Claude "do C2 then covers" (build only, no testers), or P7b.
