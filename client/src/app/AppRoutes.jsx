@@ -5,6 +5,7 @@ import { useAuth } from "@/pages/authentication/AuthContext";
 import AppLayout from "./AppLayout";
 import FocusLayout from "./FocusLayout";
 import PublicLayout from "./PublicLayout";
+import RequireAdmin from "./RequireAdmin";
 import RequireAuth from "./RequireAuth";
 import NotFound from "./NotFound";
 import RedirectTo from "./RedirectTo";
@@ -28,6 +29,7 @@ const NotificationsPage = lazy(() => import("@/features/notifications/Notificati
 const SettingsPage = lazy(() => import("@/features/settings/SettingsPage"));
 const WellbeingPage = lazy(() => import("@/features/wellbeing/WellbeingPage"));
 const CheckInPage = lazy(() => import("@/features/checkin/CheckInPage"));
+const AdminPage = lazy(() => import("@/features/admin/AdminPage"));
 // Development-only specimen of the shared primitives.
 const UiSpecimen = import.meta.env.DEV ? lazy(() => import("./dev/UiSpecimen")) : null;
 
@@ -93,6 +95,9 @@ export default function AppRoutes() {
           <Route path="/me/help" element={<RedirectTo to="/settings/help" />} />
           <Route path="/whats-new" element={<RedirectTo to="/settings/whats-new" />} />
           <Route path="/notifications" element={<NotificationsPage />} />
+          <Route element={<RequireAdmin />}>
+            <Route path="/admin" element={<AdminPage />} />
+          </Route>
         </Route>
         <Route element={<FocusLayout />}>
           <Route path="/study/reviewers/:reviewerId/practice" element={<PracticePage />} />

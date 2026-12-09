@@ -1,12 +1,12 @@
-import { Compass, LifeBuoy, LogOut, MessageSquarePlus, Settings, Sparkles, User } from "lucide-react";
+import { ChartColumn, Compass, LifeBuoy, LogOut, MessageSquarePlus, Settings, Sparkles, User } from "lucide-react";
 import { useAuth } from "@/pages/authentication/AuthContext";
-import { Avatar, Badge, Menu, MenuDivider, MenuItem } from "@/shared/ui";
+import { Avatar, Badge, Chip, Menu, MenuDivider, MenuItem } from "@/shared/ui";
 import useFeedback from "@/features/feedback/useFeedback";
 import useWhatsNew from "@/features/whats-new/useWhatsNew";
 
 // The student's menu in the page header (Figma 20:68): who is signed in, then Profile, Settings,
-// Help and contacts, Send feedback, Take the tour (replays the welcome tour), What's new and Log out. Log out is a
-// plain row, not red: signing out is not a danger.
+// Help and contacts, Send feedback, Take the tour (replays the welcome tour), What's new, Admin (an admin account
+// only, Figma 460:4645) and Log out. Log out is a plain row, not red: signing out is not a danger.
 // Focus returns to the picture when the menu closes by keyboard.
 export default function AvatarMenu() {
   const { userData, logout } = useAuth();
@@ -42,6 +42,14 @@ export default function AvatarMenu() {
         What's new
         {hasUnseen && <Badge dot />}
       </MenuItem>
+      {userData?.isAdmin && (
+        <MenuItem to="/admin" icon={ChartColumn}>
+          <span className="shell-menu__admin">
+            Admin
+            <Chip tone="neutral">Admins only</Chip>
+          </span>
+        </MenuItem>
+      )}
       <MenuDivider />
       <MenuItem icon={LogOut} onSelect={() => logout()}>Log out</MenuItem>
     </Menu>
