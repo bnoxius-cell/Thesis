@@ -9,7 +9,7 @@ import feedbackModel from '../models/feedbackModel.js';
 import workloadSnapshotModel from '../models/workloadSnapshotModel.js';
 import faceReadingModel from '../models/faceReadingModel.js';
 import { PSSResponse, WHOResponse } from '../models/Survey.js';
-import { adminEmails } from './adminAccess.js';
+import { adminConditions, ADMIN_EMAIL_COLLATION } from './adminAccess.js';
 import { manilaDay, manilaWeek, manilaStart } from './activity.js';
 import { addDaysIso } from './weekOverview.js';
 import { RULES, daysBetween, directionOf } from './progress.js';
@@ -149,8 +149,8 @@ const effectiveness = async (excludeIds, currentWeek) => {
 // case: older accounts may have stored theirs with capitals.
 const excludedIds = async () => {
     const left = await userModel
-        .find({ $or: [{ isAccountVerified: { $ne: true } }, { email: { $in: adminEmails() } }] })
-        .collation({ locale: 'en', strength: 2 })
+        .find({ $or: [{ isAccountVerified: { $ne: true } }, ...adminConditions()] })
+        .collation(ADMIN_EMAIL_COLLATION)
         .select('_id')
         .lean();
     return left.map(({ _id }) => _id);
@@ -169,11 +169,11 @@ export const overview = async ({ range, now = new Date() }) => {
     const currentWeek = weeks.at(-1);
     const excludeIds = await excludedIds();
     const span = { since: manilaStart(weeks[0]), excludeIds };
-    const notAdmin = { email: { $nin: adminEmails() } };
+    const notAdmin = { $nor: adminConditions() };
 
     const [people, verified, dayStats, weekStats, signUps, pss, who, load, effect, ...usage] = await Promise.all([
         // The only numbers that count unverified accounts: how many signed up, and how many of them verified.
-        userModel.countDocuments(notAdmin).collation({ locale: 'en', strength: 2 }),
+        userModel.countDocuments(notAdmin).collation(ADMIN_EMAIL_COLLATION),
         userModel.countDocuments({ _id: { $nin: excludeIds } }),
         statsByKey('day', days),
         statsByKey('week', weeks),

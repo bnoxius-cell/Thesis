@@ -22,6 +22,7 @@ import fileFolderModel from '../models/fileFolderModel.js';
 import fileUserDayModel from '../models/fileUserDayModel.js';
 import workloadSnapshotModel from '../models/workloadSnapshotModel.js';
 import faceReadingModel from '../models/faceReadingModel.js';
+import adminChangeModel from '../models/adminChangeModel.js';
 import { PSSResponse, WHOResponse } from '../models/Survey.js';
 import { removeFiles } from './storedFiles.js';
 
@@ -56,6 +57,8 @@ export const USER_DATA = [
     { model: fileUserDayModel, field: 'user', how: 'delete' },
     { model: workloadSnapshotModel, field: 'user', how: 'delete' },
     { model: faceReadingModel, field: 'user', how: 'delete' },
+    // Admin access given to or taken from them.
+    { model: adminChangeModel, field: 'target', how: 'delete' },
     // A member's own choices over a shared timetable (follow, hide, customize).
     { model: classChoiceModel, field: 'user', how: 'delete' },
     // Their own proposals to change a shared class.
@@ -67,6 +70,8 @@ export const USER_DATA = [
 
     // The editor who decided someone else's proposal.
     { model: classProposalModel, field: 'decidedBy', how: 'clear' },
+    // Admin access they gave or took from someone else: the record stays, without them.
+    { model: adminChangeModel, field: 'actor', how: 'clear' },
     // The template stays so groupmates can still add the task from an old message.
     { model: taskShareModel, field: 'createdBy', how: 'clear' },
     // Messages stay for the group, without a sender.

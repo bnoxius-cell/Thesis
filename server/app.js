@@ -78,7 +78,7 @@ app.use('/api/flashcards', flashcardRouter);
 app.use('/api/feedback', feedbackRouter);
 app.use('/api/progress', progressRouter);
 app.use('/api/face', faceRouter);
-// Admin only (verified accounts in ADMIN_EMAILS); everyone else gets a 404.
+// Admin only (utils/adminAccess.js); everyone else gets a 404.
 app.use('/api/admin', adminRouter);
 
 export default app;
