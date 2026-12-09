@@ -6,11 +6,14 @@ import app from '../app.js';
 import userModel from '../models/userModel.js';
 import taskModel from '../models/taskModel.js';
 import activityStatModel from '../models/activityStatModel.js';
+import workloadSnapshotModel from '../models/workloadSnapshotModel.js';
 import { PSSResponse, WHOResponse } from '../models/Survey.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import { adminEmails, isAdminUser } from '../utils/adminAccess.js';
-import { checkinTrend, MIN_GROUP, USAGE_SOURCES } from '../utils/adminStats.js';
-import { manilaDay, manilaStart } from '../utils/activity.js';
+import { checkinTrend, effectivenessOf, EFFECT_MIN_DAYS, MIN_GROUP, USAGE_SOURCES } from '../utils/adminStats.js';
+import { RULES } from '../utils/progress.js';
+import { manilaDay, manilaStart, manilaWeek } from '../utils/activity.js';
+import { addDaysIso } from '../utils/weekOverview.js';
 import { verifyGoogleIdToken } from '../utils/googleAuth.js';
 
 vi.mock('../utils/emailService.js', () => ({
@@ -51,6 +54,9 @@ const getOverview = (user, query = '') => {
 // Seven days back is always inside last week, which is finished.
 const LAST_WEEK = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 const checkIn = (Model, user, score, createdAt = new Date()) => Model.create({ user: user._id, score, responses: [1, 1, 1, 1, 1], createdAt });
+const MONTHS_AGO = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000);
+const TEN_DAYS_AGO = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
+const snapshot = (user, loadScore, date = new Date()) => workloadSnapshotModel.create({ user: user._id, day: manilaDay(date), score: loadScore, loadScore });
 
 describe('admin access', () => {
     test('reads the list without regard to spaces, case or empty entries', () => {
@@ -131,6 +137,10 @@ describe('admin overview', () => {
             checkIn(PSSResponse, student, 10 + i),
             checkIn(WHOResponse, student, 50 + i),
             taskModel.create({ title: 'Essay', dueDate: new Date(), owner: student._id, isCompleted: true, completedAt: new Date() }),
+            snapshot(student, 60 + i, LAST_WEEK),
+            snapshot(student, 40 + i),
+            checkIn(PSSResponse, student, 20 + i, MONTHS_AGO),
+            snapshot(student, 70 + i, MONTHS_AGO),
         ]));
         await Promise.all(students.map((student) => request(app).get('/api/user/data').set('Cookie', cookieOf(student))));
 
@@ -258,6 +268,91 @@ describe('admin overview', () => {
         expect(daily.at(-1)).toMatchObject({ activeUsers: 1, signIns: 1 });
         expect(totals).toMatchObject({ activeToday: 1, activeThisWeek: 1 });
         expect(await activityStatModel.countDocuments()).toBe(2);
+    });
+});
+
+describe('workload and effectiveness', () => {
+    test('a finished week shows the average workload from MIN_GROUP people, each person counted once', async () => {
+        const admin = await makeAdmin();
+        const [one, two, three] = await Promise.all([makeUser(), makeUser(), makeUser()]);
+        // Noon on last week's Monday and Tuesday in Manila.
+        const monday = new Date(manilaStart(addDaysIso(manilaWeek(), -7)).getTime() + 12 * 60 * 60 * 1000);
+        const tuesday = new Date(monday.getTime() + 24 * 60 * 60 * 1000);
+        await Promise.all([snapshot(one, 40, monday), snapshot(one, 60, tuesday), snapshot(two, 70, monday)]);
+        const lastWeek = async () => (await getOverview(admin)).body.weekly.at(-2).load;
+        expect(await lastWeek()).toEqual({ people: 2, average: null });
+
+        await snapshot(three, 30, tuesday);
+        // Per person: 50, 70 and 30.
+        expect(await lastWeek()).toEqual({ people: 3, average: 50 });
+    });
+
+    test('the week in progress never shows an average workload', async () => {
+        const admin = await makeAdmin();
+        const students = await Promise.all([makeUser(), makeUser(), makeUser()]);
+        await Promise.all(students.map((student, i) => snapshot(student, 50 + i)));
+        expect((await getOverview(admin)).body.weekly.at(-1).load).toEqual({ people: 3, average: null });
+    });
+
+    test('admins and unverified accounts are left out of the workload', async () => {
+        const admin = await makeAdmin();
+        const [student, unverified] = await Promise.all([makeUser(), makeUser({ isAccountVerified: false })]);
+        await Promise.all([admin, student, unverified].map((user) => snapshot(user, 50, LAST_WEEK)));
+        expect((await getOverview(admin)).body.weekly.at(-2).load).toEqual({ people: 1, average: null });
+    });
+
+    test('effectiveness sends only n below MIN_GROUP people', async () => {
+        const admin = await makeAdmin();
+        const [one, two] = await Promise.all([makeUser(), makeUser()]);
+        await Promise.all([one, two].flatMap((student) => [checkIn(PSSResponse, student, 25, MONTHS_AGO), checkIn(PSSResponse, student, 15, LAST_WEEK)]));
+
+        const { effectiveness } = (await getOverview(admin)).body;
+        expect(effectiveness.pss).toEqual({ n: 2, meanChange: null, better: null, same: null, worse: null });
+        expect(effectiveness.who).toEqual({ n: 0, meanChange: null, better: null, same: null, worse: null });
+    });
+
+    test('effectiveness compares each person\'s first and latest result from MIN_GROUP people', async () => {
+        const admin = await makeAdmin();
+        const [one, two, three, recent, padded] = await Promise.all([makeUser(), makeUser(), makeUser(), makeUser(), makeUser({ isAccountVerified: false })]);
+        await Promise.all([
+            // 25 to 20 to 15: first vs latest is -10, better.
+            checkIn(PSSResponse, one, 25, MONTHS_AGO), checkIn(PSSResponse, one, 20, TEN_DAYS_AGO), checkIn(PSSResponse, one, 15, LAST_WEEK),
+            // +2, the same.
+            checkIn(PSSResponse, two, 18, MONTHS_AGO), checkIn(PSSResponse, two, 20, LAST_WEEK),
+            // +3, worse.
+            checkIn(PSSResponse, three, 10, MONTHS_AGO), checkIn(PSSResponse, three, 13, LAST_WEEK),
+            // Under 14 days apart and unverified: not counted.
+            checkIn(PSSResponse, recent, 30, TEN_DAYS_AGO), checkIn(PSSResponse, recent, 5, LAST_WEEK),
+            checkIn(PSSResponse, padded, 30, MONTHS_AGO), checkIn(PSSResponse, padded, 5, LAST_WEEK),
+            checkIn(PSSResponse, admin, 30, MONTHS_AGO), checkIn(PSSResponse, admin, 5, LAST_WEEK),
+            ...[one, two, three].flatMap((student, i) => [snapshot(student, 60, MONTHS_AGO), snapshot(student, 60 - 10 * i, LAST_WEEK)]),
+        ]);
+
+        const { effectiveness } = (await getOverview(admin)).body;
+        expect(effectiveness.pss).toEqual({ n: 3, meanChange: -1.7, better: 1, same: 1, worse: 1 });
+        expect(effectiveness.load).toEqual({ n: 3, meanChange: -10, better: 2, same: 1, worse: 0 });
+    });
+
+    test('results from the week in progress leave effectiveness unchanged', async () => {
+        const admin = await makeAdmin();
+        const students = await Promise.all([makeUser(), makeUser(), makeUser()]);
+        await Promise.all(students.flatMap((student) => [
+            checkIn(PSSResponse, student, 25, MONTHS_AGO), checkIn(PSSResponse, student, 20, LAST_WEEK),
+            snapshot(student, 70, MONTHS_AGO), snapshot(student, 50, LAST_WEEK),
+        ]));
+        const before = (await getOverview(admin)).body.effectiveness;
+        expect(before.pss).toEqual({ n: 3, meanChange: -5, better: 3, same: 0, worse: 0 });
+
+        await Promise.all([checkIn(PSSResponse, students[0], 40), snapshot(students[0], 100)]);
+        expect((await getOverview(admin)).body.effectiveness).toEqual(before);
+    });
+
+    test('effectivenessOf only counts results EFFECT_MIN_DAYS or more apart', () => {
+        const person = (first, latest, days) => ({ first, latest, firstAt: '2026-11-01', latestAt: new Date(Date.UTC(2026, 10, 1 + days)) });
+        expect(EFFECT_MIN_DAYS).toBe(14);
+        const people = [person(50, 60, 14), person(50, 60, 14), person(50, 40, 14), person(50, 90, 13)];
+        expect(effectivenessOf(people, RULES.who)).toEqual({ n: 3, meanChange: 3.3, better: 2, same: 0, worse: 1 });
+        expect(effectivenessOf(people.slice(2), RULES.who)).toEqual({ n: 1, meanChange: null, better: null, same: null, worse: null });
     });
 });
 

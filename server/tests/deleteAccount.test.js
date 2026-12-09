@@ -36,6 +36,7 @@ import Friend from '../models/Friend.js';
 import feedbackModel from '../models/feedbackModel.js';
 import fileFolderModel from '../models/fileFolderModel.js';
 import fileUsageModel from '../models/fileUsageModel.js';
+import workloadSnapshotModel from '../models/workloadSnapshotModel.js';
 import { PSSResponse, WHOResponse } from '../models/Survey.js';
 import { USER_DATA } from '../utils/userData.js';
 import { deleteAccount, soleOwnerFilter } from '../utils/accountDeletion.js';
@@ -129,6 +130,7 @@ describe('DELETE /api/user/account', () => {
         await aiRequestModel.create({ user: maria.id });
         await PSSResponse.create({ user: maria.id, score: 12, responses: Array(10).fill(1) });
         await WHOResponse.create({ user: maria.id, score: 60, responses: Array(5).fill(3) });
+        await workloadSnapshotModel.create({ user: maria.id, day: '2026-12-09', score: 70, loadScore: 55 });
         await pushSubscriptionModel.create({ user: maria.id, endpoint: 'https://push.example.com/maria', keys: { p256dh: 'key', auth: 'auth' } });
         await notificationModel.create({ recipient: maria.id, type: 'friend_request', message: 'Hi Maria' });
         await notificationModel.create({ recipient: jose.id, sender: maria.id, type: 'friend_request', message: 'Maria sent you a request' });
