@@ -33,9 +33,10 @@ export const getUserData = async (req, res) => {
             return res.json({ success: false, message: 'User not found.' });
         }
 
-        // The app loads this on every start, so this is where a visit counts. Admins are left out of the numbers.
+        // The app loads this on every start, so this is where a visit counts. Like sign-ins, only
+        // verified accounts count, and admins are left out of the numbers.
         const isAdmin = isAdminUser(user);
-        if (!isAdmin) await markActive(user._id);
+        if (user.isAccountVerified && !isAdmin) await markActive(user._id);
 
         res.json({
             success: true,

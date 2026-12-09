@@ -11,6 +11,7 @@ import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import { adminEmails, isAdminUser } from '../utils/adminAccess.js';
 import { checkinTrend, MIN_GROUP, USAGE_SOURCES } from '../utils/adminStats.js';
 import { manilaDay, manilaStart } from '../utils/activity.js';
+import { verifyGoogleIdToken } from '../utils/googleAuth.js';
 
 vi.mock('../utils/emailService.js', () => ({
     sendWelcomeEmail: vi.fn().mockResolvedValue(undefined),
@@ -18,6 +19,11 @@ vi.mock('../utils/emailService.js', () => ({
     sendPasswordResetEmail: vi.fn().mockResolvedValue(undefined),
     sendPasswordResetSuccessEmail: vi.fn().mockResolvedValue(undefined),
 }));
+vi.mock('../utils/googleAuth.js', () => ({ verifyGoogleIdToken: vi.fn() }));
+
+const googleTicket = (email) => ({
+    getPayload: () => ({ name: 'Google Student', sub: `google-${email}`, picture: '', email_verified: true, email }),
+});
 
 beforeAll(connectTestDB);
 beforeEach(async () => {
@@ -42,6 +48,8 @@ const getOverview = (user, query = '') => {
     const req = request(app).get(`/api/admin/overview${query}`);
     return user ? req.set('Cookie', cookieOf(user)) : req;
 };
+// Seven days back is always inside last week, which is finished.
+const LAST_WEEK = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 const checkIn = (Model, user, score, createdAt = new Date()) => Model.create({ user: user._id, score, responses: [1, 1, 1, 1, 1], createdAt });
 
 describe('admin access', () => {
@@ -144,16 +152,63 @@ describe('admin overview', () => {
         expect((await getOverview(admin)).body.weekly.at(-1).pss).toEqual({ count: 3, people: 2, average: null });
     });
 
-    test('shows the average to one decimal from MIN_GROUP people, each person counted once', async () => {
+    test('shows a finished week\'s average to one decimal from MIN_GROUP people, each person counted once', async () => {
         const admin = await makeAdmin();
         const [one, two, three] = await Promise.all([makeUser(), makeUser(), makeUser()]);
         await Promise.all([
-            checkIn(PSSResponse, one, 10), checkIn(PSSResponse, one, 12),
-            checkIn(PSSResponse, two, 11), checkIn(PSSResponse, three, 13),
+            checkIn(PSSResponse, one, 10, LAST_WEEK), checkIn(PSSResponse, one, 12, LAST_WEEK),
+            checkIn(PSSResponse, two, 11, LAST_WEEK), checkIn(PSSResponse, three, 13, LAST_WEEK),
         ]);
 
         // Per person: 11, 11, 13. Their average is 11.67, not the 11.5 of the four answers.
-        expect((await getOverview(admin)).body.weekly.at(-1).pss).toEqual({ count: 4, people: 3, average: 11.7 });
+        expect((await getOverview(admin)).body.weekly.at(-2).pss).toEqual({ count: 4, people: 3, average: 11.7 });
+    });
+
+    test('never shows an average for the week in progress, however many people check in', async () => {
+        const admin = await makeAdmin();
+        const students = await Promise.all([makeUser(), makeUser(), makeUser(), makeUser()]);
+        await Promise.all(students.slice(0, 3).map((student, i) => checkIn(PSSResponse, student, 10 + i)));
+        expect((await getOverview(admin)).body.weekly.at(-1).pss).toEqual({ count: 3, people: 3, average: null });
+
+        await checkIn(PSSResponse, students[3], 30);
+        expect((await getOverview(admin)).body.weekly.at(-1).pss).toEqual({ count: 4, people: 4, average: null });
+    });
+
+    test('unverified accounts can\'t pad a group up to MIN_GROUP', async () => {
+        const admin = await makeAdmin();
+        const student = await makeUser();
+        const unverified = await Promise.all([makeUser({ isAccountVerified: false }), makeUser({ isAccountVerified: false })]);
+        await Promise.all([student, ...unverified].map((user) => checkIn(PSSResponse, user, 20, LAST_WEEK)));
+
+        expect((await getOverview(admin)).body.weekly.at(-2).pss).toEqual({ count: 1, people: 1, average: null });
+    });
+
+    test('admins can\'t pad a group up to MIN_GROUP', async () => {
+        const admin = await makeAdmin();
+        const students = await Promise.all([makeUser(), makeUser()]);
+        await Promise.all([admin, ...students].map((user) => checkIn(PSSResponse, user, 20, LAST_WEEK)));
+
+        expect((await getOverview(admin)).body.weekly.at(-2).pss).toEqual({ count: 2, people: 2, average: null });
+    });
+
+    test('unverified accounts count only as sign-ups, never in usage or check-ins', async () => {
+        const admin = await makeAdmin();
+        const student = await makeUser();
+        const unverified = await makeUser({ isAccountVerified: false });
+        await Promise.all([student, unverified].flatMap((user) => [
+            checkIn(WHOResponse, user, 60),
+            taskModel.create({ title: 'Lab', dueDate: new Date(), owner: user._id }),
+        ]));
+
+        const { totals, weekly } = (await getOverview(admin)).body;
+        expect(totals).toMatchObject({ people: 2, verified: 1, signUpsThisWeek: 1, checkinsThisWeek: 1 });
+        expect(weekly.at(-1).usage.tasks).toBe(1);
+    });
+
+    test('sends the usage labels, one per usage key', async () => {
+        const { usageLabels, weekly } = (await getOverview(await makeAdmin())).body;
+        expect(Object.keys(usageLabels)).toEqual(Object.keys(weekly.at(-1).usage));
+        expect(usageLabels.tasks).toBe('Tasks added');
     });
 
     test('leaves admin accounts out of every number', async () => {
@@ -170,7 +225,7 @@ describe('admin overview', () => {
 
         const { totals, weekly } = (await getOverview(admin)).body;
         expect(totals).toEqual({ people: 3, verified: 3, activeToday: 3, activeThisWeek: 3, signUpsThisWeek: 3, checkinsThisWeek: 6 });
-        expect(weekly.at(-1).pss).toEqual({ count: 3, people: 3, average: 20 });
+        expect(weekly.at(-1).pss).toEqual({ count: 3, people: 3, average: null });
         expect(weekly.at(-1).usage).toMatchObject({ tasks: 3, tasksDone: 0 });
     });
 
@@ -203,6 +258,48 @@ describe('admin overview', () => {
         expect(daily.at(-1)).toMatchObject({ activeUsers: 1, signIns: 1 });
         expect(totals).toMatchObject({ activeToday: 1, activeThisWeek: 1 });
         expect(await activityStatModel.countDocuments()).toBe(2);
+    });
+});
+
+describe('counting visits and sign-ins', () => {
+    const today = () => activityStatModel.findOne({ period: 'day', key: manilaDay() }).lean();
+    const withPassword = async (overrides) => makeUser({ password: await bcrypt.hash('Password123', 4), passwordSet: true, ...overrides });
+    const logIn = (email, password = 'Password123') => request(app).post('/api/auth/login').send({ email, password });
+
+    test('a wrong password or an unverified account adds no sign-in', async () => {
+        await withPassword({ email: 'student@x.com' });
+        await withPassword({ email: 'pending@x.com', isAccountVerified: false });
+
+        expect((await logIn('student@x.com', 'WrongPass1')).body.success).toBe(false);
+        expect((await logIn('pending@x.com')).body.needsVerification).toBe(true);
+        expect(await today()).toBeNull();
+    });
+
+    test('Google sign-in counts a student but not an admin', async () => {
+        await makeAdmin();
+        verifyGoogleIdToken.mockResolvedValueOnce(googleTicket('owner@x.com'));
+        await request(app).post('/api/auth/google').send({ token: 'admin-token' });
+        expect(await today()).toBeNull();
+
+        verifyGoogleIdToken.mockResolvedValueOnce(googleTicket('new.student@x.com'));
+        expect((await request(app).post('/api/auth/google').send({ token: 'student-token' })).body.success).toBe(true);
+        expect((await today()).signIns).toBe(1);
+    });
+
+    test('an unverified account opening the app is not counted', async () => {
+        const pending = await makeUser({ isAccountVerified: false });
+        expect((await request(app).get('/api/user/data').set('Cookie', cookieOf(pending))).body.success).toBe(true);
+        expect(await activityStatModel.countDocuments()).toBe(0);
+        expect((await userModel.findById(pending._id).lean()).lastActiveDay).toBeNull();
+    });
+
+    test('/api/user/data still loads when the counter can\'t be written', async () => {
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+        vi.spyOn(activityStatModel, 'updateOne').mockRejectedValue(new Error('db down'));
+
+        const res = await request(app).get('/api/user/data').set('Cookie', cookieOf(await makeUser()));
+        expect(res.body.success).toBe(true);
+        expect(logged).toHaveBeenCalled();
     });
 });
 

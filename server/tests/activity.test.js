@@ -92,12 +92,27 @@ describe('markActive', () => {
 
     test('keeps no user id in the counters and leaves updatedAt alone', async () => {
         const user = await makeUser('a@x.com');
-        const before = user.updatedAt.getTime();
+        const lastEdit = new Date('2026-01-01T00:00:00Z');
+        await userModel.collection.updateOne({ _id: user._id }, { $set: { updatedAt: lastEdit } });
         await markActive(user._id, WEDNESDAY);
 
         const rows = await activityStatModel.find().lean();
         expect(JSON.stringify(rows)).not.toContain(String(user._id));
-        expect((await userModel.findById(user._id).lean()).updatedAt.getTime()).toBe(before);
+        expect(await userModel.findById(user._id).lean()).toMatchObject({ lastActiveDay: '2026-12-09', updatedAt: lastEdit });
+    });
+
+    test('a failed day count still counts the week', async () => {
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const realUpdateOne = activityStatModel.updateOne.bind(activityStatModel);
+        vi.spyOn(activityStatModel, 'updateOne').mockImplementation((filter, ...rest) => (
+            filter.period === 'day' ? Promise.reject(new Error('db down')) : realUpdateOne(filter, ...rest)
+        ));
+        const user = await makeUser('a@x.com');
+
+        await expect(markActive(user._id, WEDNESDAY)).resolves.toBeUndefined();
+        expect(logged).toHaveBeenCalledTimes(1);
+        expect(await stat('day', '2026-12-09')).toBeNull();
+        expect((await stat('week', '2026-12-07')).activeUsers).toBe(1);
     });
 
     test('logs and swallows a database error', async () => {

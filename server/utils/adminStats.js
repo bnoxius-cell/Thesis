@@ -12,9 +12,12 @@ import { manilaDay, manilaWeek, manilaStart } from './activity.js';
 import { addDaysIso } from './weekOverview.js';
 
 // The admin overview: counts and averages across everyone, never one person's data. Nothing
-// here returns an id, a name or an email, and an average over fewer than MIN_GROUP people is
-// sent as null so nobody's own score can be read from it. Admin accounts are left out of every
-// number (their visits and sign-ins are never counted either, see getUserData and login).
+// here returns an id, a name or an email. An average is only sent for a finished week with at
+// least MIN_GROUP people, so nobody's own score can be read from it, either directly or by
+// watching the current week's average move as one more person checks in. Admin and unverified
+// accounts are left out of every number (unverified ones could otherwise pad a group to
+// MIN_GROUP); admins' visits and sign-ins are never counted either, see getUserData and login.
+// Known leftover risk: a finished week dropping from 4 to 3 people after an account deletion can reveal the deleted person's score, and verified sock-puppet accounts can still pad a group.
 
 export const MIN_GROUP = 3;
 export const RANGES = Object.freeze({ '12w': 12, '26w': 26 });
@@ -69,13 +72,18 @@ export const checkinTrend = async (Model, { since, excludeIds }) => {
 
 const NO_CHECKINS = Object.freeze({ count: 0, people: 0, average: null });
 
-// Matched without regard to case: older accounts may have stored their email with capitals.
-const adminIds = async () => {
-    const emails = adminEmails();
-    if (emails.length === 0) return [];
-    const admins = await userModel.find({ email: { $in: emails } }).collation({ locale: 'en', strength: 2 }).select('_id').lean();
-    return admins.map(({ _id }) => _id);
+// Admin and unverified accounts, left out of every number. Emails are matched without regard to
+// case: older accounts may have stored theirs with capitals.
+const excludedIds = async () => {
+    const left = await userModel
+        .find({ $or: [{ isAccountVerified: { $ne: true } }, { email: { $in: adminEmails() } }] })
+        .collation({ locale: 'en', strength: 2 })
+        .select('_id')
+        .lean();
+    return left.map(({ _id }) => _id);
 };
+
+const usageLabels = Object.freeze(Object.fromEntries(USAGE_SOURCES.map(({ key, label }) => [key, label])));
 
 const statsByKey = async (period, keys) => {
     const rows = await activityStatModel.find({ period, key: { $in: keys } }).lean();
@@ -85,13 +93,15 @@ const statsByKey = async (period, keys) => {
 export const overview = async ({ range, now = new Date() }) => {
     const weeks = lastKeys(manilaWeek(now), RANGES[range], 7);
     const days = lastKeys(manilaDay(now), DAILY_DAYS, 1);
-    const excludeIds = await adminIds();
+    const currentWeek = weeks.at(-1);
+    const excludeIds = await excludedIds();
     const span = { since: manilaStart(weeks[0]), excludeIds };
-    const notAdmin = { _id: { $nin: excludeIds } };
+    const notAdmin = { email: { $nin: adminEmails() } };
 
     const [people, verified, dayStats, weekStats, signUps, pss, who, ...usage] = await Promise.all([
-        userModel.countDocuments(notAdmin),
-        userModel.countDocuments({ ...notAdmin, isAccountVerified: true }),
+        // The only numbers that count unverified accounts: how many signed up, and how many of them verified.
+        userModel.countDocuments(notAdmin).collation({ locale: 'en', strength: 2 }),
+        userModel.countDocuments({ _id: { $nin: excludeIds } }),
         statsByKey('day', days),
         statsByKey('week', weeks),
         weeklyCounts({ model: userModel, userField: '_id' }, span),
@@ -105,12 +115,17 @@ export const overview = async ({ range, now = new Date() }) => {
         activeUsers: dayStats.get(day)?.activeUsers ?? 0,
         signIns: dayStats.get(day)?.signIns ?? 0,
     }));
+    // The week in progress never shows an average: it changes with each new check-in.
+    const checkinsOf = (trend, week) => {
+        const row = trend.get(week) ?? NO_CHECKINS;
+        return week === currentWeek ? { ...row, average: null } : row;
+    };
     const weekly = weeks.map((week) => ({
         week,
         signUps: signUps.get(week) ?? 0,
         activeUsers: weekStats.get(week)?.activeUsers ?? 0,
-        pss: pss.get(week) ?? NO_CHECKINS,
-        who: who.get(week) ?? NO_CHECKINS,
+        pss: checkinsOf(pss, week),
+        who: checkinsOf(who, week),
         usage: Object.fromEntries(USAGE_SOURCES.map(({ key }, i) => [key, usage[i].get(week) ?? 0])),
     }));
     const today = daily.at(-1);
@@ -129,6 +144,7 @@ export const overview = async ({ range, now = new Date() }) => {
         },
         daily,
         weekly,
+        usageLabels,
         minGroup: MIN_GROUP,
     };
 };

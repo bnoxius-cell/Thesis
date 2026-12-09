@@ -21,31 +21,23 @@ export const manilaStart = (key) => new Date(`${key}T00:00:00+08:00`);
 
 const bump = (period, key, field) => activityStatModel.updateOne({ period, key }, { $inc: { [field]: 1 } }, { upsert: true });
 
-// Counts this user once for today and once for this week. The day check and the write are one
-// atomic update, so two tabs opening at the same moment still count once. A user already counted
-// today was counted this week too, so most calls stop after one write that matches nothing.
-// Never throws: counting must not break loading the app.
-export const markActive = async (userId, now = new Date()) => {
-    try {
-        const day = manilaDay(now);
-        const week = manilaWeek(now);
-        const firstToday = await userModel.updateOne(
-            { _id: userId, lastActiveDay: { $ne: day } },
-            { $set: { lastActiveDay: day } },
-            { timestamps: false },
-        );
-        if (firstToday.modifiedCount !== 1) return;
-        await bump('day', day, 'activeUsers');
+// Moves the user's marker for this day or week and, only when it moved, counts them. The check and
+// the write are one atomic update, so two tabs opening at the same moment still count once.
+const countOnce = async (userId, period, field, key) => {
+    const first = await userModel.updateOne({ _id: userId, [field]: { $ne: key } }, { $set: { [field]: key } }, { timestamps: false });
+    if (first.modifiedCount === 1) await bump(period, key, 'activeUsers');
+};
 
-        const firstThisWeek = await userModel.updateOne(
-            { _id: userId, lastActiveWeek: { $ne: week } },
-            { $set: { lastActiveWeek: week } },
-            { timestamps: false },
-        );
-        if (firstThisWeek.modifiedCount === 1) await bump('week', week, 'activeUsers');
-    } catch (error) {
-        console.error('Counting an active user failed:', error);
-    }
+// Counts this user once for today and once for this week. The two run on their own, so a failed
+// day count can't lose the week. Never throws: counting must not break loading the app.
+export const markActive = async (userId, now = new Date()) => {
+    const results = await Promise.allSettled([
+        countOnce(userId, 'day', 'lastActiveDay', manilaDay(now)),
+        countOnce(userId, 'week', 'lastActiveWeek', manilaWeek(now)),
+    ]);
+    results
+        .filter(({ status }) => status === 'rejected')
+        .forEach(({ reason }) => console.error('Counting an active user failed:', reason));
 };
 
 // Never throws: counting must not break signing in.
