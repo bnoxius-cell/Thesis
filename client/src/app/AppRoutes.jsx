@@ -30,8 +30,9 @@ const SettingsPage = lazy(() => import("@/features/settings/SettingsPage"));
 const WellbeingPage = lazy(() => import("@/features/wellbeing/WellbeingPage"));
 const CheckInPage = lazy(() => import("@/features/checkin/CheckInPage"));
 const AdminPage = lazy(() => import("@/features/admin/AdminPage"));
-// Development-only specimen of the shared primitives.
+// Development-only specimen of the shared primitives, and live face check numbers for tuning.
 const UiSpecimen = import.meta.env.DEV ? lazy(() => import("./dev/UiSpecimen")) : null;
+const FaceTuning = import.meta.env.DEV ? lazy(() => import("./dev/FaceTuning")) : null;
 
 // Sign-in for visitors. A signed-in student goes on to the page they first asked for, or Home.
 function SignInRoute() {
@@ -53,6 +54,9 @@ export default function AppRoutes() {
       <Route path="/" element={<SignInRoute />} />
       {UiSpecimen && (
         <Route path="/dev/ui" element={<Suspense fallback={null}><UiSpecimen /></Suspense>} />
+      )}
+      {FaceTuning && (
+        <Route path="/dev/face" element={<Suspense fallback={null}><FaceTuning /></Suspense>} />
       )}
 
       {/* About keeps the app shell for a signed-in student (frame 298:18491) and the logo bar for a visitor. */}
