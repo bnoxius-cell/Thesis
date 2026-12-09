@@ -7,6 +7,8 @@ import userModel from '../models/userModel.js';
 import taskModel from '../models/taskModel.js';
 import activityStatModel from '../models/activityStatModel.js';
 import workloadSnapshotModel from '../models/workloadSnapshotModel.js';
+import faceReadingModel from '../models/faceReadingModel.js';
+import { FACE_MODEL_VERSIONS } from '../utils/faceCheck.js';
 import { PSSResponse, WHOResponse } from '../models/Survey.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import { adminEmails, isAdminUser } from '../utils/adminAccess.js';
@@ -250,6 +252,20 @@ describe('admin overview', () => {
         const { weekly } = (await getOverview(admin)).body;
         expect(weekly.at(-1).usage).toMatchObject({ tasks: 1, tasksDone: 1 });
         expect(weekly.reduce((sum, row) => sum + row.usage.tasks, 0)).toBe(2);
+    });
+
+    test('face checks are a weekly count only, without admins or unverified accounts', async () => {
+        const admin = await makeAdmin();
+        const students = await Promise.all([makeUser(), makeUser(), makeUser({ isAccountVerified: false })]);
+        const reading = { tension: 63, blinkPerMin: 21, quality: 0.9, modelVersion: FACE_MODEL_VERSIONS[0] };
+        await Promise.all([admin, ...students].map((user) => faceReadingModel.create({ user: user._id, ...reading })));
+
+        const res = await getOverview(admin);
+        expect(res.body.usageLabels.faceChecks).toBe('Face checks done');
+        expect(res.body.weekly.at(-1).usage.faceChecks).toBe(2);
+        const text = JSON.stringify(res.body);
+        expect(text).not.toContain('tension');
+        students.forEach((student) => expect(text).not.toContain(String(student._id)));
     });
 
     test('a student opening the app counts as active, and signing in counts a sign-in', async () => {
