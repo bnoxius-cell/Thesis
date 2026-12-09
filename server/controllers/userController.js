@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
 import userModel from '../models/userModel.js';
 import Friend from '../models/Friend.js';
 import groupModel from '../models/groupMode.js';
@@ -10,6 +11,11 @@ import { serverError } from '../utils/httpErrors.js';
 import { setupSteps } from '../utils/setupSteps.js';
 import { isAdminUser } from '../utils/adminAccess.js';
 import { markActive } from '../utils/activity.js';
+import { hit } from '../utils/rateLimit.js';
+import { withUserLock } from '../utils/userLock.js';
+import { verifyGoogleIdToken } from '../utils/googleAuth.js';
+import { deleteAccount as deleteAccountData } from '../utils/accountDeletion.js';
+import { clearSessionCookie } from './authController.js';
 
 const MAX_BIO_LENGTH = 200;
 const MAX_NAME_LENGTH = 60;
@@ -337,5 +343,59 @@ export const getSetup = async (req, res) => {
         res.json({ success: true, steps, done });
     } catch (error) {
         serverError(res, 'Loading the setup steps failed', error);
+    }
+};
+
+const DELETE_ACCOUNT_RATE = { limit: 5, windowMs: 15 * 60 * 1000 };
+
+// Why the proof doesn't confirm it's the account's owner, or null when it does. An account with a
+// password of its own only takes that password; one without (Google sign-up) only takes its Google account.
+const proofProblem = async (user, { password, googleCredential }) => {
+    if (user.passwordSet) {
+        if (typeof password !== 'string' || !password) return { message: 'Enter your password.' };
+        if (!(await bcrypt.compare(password, user.password))) return { code: 'wrong_password', message: "That password isn't right." };
+        return null;
+    }
+    if (typeof googleCredential !== 'string' || !googleCredential) return { message: 'Confirm with Google first.' };
+    if (!user.googleId) return { message: 'Set a password first, then delete your account.' };
+    let payload;
+    try {
+        payload = (await verifyGoogleIdToken(googleCredential)).getPayload();
+    } catch (error) {
+        console.error('deleteAccount Google check failed:', error.message);
+        return { message: "Google couldn't confirm it's you. Try again." };
+    }
+    if (payload?.sub !== user.googleId) {
+        return { code: 'wrong_google', message: "That Google account isn't the one on this StressCare account." };
+    }
+    return null;
+};
+
+// DELETE /api/user/account  body: { password } or { googleCredential }
+// Deletes the signed-in student's account (utils/accountDeletion.js) and signs them out. On a failure the
+// session stays, so they can try again straight away.
+export const deleteAccount = async (req, res) => {
+    // Counted before checking, so right and wrong tries both count.
+    if (!hit(`delete-account:${req.userId}`, DELETE_ACCOUNT_RATE).ok) {
+        return res.status(429).json({ success: false, message: 'Too many tries. Wait 15 minutes and try again.' });
+    }
+    try {
+        // A double click runs once: the second request waits, then finds no account.
+        await withUserLock(`account:${req.userId}`, async () => {
+            const user = await userModel.findById(req.userId);
+            if (!user) {
+                clearSessionCookie(res);
+                return res.status(404).json({ success: false, message: 'This account no longer exists.' });
+            }
+            const problem = await proofProblem(user, req.body ?? {});
+            if (problem) return res.status(400).json({ success: false, ...problem });
+
+            await deleteAccountData(user._id);
+            clearSessionCookie(res);
+            res.json({ success: true });
+        });
+    } catch (error) {
+        console.error('deleteAccount error:', error);
+        res.status(500).json({ success: false, message: "We couldn't finish deleting your account. Try again." });
     }
 };

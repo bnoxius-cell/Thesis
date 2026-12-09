@@ -50,6 +50,6 @@ describe('user data registry', () => {
     });
 
     test('every entry says what happens to it', () => {
-        USER_DATA.forEach((entry) => expect(['delete', 'pending']).toContain(entry.how));
+        USER_DATA.forEach((entry) => expect(['delete', 'clear', 'transfer']).toContain(entry.how));
     });
 });

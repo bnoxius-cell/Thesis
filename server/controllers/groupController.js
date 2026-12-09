@@ -17,9 +17,9 @@ import { isValidPicture } from '../utils/images.js';
 import { isSingleEmoji } from '../utils/emoji.js';
 import { hit } from '../utils/rateLimit.js';
 import { sameId, isMember, isOwner, isAdmin } from '../utils/groupRoles.js';
-import groupTaskModel from '../models/groupTaskModel.js';
 import { syncGroupTimetable } from '../utils/groupPlan.js';
-import { forgetGroupChoices, forgetTimetables } from '../utils/classChoices.js';
+import { forgetGroupChoices } from '../utils/classChoices.js';
+import { removeGroupData } from '../utils/groupCascade.js';
 import { groupLink, peopleLink } from '../utils/appLinks.js';
 import { resolveItemSubject, subjectLabel } from '../utils/subjectMatch.js';
 import { shareBlocker, reviewerSnapshot, reviewerTexts, reviewerCopyFields } from '../utils/reviewerShare.js';
@@ -278,18 +278,8 @@ export const deleteGroup = async (req, res) => {
         if (!isId(req.params.groupId)) return res.json(notFound);
         const filter = { _id: req.params.groupId, admin: req.userId };
         if (!(await groupModel.exists(filter))) return res.json(notFound);
-        // The timetable goes before the group, so a failure in between leaves a group without a timetable,
-        // never a timetable that still lets the members in. One made in between is caught by the second
-        // delete below (and by syncGroupTimetable, which drops a timetable whose group is gone).
-        await forgetTimetables(await scheduleModel.distinct('_id', { group: req.params.groupId }));
-        await scheduleModel.deleteMany({ group: req.params.groupId });
-        const group = await groupModel.findOneAndDelete(filter);
+        const group = await removeGroupData(req.params.groupId, { admin: req.userId });
         if (!group) return res.json(notFound);
-        await Promise.all([
-            groupMessageModel.deleteMany({ group: group._id }),
-            groupTaskModel.deleteMany({ group: group._id }),
-            scheduleModel.deleteMany({ group: group._id }),
-        ]);
 
         await notify({
             recipients: group.members,
