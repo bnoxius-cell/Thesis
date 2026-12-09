@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Segment } from "@/shared/ui";
 import Page from "@/app/shell/Page";
+import AdminsCard from "./AdminsCard";
 import ActivityCard from "./ActivityCard";
 import AdminTiles from "./AdminTiles";
 import AverageScoresCard from "./AverageScoresCard";
@@ -40,6 +41,7 @@ export default function AdminPage() {
             <UsageCard weekly={data.weekly} usageLabels={data.usageLabels} />
           </div>
         )}
+        <AdminsCard />
       </div>
     </Page>
   );
