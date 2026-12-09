@@ -347,6 +347,7 @@ export const getSetup = async (req, res) => {
 };
 
 const DELETE_ACCOUNT_RATE = { limit: 5, windowMs: 15 * 60 * 1000 };
+const GOOGLE_PROOF_MAX_AGE_MS = 5 * 60 * 1000;
 
 // Why the proof doesn't confirm it's the account's owner, or null when it does. An account with a
 // password of its own only takes that password; one without (Google sign-up) only takes its Google account.
@@ -364,6 +365,11 @@ const proofProblem = async (user, { password, googleCredential }) => {
     } catch (error) {
         console.error('deleteAccount Google check failed:', error.message);
         return { message: "Google couldn't confirm it's you. Try again." };
+    }
+    // A fresh sign-in only: an old token someone kept can't stand in for confirming now.
+    const ageMs = Date.now() - (payload?.iat ?? 0) * 1000;
+    if (ageMs > GOOGLE_PROOF_MAX_AGE_MS) {
+        return { code: 'wrong_google', message: "Google couldn't confirm it's you. Try again." };
     }
     if (payload?.sub !== user.googleId) {
         return { code: 'wrong_google', message: "That Google account isn't the one on this StressCare account." };

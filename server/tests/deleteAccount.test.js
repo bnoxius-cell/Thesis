@@ -38,7 +38,8 @@ import fileFolderModel from '../models/fileFolderModel.js';
 import fileUsageModel from '../models/fileUsageModel.js';
 import { PSSResponse, WHOResponse } from '../models/Survey.js';
 import { USER_DATA } from '../utils/userData.js';
-import { deleteAccount } from '../utils/accountDeletion.js';
+import { deleteAccount, soleOwnerFilter } from '../utils/accountDeletion.js';
+import { removeGroupData } from '../utils/groupCascade.js';
 import { storeFile } from '../utils/storedFiles.js';
 import { reloadFileLimits, setFileLimitsForTests } from '../utils/fileLimits.js';
 import { setFileStoreForTests } from '../utils/fileStore.js';
@@ -143,6 +144,13 @@ describe('DELETE /api/user/account', () => {
         await classProposalModel.create({ schedule: joses._id, entry: new mongoose.Types.ObjectId(), title: 'Web Systems', proposer: maria.id, fields: {}, base: {} });
         const group = await makeGroup(jose, [maria]);
         await send(maria, group, { text: 'hello' });
+        // A group she left earlier still holds her reaction.
+        const left = await makeGroup(jose, [maria], 'Old group');
+        const oldMessage = await send(jose, left, { text: 'old news' });
+        await react(maria, left, oldMessage);
+        await react(jose, left, oldMessage);
+        await maria.post('/api/groups/leave').send({ groupId: left._id });
+        expect(ids((await lean(groupModel, left._id)).members)).toEqual([jose.id]);
 
         const storageBefore = (await fileUsageModel.findById('storage').lean()).bytes;
         expect(store.size()).toBe(1);
@@ -153,6 +161,7 @@ describe('DELETE /api/user/account', () => {
         expect(res.body).toEqual({ success: true });
 
         expect(await leftovers(maria.id)).toEqual([]);
+        expect((await lean(groupMessageModel, oldMessage._id)).reactions).toEqual({ [THUMBS_UP]: [new mongoose.Types.ObjectId(jose.id)] });
         expect(await userModel.exists({ _id: maria.id })).toBeNull();
         expect(store.size()).toBe(0);
         expect((await fileUsageModel.findById('storage').lean()).bytes).toBe(storageBefore - file.bytes);
@@ -196,6 +205,13 @@ describe('DELETE /api/user/account', () => {
         expect(await userModel.exists({ _id: maria.id })).not.toBeNull();
     });
 
+    test('4b. a signed-out request deletes nothing', async () => {
+        const maria = await signUp('maria', 'Maria');
+        const res = await request(app).delete('/api/user/account').send({ password: PASSWORD });
+        expect(res.body.success).toBe(false);
+        expect(await userModel.exists({ _id: maria.id })).not.toBeNull();
+    });
+
     test('5. after five tries the sixth is refused, even with the right password', async () => {
         const maria = await signUp('maria', 'Maria');
         for (let i = 0; i < 5; i += 1) {
@@ -212,7 +228,8 @@ describe('Google-only accounts', () => {
     const googleUser = () => userModel.create({
         name: 'Gabi', email: 'gabi@gmail.com', password: '$2a$10$randomhashforgoogleaccount', passwordSet: false, googleId: 'g-1', authProvider: 'google',
     });
-    const asGoogle = (sub) => verifyGoogleIdToken.mockResolvedValue({ getPayload: () => ({ sub }) });
+    const nowSeconds = () => Math.floor(Date.now() / 1000);
+    const asGoogle = (sub, iat = nowSeconds()) => verifyGoogleIdToken.mockResolvedValue({ getPayload: () => ({ sub, iat }) });
     const removeAs = (user, body) => request(app).delete('/api/user/account').set('Cookie', cookieOf(user._id)).send(body);
 
     test('6. the right Google account deletes it', async () => {
@@ -241,6 +258,19 @@ describe('Google-only accounts', () => {
         expect(res.status).toBe(400);
         expect(res.body.message).toBe("Google couldn't confirm it's you. Try again.");
         expect(await userModel.exists({ _id: user._id })).not.toBeNull();
+    });
+
+    test('7c. a Google sign-in older than five minutes is refused, a fresh one passes', async () => {
+        const user = await googleUser();
+        asGoogle('g-1', nowSeconds() - 6 * 60);
+        const old = await removeAs(user, { googleCredential: 'google-id-token' });
+        expect(old.status).toBe(400);
+        expect(old.body).toMatchObject({ code: 'wrong_google', message: "Google couldn't confirm it's you. Try again." });
+        expect(await userModel.exists({ _id: user._id })).not.toBeNull();
+
+        asGoogle('g-1', nowSeconds() - 60);
+        expect((await removeAs(user, { googleCredential: 'google-id-token' })).status).toBe(200);
+        expect(await userModel.exists({ _id: user._id })).toBeNull();
     });
 
     test('8. each account only takes its own kind of proof', async () => {
@@ -292,6 +322,42 @@ describe('groups', () => {
         expect(notices.map((n) => n.message)).toEqual(["You're now the owner of this group. Its previous owner deleted their account."]);
     });
 
+    test('9b. an admin who is no longer a member is skipped', async () => {
+        const maria = await signUp('maria', 'Maria');
+        const jose = await signUp('jose', 'Jose');
+        const ana = await signUp('ana', 'Ana');
+        const group = await makeGroup(maria, [jose, ana]);
+        await makeAdmin(maria, group, jose);
+        await groupModel.updateOne({ _id: group._id }, { $pull: { members: new mongoose.Types.ObjectId(jose.id) } });
+
+        expect((await removeAccount(maria, { password: PASSWORD })).status).toBe(200);
+
+        const after = await lean(groupModel, group._id);
+        expect(String(after.admin)).toBe(ana.id);
+        expect(ids(after.members)).toEqual([ana.id]);
+    });
+
+    test('9c. a retry after the chosen owner left hands everything to a current member', async () => {
+        const maria = await signUp('maria', 'Maria');
+        const jose = await signUp('jose', 'Jose');
+        const ana = await signUp('ana', 'Ana');
+        const group = await makeGroup(maria, [jose, ana]);
+        await makeAdmin(maria, group, jose);
+        const timetable = await makeGroupTimetable(maria, group);
+        // The first run stopped right after moving the timetable to Jose; then Jose left the group.
+        await scheduleModel.updateOne({ _id: timetable._id }, { $set: { owner: new mongoose.Types.ObjectId(jose.id) } });
+        expect((await jose.post('/api/groups/leave').send({ groupId: group._id })).body.success).toBe(true);
+
+        expect((await removeAccount(maria, { password: PASSWORD })).status).toBe(200);
+
+        const after = await lean(groupModel, group._id);
+        expect(String(after.admin)).toBe(ana.id);
+        expect(ids(after.members)).toEqual([ana.id]);
+        const plan = await lean(scheduleModel, timetable._id);
+        expect(String(plan.owner)).toBe(ana.id);
+        expect(plan.collaborators).toEqual([]);
+    });
+
     test('10. with no other admin, the earliest member gets the group', async () => {
         const maria = await signUp('maria', 'Maria');
         const ana = await signUp('ana', 'Ana');
@@ -303,6 +369,20 @@ describe('groups', () => {
         const after = await lean(groupModel, group._id);
         expect(String(after.admin)).toBe(ana.id);
         expect(ids(after.members)).toEqual([ana.id, ben.id]);
+    });
+
+    test('11b. a group someone joined meanwhile is not deleted', async () => {
+        const maria = await signUp('maria', 'Maria');
+        const ana = await signUp('ana', 'Ana');
+        const group = await makeGroup(maria, [ana]);
+        const timetable = await makeGroupTimetable(maria, group);
+        await classChoiceModel.create({ schedule: timetable._id, user: ana.id });
+
+        expect(await removeGroupData(group._id, soleOwnerFilter(new mongoose.Types.ObjectId(maria.id)))).toBeNull();
+
+        expect(await groupModel.exists({ _id: group._id })).not.toBeNull();
+        expect(await scheduleModel.exists({ _id: timetable._id })).not.toBeNull();
+        expect(await classChoiceModel.countDocuments({ schedule: timetable._id })).toBe(1);
     });
 
     test('11. a group with nobody else in it goes, with its messages, tasks and timetable', async () => {

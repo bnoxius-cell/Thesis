@@ -28,11 +28,19 @@ const nextOwner = (group, id) => {
         ?? others[0];
 };
 
+// Her group while nobody else is in it (the guard against someone joining as it is deleted).
+export const soleOwnerFilter = (id) => ({ admin: id, members: { $not: { $elemMatch: { $ne: id } } } });
+
+// One go at passing on a group she owns: handed to the next owner, or deleted when nobody else is in it.
 // The timetable moves before the group, so a run that stops in between is finished by the next one (which
-// still finds the student as the group's owner) instead of leaving the timetable with a deleted owner.
-const handOverGroup = async (group, id, newOwner) => {
+// still finds her as the group's owner and moves the timetable again). False when the group changed since it
+// was read (the chosen owner left, or someone joined), so the caller reads it again.
+const passOnOnce = async (group, id) => {
+    const newOwner = nextOwner(group, id);
+    if (!newOwner) return Boolean(await removeGroupData(group._id, soleOwnerFilter(id)));
+
     const timetable = await scheduleModel.findOneAndUpdate(
-        { group: group._id, owner: id },
+        { group: group._id },
         { $set: { owner: newOwner } },
         { returnDocument: 'after' },
     ).select('_id').lean();
@@ -40,11 +48,11 @@ const handOverGroup = async (group, id, newOwner) => {
     if (timetable) await closeProposals({ schedule: timetable._id, proposer: newOwner });
 
     const { modifiedCount } = await groupModel.updateOne(
-        { _id: group._id, admin: id },
+        { _id: group._id, admin: id, members: newOwner },
         { $set: { admin: newOwner }, $pull: { admins: { $in: [id, newOwner] }, members: id } },
     );
+    if (!modifiedCount) return false;
     await syncGroupTimetable(group._id);
-    if (!modifiedCount) return;
     await notify({
         recipients: [newOwner],
         sender: null,
@@ -54,6 +62,19 @@ const handOverGroup = async (group, id, newOwner) => {
         link: groupLink(group._id),
         group: group._id,
     });
+    return true;
+};
+
+const PASS_ON_TRIES = 5;
+
+const passOnGroup = async (groupId, id) => {
+    for (let attempt = 0; attempt < PASS_ON_TRIES; attempt += 1) {
+        const group = await groupModel.findOne({ _id: groupId, admin: id }).select('name admin admins members').lean();
+        // Already handed over or deleted.
+        if (!group) return;
+        if (await passOnOnce(group, id)) return;
+    }
+    throw new Error(`Could not pass on group ${groupId} after ${PASS_ON_TRIES} tries`);
 };
 
 const leaveGroup = async (group, id) => {
@@ -64,15 +85,10 @@ const leaveGroup = async (group, id) => {
 // One group at a time, so each handover reads the group as the previous step left it.
 const leaveGroups = async (id) => {
     const groups = await groupModel.find({ $or: [{ members: id }, { admins: id }, { admin: id }] })
-        .select('name admin admins members').lean();
+        .select('admin').lean();
     for (const group of groups) {
-        if (!isOwner(group, id)) {
-            await leaveGroup(group, id);
-            continue;
-        }
-        const newOwner = nextOwner(group, id);
-        if (newOwner) await handOverGroup(group, id, newOwner);
-        else await removeGroupData(group._id);
+        if (isOwner(group, id)) await passOnGroup(group._id, id);
+        else await leaveGroup(group, id);
     }
 };
 
@@ -130,7 +146,6 @@ const clearOtherTraces = async (id) => {
 export const deleteAccount = async (userId) => {
     // Pipeline updates and $pull on ObjectId arrays only match a real ObjectId.
     const id = new mongoose.Types.ObjectId(String(userId));
-    // Reactions are found through the groups the student is in, so this runs before they leave them.
     await pullUserReactions(id);
     await leaveGroups(id);
     await clearGroupTraces(id);

@@ -5,8 +5,9 @@ import scheduleModel from '../models/scheduleModel.js';
 import { forgetTimetables } from './classChoices.js';
 
 // Deletes a group with its timetable, messages and tasks. `extra` narrows which group may go (deleteGroup
-// passes the owner). Returns the deleted group, or null when none matched.
+// passes the owner). Returns the deleted group, or null when none matched, in which case nothing is touched.
 export const removeGroupData = async (groupId, extra = {}) => {
+    if (!(await groupModel.exists({ _id: groupId, ...extra }))) return null;
     // The timetable goes before the group, so a failure in between leaves a group without a timetable,
     // never a timetable that still lets the members in. One made in between is caught by the second
     // delete below (and by syncGroupTimetable, which drops a timetable whose group is gone).
