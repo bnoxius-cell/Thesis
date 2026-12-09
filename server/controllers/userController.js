@@ -8,6 +8,8 @@ import { LEGAL_VERSION } from '../utils/legal.js';
 import { isValidPicture } from '../utils/images.js';
 import { serverError } from '../utils/httpErrors.js';
 import { setupSteps } from '../utils/setupSteps.js';
+import { isAdminUser } from '../utils/adminAccess.js';
+import { markActive } from '../utils/activity.js';
 
 const MAX_BIO_LENGTH = 200;
 const MAX_NAME_LENGTH = 60;
@@ -30,6 +32,11 @@ export const getUserData = async (req, res) => {
         if (!user) {
             return res.json({ success: false, message: 'User not found.' });
         }
+
+        // The app loads this on every start, so this is where a visit counts. Like sign-ins, only
+        // verified accounts count, and admins are left out of the numbers.
+        const isAdmin = isAdminUser(user);
+        if (user.isAccountVerified && !isAdmin) await markActive(user._id);
 
         res.json({
             success: true,
@@ -66,6 +73,8 @@ export const getUserData = async (req, res) => {
                 // Only whether the user chose a password of their own: the hash never leaves the server.
                 // Google sign-ups store a random hash, so they count as having none until they set one.
                 hasPassword: Boolean(user.passwordSet),
+                // Only shows or hides the Admin page in the app: the server checks again on every admin route.
+                isAdmin,
             }
         });
     } catch (error) {

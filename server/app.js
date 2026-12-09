@@ -16,6 +16,7 @@ import fileRouter from './routes/fileRoutes.js';
 import flashcardRouter from './routes/flashcardRoutes.js';
 import feedbackRouter from './routes/feedbackRoutes.js';
 import healthRouter from './routes/healthRoutes.js';
+import adminRouter from './routes/adminRoutes.js';
 
 // Express app wiring only — no DB connection, no app.listen(). Kept separate from
 // server.js so tests can import the app directly (via supertest) without booting
@@ -73,5 +74,7 @@ app.use('/api/subjects', subjectRouter);
 app.use('/api/files', fileRouter);
 app.use('/api/flashcards', flashcardRouter);
 app.use('/api/feedback', feedbackRouter);
+// Admin only (verified accounts in ADMIN_EMAILS); everyone else gets a 404.
+app.use('/api/admin', adminRouter);
 
 export default app;

@@ -8,6 +8,8 @@ import { validateLoginFields, validateRegisterFields, validateResetPasswordField
 import { verifyGoogleIdToken } from '../utils/googleAuth.js';
 import { LEGAL_VERSION } from '../utils/legal.js';
 import { serverError } from '../utils/httpErrors.js';
+import { isAdminUser } from '../utils/adminAccess.js';
+import { countSignIn } from '../utils/activity.js';
 
 const OTP_LIFETIME_MS = 20 * 60 * 1000;
 const MAX_OTP_ATTEMPTS = 5;
@@ -200,6 +202,7 @@ export const login = async (req, res) => {
             });
         }
 
+        if (!isAdminUser(user)) await countSignIn();
         return res.json({success: true, message: 'Login successful'})
     } catch (error) {
         return serverError(res, 'Signing in failed', error);
@@ -265,6 +268,7 @@ export const googleLogin = async (req, res) => {
             maxAge: 30 * 24 * 60 * 60 * 1000
         });
 
+        if (!isAdminUser(user)) await countSignIn();
         return res.json({ success: true, message: 'Google login successful' });
     } catch (error) {
         return res.json({ success: false, message: 'Google authentication failed. Please try again.' });
