@@ -21,6 +21,7 @@ import fileModel from '../models/fileModel.js';
 import fileFolderModel from '../models/fileFolderModel.js';
 import fileUserDayModel from '../models/fileUserDayModel.js';
 import workloadSnapshotModel from '../models/workloadSnapshotModel.js';
+import faceReadingModel from '../models/faceReadingModel.js';
 import { PSSResponse, WHOResponse } from '../models/Survey.js';
 import { removeFiles } from './storedFiles.js';
 
@@ -54,6 +55,7 @@ export const USER_DATA = [
     { model: fileFolderModel, field: 'owner', how: 'delete' },
     { model: fileUserDayModel, field: 'user', how: 'delete' },
     { model: workloadSnapshotModel, field: 'user', how: 'delete' },
+    { model: faceReadingModel, field: 'user', how: 'delete' },
     // A member's own choices over a shared timetable (follow, hide, customize).
     { model: classChoiceModel, field: 'user', how: 'delete' },
     // Their own proposals to change a shared class.

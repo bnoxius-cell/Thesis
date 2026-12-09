@@ -39,6 +39,10 @@ const userSchema = new mongoose.Schema({
     // Which version of the Terms and Privacy Policy this user agreed to, and when.
     termsVersion: { type: String, default: '' },
     termsAcceptedAt: { type: Date, default: null },
+    // The optional face check: when this user turned it on and which consent text they agreed to.
+    // Null means off; turning it off deletes every reading (faceController).
+    faceConsentAt: { type: Date, default: null },
+    faceConsentVersion: { type: String, default: null },
     // The newest "What's new" entry id this user has seen (ids are release dates, see releaseNotes.js).
     seenNotesVersion: { type: String, default: '' },
     // The in-app guide (welcome tour and Get started card). A date means it happened, null means not yet.

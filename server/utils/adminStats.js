@@ -7,6 +7,7 @@ import groupMessageModel from '../models/groupMessageModel.js';
 import fileModel from '../models/fileModel.js';
 import feedbackModel from '../models/feedbackModel.js';
 import workloadSnapshotModel from '../models/workloadSnapshotModel.js';
+import faceReadingModel from '../models/faceReadingModel.js';
 import { PSSResponse, WHOResponse } from '../models/Survey.js';
 import { adminEmails } from './adminAccess.js';
 import { manilaDay, manilaWeek, manilaStart } from './activity.js';
@@ -43,6 +44,7 @@ export const USAGE_SOURCES = [
     { key: 'messages', label: 'Group messages sent', model: groupMessageModel, userField: 'sender' },
     { key: 'files', label: 'Files uploaded', model: fileModel, userField: 'owner', filter: { state: 'ready' } },
     { key: 'feedback', label: 'Feedback sent', model: feedbackModel, userField: 'user' },
+    { key: 'faceChecks', label: 'Face checks done', model: faceReadingModel, userField: 'user' },
 ];
 
 const weekOfDate = (date) => ({ $dateTrunc: { date, unit: 'week', startOfWeek: 'monday', timezone: TIMEZONE } });
