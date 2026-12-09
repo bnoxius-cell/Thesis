@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button, ConfirmDialog, Switch } from "@/shared/ui";
 import { plural } from "@/shared/lib/plural";
-import { deleteFaceReadings, withdrawFaceConsent } from "@/shared/api/face";
+import { deleteFaceReadings, hasFaceConsent, withdrawFaceConsent } from "@/shared/api/face";
 import { useAuth } from "@/pages/authentication/AuthContext";
 import { FACE_CHECK_PATH, useFaceReadings } from "@/features/facecheck";
 import SettingsRow, { SettingsGroup } from "./SettingsRow";
@@ -23,8 +23,10 @@ const savedText = ({ status, readings }) => {
 export default function FaceCheckGroup({ agreedOn }) {
   const { userData, getUserData } = useAuth();
   const navigate = useNavigate();
-  const on = Boolean(userData?.faceConsentAt);
-  const saved = useFaceReadings({ limit: COUNT_LIMIT, enabled: on });
+  const on = hasFaceConsent(userData);
+  // Readings can outlive a consent that is out of date, so they stay listed (and deletable) until it is withdrawn.
+  const hasRecord = Boolean(userData?.faceConsentAt);
+  const saved = useFaceReadings({ limit: COUNT_LIMIT, enabled: hasRecord });
   const [dialog, setDialog] = useState(null); // "off", "delete" or null
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -52,7 +54,7 @@ export default function FaceCheckGroup({ agreedOn }) {
     else setDialog(null);
   };
 
-  const hasReadings = on && saved.status === "ready" && saved.readings.length > 0;
+  const hasReadings = hasRecord && saved.status === "ready" && saved.readings.length > 0;
 
   return (
     <SettingsGroup title="Face check">
@@ -69,7 +71,7 @@ export default function FaceCheckGroup({ agreedOn }) {
         )}
       </SettingsRow>
       {on && agreedOn && <SettingsRow label="Your agreement" hint={`You agreed on ${agreedOn}. You can turn it off any time.`} />}
-      <SettingsRow label="Delete my face readings" hint={on ? savedText(saved) : "No readings saved."}>
+      <SettingsRow label="Delete my face readings" hint={hasRecord ? savedText(saved) : "No readings saved."}>
         <Button variant="danger" disabled={!hasReadings} onClick={() => open("delete")}>Delete readings</Button>
       </SettingsRow>
       <div className="settings-row settings-row--stacked">

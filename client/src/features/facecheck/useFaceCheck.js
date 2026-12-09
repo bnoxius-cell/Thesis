@@ -15,7 +15,7 @@ const FAILURE_AT = Object.freeze({ starting: "camera-failed", loading: "load-fai
 // change). Frames stay in memory; the only output is the reading's numbers.
 //
 // Render <video ref={videoRef} /> before calling start() (it shows the self-view; mirror it in CSS).
-//   status    "idle" | "starting" (asking for the camera) | "loading" (the models) | "sampling" | "done" | "failed"
+//   status    "idle" | "loading" (the models) | "starting" (asking for the camera) | "sampling" | "done" | "failed"
 //   progress  0 to 1 while sampling
 //   hint      while sampling: null | "ok" | "too-dark" | "no-face" (what the student can fix now)
 //   reading   when done: { tension, blinkPerMin, quality, modelVersion }, the POST /api/face/readings
@@ -59,22 +59,20 @@ export default function useFaceCheck({ durationMs = CHECK_MS, onSample } = {}) {
     const run = { controller: new AbortController(), stream: null };
     runRef.current = run;
     const { signal } = run.controller;
-    let step = "starting";
+    let step = "loading";
     setState({ ...IDLE, status: step });
     try {
-      // The models download while the browser asks for the camera. The empty catch only stops an
-      // "unhandled rejection" when the camera fails first; the error is still thrown below.
-      const detecting = loadDetector();
-      detecting.catch(() => {});
+      // The models come first, so the camera (and its light) never runs while we are still waiting on a
+      // download. The empty video element is already on the page.
+      const detect = await loadDetector();
+      signal.throwIfAborted();
+
+      step = "starting";
+      setState({ ...IDLE, status: step });
       run.stream = await openCamera(signal);
       const video = videoRef.current;
       if (!video) throw new CameraError("camera-failed");
       await attachCamera(video, run.stream);
-      signal.throwIfAborted();
-
-      step = "loading";
-      setState((current) => ({ ...current, status: step }));
-      const detect = await detecting;
       signal.throwIfAborted();
 
       step = "sampling";

@@ -3,8 +3,9 @@ import { Button } from "@/shared/ui";
 import { DOWNLOAD_NOTE } from "./copy";
 import ScreenHeading from "./ScreenHeading";
 
-// While the browser asks for the camera and the model downloads (Figma 469:2188). The model gives no
-// byte count, so the bar is a quiet back-and-forth, not a percentage.
+// While the model downloads, then while the browser asks for the camera (Figma 469:2188). The camera is
+// only asked for once the model is ready, so its light never comes on during the download. The model
+// gives no byte count, so the bar is a quiet back-and-forth, not a percentage.
 export default function LoadingScreen({ asking, onCancel }) {
   return (
     <>

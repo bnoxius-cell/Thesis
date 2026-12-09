@@ -2,13 +2,14 @@ import { useLocation } from "react-router-dom";
 import { ScanFace } from "lucide-react";
 import { Button, Card, Skeleton } from "@/shared/ui";
 import { daysAgoText } from "@/shared/lib/dates";
+import { hasFaceConsent } from "@/shared/api/face";
 import {
   CHECK_SECONDS,
   COMPARISON_WORDS,
   FACE_CHECK_PATH,
   compareToUsual,
+  hasCamera,
   useFaceReadings,
-  useHasCamera,
 } from "@/features/facecheck";
 import "./checkin-cards.css";
 
@@ -36,12 +37,11 @@ function Bars({ readings }) {
 
 // The face check next to PSS-10 and WHO-5 (Figma 470:2158, 470:2207): the last reading in words against
 // the student's own usual, or an invitation. A separate, optional reading that never changes the two
-// scores or the workload score, and the card says so. Not shown where there is no camera.
+// scores or the workload score, and the card says so. Not shown where the browser has no camera API.
 export default function FaceCheckCard({ user, now }) {
-  const camera = useHasCamera();
+  const camera = hasCamera();
   const { pathname, search, hash } = useLocation();
-  const turnedOn = Boolean(user?.faceConsentAt);
-  const { status, readings, reload } = useFaceReadings({ limit: BARS, enabled: turnedOn && camera === true });
+  const { status, readings, reload } = useFaceReadings({ limit: BARS, enabled: camera && hasFaceConsent(user) });
   if (!camera) return null;
 
   const latest = readings[0];

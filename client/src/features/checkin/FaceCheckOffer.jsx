@@ -1,15 +1,14 @@
 import { useState } from "react";
 import { ScanFace } from "lucide-react";
 import { Button, Chip } from "@/shared/ui";
-import { CHECK_SECONDS, FACE_CHECK_PATH, useHasCamera } from "@/features/facecheck";
+import { CHECK_SECONDS, FACE_CHECK_PATH, hasCamera } from "@/features/facecheck";
 
 // "Want a quick face check too?" under a check-in result (Figma 469:2864): optional, and Try and Skip
 // weigh the same. Try opens the face check linked to the check-in that was just saved (`id`), and
-// carries the score so the result can show the two side by side. Hidden on a device with no camera.
+// carries the score so the result can show the two side by side. Hidden where the browser has no camera API.
 export default function FaceCheckOffer({ kind, id, score, onSkip }) {
-  const camera = useHasCamera();
   const [skipped, setSkipped] = useState(false);
-  if (!camera || !id || skipped) return null;
+  if (!hasCamera() || !id || skipped) return null;
 
   const skip = () => {
     setSkipped(true);

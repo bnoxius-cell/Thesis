@@ -14,6 +14,10 @@ import useFaceReadings from "./useFaceReadings";
 
 // How many earlier readings the "usual" is built from.
 const USUAL_FROM = 5;
+// Saving answers 429 past the daily limit and 403 when the face check was turned off elsewhere. Trying
+// again won't help, so the screen says the reading wasn't saved and offers only the way out.
+const NOT_SAVED = "This reading was not saved.";
+const WONT_SAVE = [403, 429];
 
 // The three-step scale, with this reading's step marked.
 function Scale({ kind }) {
@@ -77,6 +81,7 @@ export default function ResultScreen({ reading, checkIn, onLeave }) {
   const earlier = useFaceReadings({ limit: USUAL_FROM });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [refused, setRefused] = useState(false);
 
   const comparison = earlier.status === "ready" ? compareToUsual(reading, earlier.readings) : null;
   const questionnaire = checkIn ? QUESTIONNAIRES[checkIn.kind] : null;
@@ -87,10 +92,11 @@ export default function ResultScreen({ reading, checkIn, onLeave }) {
   const save = async () => {
     setSaving(true);
     setError("");
-    const { error: failure } = await saveFaceReading(reading, checkIn && { kind: checkIn.kind, id: checkIn.id });
+    const { error: failure, status } = await saveFaceReading(reading, checkIn && { kind: checkIn.kind, id: checkIn.id });
     if (failure) {
       setSaving(false);
-      setError(failure);
+      setRefused(WONT_SAVE.includes(status));
+      setError(`${failure} ${NOT_SAVED}`);
       return;
     }
     onLeave();
@@ -114,7 +120,7 @@ export default function ResultScreen({ reading, checkIn, onLeave }) {
           </>
         )}
         <div className="fc-side__part">
-          <p className="fc-side__label">Stress-leaning estimate from your face</p>
+          <p className="fc-side__label">Estimate of how tense your face looked</p>
           <Estimate earlier={earlier} comparison={comparison} />
         </div>
       </Card>
@@ -135,8 +141,14 @@ export default function ResultScreen({ reading, checkIn, onLeave }) {
       </div>
       {error && <p className="checkin-error" role="alert">{error}</p>}
       <div className="checkin-actions">
-        <Button busy={saving} onClick={save}>Done</Button>
-        <Button variant="secondary" disabled={saving} onClick={onLeave}>Delete this reading</Button>
+        {refused ? (
+          <Button onClick={onLeave}>Close</Button>
+        ) : (
+          <>
+            <Button busy={saving} onClick={save}>Done</Button>
+            <Button variant="secondary" disabled={saving} onClick={onLeave}>Delete this reading</Button>
+          </>
+        )}
       </div>
     </>
   );

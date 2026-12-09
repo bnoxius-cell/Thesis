@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/shared/ui";
-import { giveFaceConsent } from "@/shared/api/face";
+import { giveFaceConsent, hasFaceConsent } from "@/shared/api/face";
 import { useAuth } from "@/pages/authentication/AuthContext";
 import usePageTitle from "@/app/usePageTitle";
 import { isCheckInKind } from "@/features/checkin/questionnaires";
@@ -15,8 +15,8 @@ import FailureScreen from "./FailureScreen";
 import LoadingScreen from "./LoadingScreen";
 import PermissionScreen from "./PermissionScreen";
 import ResultScreen from "./ResultScreen";
+import { hasCamera } from "./engine/camera";
 import useFaceCheck from "./useFaceCheck";
-import useHasCamera from "./useHasCamera";
 
 const HOME = "/wellbeing";
 const WORKING = ["starting", "loading"];
@@ -41,14 +41,14 @@ export default function FaceCheckPage() {
   const from = useLocation().state?.from;
   const checkIn = useCheckInLink();
   const { userData, getUserData } = useAuth();
-  const camera = useHasCamera();
+  const camera = hasCamera();
   const check = useFaceCheck();
   const { status, start, stop } = check;
   const [consenting, setConsenting] = useState(false);
   const [consentError, setConsentError] = useState("");
   const autoStarted = useRef(false);
 
-  const hasConsent = Boolean(userData?.faceConsentAt);
+  const hasConsent = hasFaceConsent(userData);
   const idle = status === "idle";
   const sampling = status === "sampling";
 
@@ -68,7 +68,7 @@ export default function FaceCheckPage() {
 
   // A browser that already allows this site's camera goes straight to the check: the explainer is for
   // the first time. Only once per visit, so Cancel and Stop don't start it again.
-  const canAutoStart = hasConsent && camera === true && idle;
+  const canAutoStart = hasConsent && camera && idle;
   useEffect(() => {
     if (!canAutoStart || autoStarted.current) return undefined;
     let live = true;
@@ -87,19 +87,21 @@ export default function FaceCheckPage() {
     setConsenting(true);
     setConsentError("");
     const { error } = await giveFaceConsent();
-    if (!error) await getUserData();
+    // Turned on, but the account has to be read again for the page to know: say so if that fails.
+    const refreshed = error ? null : await getUserData();
     setConsenting(false);
     if (error) setConsentError(error);
+    else if (!refreshed) setConsentError("Face check is on, but we couldn't refresh your account. Tap Turn on face check to try again.");
   };
 
   // Which screen is up. `head` is the one screen with words above the picture; the rest is all `body`.
   let screen = "wait";
   let head = null;
   let body = null;
-  if (camera === false && idle) {
+  if (!camera && idle) {
     screen = "no-camera";
     body = <FailureScreen failure="no-camera" backLabel="Back to Wellbeing" onLeave={leave} />;
-  } else if (camera === null || userData === null) {
+  } else if (userData === null) {
     screen = "wait";
   } else if (status === "done") {
     screen = "result";

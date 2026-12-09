@@ -77,6 +77,7 @@ export const getUserData = async (req, res) => {
                 guide: guideFlags(user),
                 termsAcceptedAt: user.termsAcceptedAt,
                 faceConsentAt: user.faceConsentAt,
+                faceConsentVersion: user.faceConsentVersion,
                 // Only whether the user chose a password of their own: the hash never leaves the server.
                 // Google sign-ups store a random hash, so they count as having none until they set one.
                 hasPassword: Boolean(user.passwordSet),

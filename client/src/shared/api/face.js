@@ -5,6 +5,10 @@ import { del, get, post } from "./http";
 // together when that text changes.
 export const FACE_CONSENT_VERSION = "2026-12-09";
 
+// Whether the account has agreed to the consent text this build shows. A student who agreed to an older
+// version counts as not agreed, so the consent screen asks again. `user` is the account from /api/user/data.
+export const hasFaceConsent = (user) => Boolean(user?.faceConsentAt) && user.faceConsentVersion === FACE_CONSENT_VERSION;
+
 // Turns the face check on. Answers { data: { faceConsentAt } } or { error }.
 export const giveFaceConsent = () => post("/api/face/consent", { version: FACE_CONSENT_VERSION });
 
