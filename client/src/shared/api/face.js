@@ -17,12 +17,15 @@ export const withdrawFaceConsent = () => del("/api/face/consent");
 
 // Saves one reading's numbers ({ tension, blinkPerMin, quality, modelVersion } from useFaceCheck),
 // optionally linked to the check-in it followed ({ kind: "pss" | "who", id }). Nothing else is ever
-// sent: no picture, no landmarks. Answers { data: { reading } } or { error } (403 without consent,
+// sent: no picture, no landmarks. Answers { data: { id, reading } } or { error } (403 without consent,
 // 429 past the daily limit, with a plain message either way).
 export const saveFaceReading = (reading, checkIn = null) => post("/api/face/readings", { ...reading, checkIn });
 
 // The student's own readings, newest first: { data: { readings: [{ tension, blinkPerMin, quality, createdAt }] } }.
 export const fetchFaceReadings = (limit = 20) => get(`/api/face/readings?limit=${limit}`);
+
+// Deletes one of the student's own readings, by the id saveFaceReading answered with. Answers { data } or { error }.
+export const deleteFaceReading = (id) => del(`/api/face/readings/${encodeURIComponent(id)}`);
 
 // Deletes every reading and leaves the face check on. Answers { data: { deleted } } or { error }.
 export const deleteFaceReadings = () => del("/api/face/readings");

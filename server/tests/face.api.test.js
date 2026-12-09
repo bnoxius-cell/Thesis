@@ -46,6 +46,7 @@ describe('signed out', () => {
         ['post', '/readings'],
         ['get', '/readings'],
         ['delete', '/readings'],
+        ['delete', '/readings/000000000000000000000000'],
     ])('%s %s does nothing', async (method, path) => {
         const student = await consenting();
         await storeReading(student);
@@ -137,6 +138,7 @@ describe('POST /api/face/readings', () => {
         expect(res.status).toBe(201);
         expect(res.body.reading).toMatchObject({ tension: 42, blinkPerMin: 17.5, quality: 0.9 });
         const [row] = await faceReadingModel.find({ user: student._id }).lean();
+        expect(res.body.id).toBe(String(row._id));
         expect(Object.keys(row).sort()).toEqual(
             ['_id', 'user', 'tension', 'blinkPerMin', 'quality', 'modelVersion', 'checkIn', 'createdAt', 'updatedAt'].sort(),
         );
@@ -339,5 +341,46 @@ describe('DELETE /api/face/readings', () => {
         expect(await faceReadingModel.countDocuments({ user: alice._id })).toBe(0);
         expect(await faceReadingModel.countDocuments({ user: bob._id })).toBe(1);
         expect((await freshUser(alice)).faceConsentAt).toBeInstanceOf(Date);
+    });
+});
+
+describe('DELETE /api/face/readings/:id', () => {
+    test("deletes only that reading of the student's", async () => {
+        const student = await consenting();
+        const [kept, gone] = await Promise.all([storeReading(student), storeReading(student)]);
+
+        expect((await as(student, 'delete', `/readings/${gone._id}`)).body).toEqual({ success: true });
+        expect((await faceReadingModel.find({ user: student._id }).lean()).map(({ _id }) => String(_id))).toEqual([String(kept._id)]);
+        expect((await freshUser(student)).faceConsentAt).toBeInstanceOf(Date);
+    });
+
+    test('deletes the reading the save answered with', async () => {
+        const student = await consenting();
+        const { id } = (await postReading(student)).body;
+
+        expect((await as(student, 'delete', `/readings/${id}`)).status).toBe(200);
+        expect(await faceReadingModel.countDocuments()).toBe(0);
+    });
+
+    test("Bob's reading answers 404, the same as a missing one, and stays", async () => {
+        const [alice, bob] = await Promise.all([consenting(), consenting()]);
+        const bobs = await storeReading(bob);
+
+        const theirs = await as(alice, 'delete', `/readings/${bobs._id}`);
+        const missing = await as(alice, 'delete', `/readings/${new mongoose.Types.ObjectId()}`);
+        expect(theirs.status).toBe(404);
+        expect(theirs.body).toEqual(missing.body);
+        expect(missing.status).toBe(404);
+        expect(await faceReadingModel.exists({ _id: bobs._id })).toBeTruthy();
+    });
+
+    test('a bad id answers 404', async () => {
+        const student = await consenting();
+        await storeReading(student);
+
+        const res = await as(student, 'delete', '/readings/not-an-id');
+        expect(res.status).toBe(404);
+        expect(res.body.success).toBe(false);
+        expect(await faceReadingModel.countDocuments()).toBe(1);
     });
 });

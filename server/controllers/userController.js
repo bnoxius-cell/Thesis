@@ -15,6 +15,7 @@ import { hit } from '../utils/rateLimit.js';
 import { withUserLock } from '../utils/userLock.js';
 import { verifyGoogleIdToken } from '../utils/googleAuth.js';
 import { deleteAccount as deleteAccountData } from '../utils/accountDeletion.js';
+import { withoutLosingLastAdmin } from '../utils/adminRoles.js';
 import { clearSessionCookie } from './authController.js';
 
 const MAX_BIO_LENGTH = 200;
@@ -398,7 +399,8 @@ export const deleteAccount = async (req, res) => {
             const problem = await proofProblem(user, req.body ?? {});
             if (problem) return res.status(400).json({ success: false, ...problem });
 
-            await deleteAccountData(user._id);
+            const refused = await withoutLosingLastAdmin(user._id, () => deleteAccountData(user._id));
+            if (refused) return res.status(refused.status).json({ success: false, message: refused.message });
             clearSessionCookie(res);
             res.json({ success: true });
         });

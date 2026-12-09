@@ -7,7 +7,8 @@ import { withUserLock } from './userLock.js';
 // here. Every change runs one at a time and first reads the admin making it again, so two admins removing
 // each other at once can't both succeed: the second finds it is no longer an admin. Since nobody can remove
 // themselves, whoever removes an admin is an admin who stays, so the last admin can't be removed here.
-// (A sole granted admin could still delete their own account, so keep someone in ADMIN_EMAILS.)
+// Deleting an account takes the same lock (withoutLosingLastAdmin), so the last granted admin can't delete
+// theirs either, not even while someone else's admin access is being removed.
 // The lock is in memory, like withUserLock everywhere else: the API runs as a single instance.
 const ROLES_LOCK = 'admin-roles';
 const ADMIN_FIELDS = 'name email isAccountVerified isAdmin';
@@ -55,6 +56,23 @@ export const setAdmin = ({ actorId, email, admin }) => withUserLock(ROLES_LOCK, 
         await adminChangeModel.deleteOne({ _id: change._id });
         return refusal(404, NO_ACCOUNT);
     }
+    return null;
+});
+
+// Verified admins other than this account: ADMIN_EMAILS ones with an account, and granted ones.
+const otherAdmins = (userId) => userModel
+    .countDocuments({ _id: { $ne: userId }, isAccountVerified: true, $or: adminConditions() })
+    .collation(ADMIN_EMAIL_COLLATION);
+
+// Runs `work` (deleting this account) unless the account is the only admin left. An ADMIN_EMAILS admin is
+// never the last one: their email stays an admin for whoever signs up with it next. Null when done, else
+// { status, message }.
+export const withoutLosingLastAdmin = (userId, work) => withUserLock(ROLES_LOCK, async () => {
+    const user = await userModel.findById(userId).select(ADMIN_FIELDS).lean();
+    if (adminSource(user) === 'granted' && !(await otherAdmins(userId))) {
+        return refusal(409, "You're the only admin. Make someone else an admin first.");
+    }
+    await work();
     return null;
 });
 

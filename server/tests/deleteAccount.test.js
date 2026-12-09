@@ -615,3 +615,67 @@ describe('retries', () => {
         expect(await userModel.exists({ _id: maria.id })).toBeNull();
     });
 });
+
+describe('admins', () => {
+    const ONLY_ADMIN = "You're the only admin. Make someone else an admin first.";
+    const OWNER_EMAIL = 'owner@student.fatima.edu.ph';
+    const verify = (agent, fields = {}) => userModel.updateOne({ _id: agent.id }, { isAccountVerified: true, ...fields });
+    const signUpAdmin = async (handle) => {
+        const agent = await signUp(handle, handle);
+        await verify(agent, { isAdmin: true });
+        return agent;
+    };
+
+    beforeEach(() => vi.stubEnv('ADMIN_EMAILS', OWNER_EMAIL));
+    afterEach(() => vi.unstubAllEnvs());
+
+    test('20. the only admin, a granted one, is refused and keeps the account', async () => {
+        const maria = await signUpAdmin('maria');
+
+        const res = await removeAccount(maria, { password: PASSWORD });
+        expect(res.status).toBe(409);
+        expect(res.body).toEqual({ success: false, message: ONLY_ADMIN });
+        expect(await userModel.exists({ _id: maria.id })).toBeTruthy();
+    });
+
+    test('20b. an ADMIN_EMAILS email with no verified account does not count as another admin', async () => {
+        const maria = await signUpAdmin('maria');
+        await signUp('owner', 'Owner');
+
+        expect((await removeAccount(maria, { password: PASSWORD })).status).toBe(409);
+    });
+
+    test('21. a granted admin can go while another granted admin stays', async () => {
+        const maria = await signUpAdmin('maria');
+        await signUpAdmin('jose');
+
+        expect((await removeAccount(maria, { password: PASSWORD })).status).toBe(200);
+        expect(await userModel.exists({ _id: maria.id })).toBeNull();
+    });
+
+    test('21b. a granted admin can go while a verified ADMIN_EMAILS admin stays', async () => {
+        const maria = await signUpAdmin('maria');
+        await verify(await signUp('owner', 'Owner'));
+
+        expect((await removeAccount(maria, { password: PASSWORD })).status).toBe(200);
+    });
+
+    test('21c. an ADMIN_EMAILS admin can always delete their account', async () => {
+        const owner = await signUp('owner', 'Owner');
+        await verify(owner);
+
+        expect((await removeAccount(owner, { password: PASSWORD })).status).toBe(200);
+    });
+
+    test('22. the last two granted admins deleting at once: one goes, one stays', async () => {
+        const maria = await signUpAdmin('maria');
+        const jose = await signUpAdmin('jose');
+
+        const results = await Promise.all([
+            removeAccount(maria, { password: PASSWORD }),
+            removeAccount(jose, { password: PASSWORD }),
+        ]);
+        expect(results.map(({ status }) => status).sort()).toEqual([200, 409]);
+        expect(await userModel.countDocuments({ isAdmin: true })).toBe(1);
+    });
+});

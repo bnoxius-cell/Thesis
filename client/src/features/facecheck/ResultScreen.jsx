@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Info, ScanFace } from "lucide-react";
 import { Button, Card, Chip, Skeleton } from "@/shared/ui";
 import { plural } from "@/shared/lib/plural";
-import { saveFaceReading } from "@/shared/api/face";
+import { deleteFaceReading, saveFaceReading } from "@/shared/api/face";
 import { QUESTIONNAIRES } from "@/features/checkin/questionnaires";
 import { resultWords } from "@/features/checkin/resultWords";
 import { ACCURACY_NOTE, NEVER_CHANGES } from "./copy";
@@ -18,6 +18,7 @@ const USUAL_FROM = 5;
 // again won't help, so the screen says the reading wasn't saved and offers only the way out.
 const NOT_SAVED = "This reading was not saved.";
 const WONT_SAVE = [403, 429];
+const SAVING = Object.freeze({ status: "saving" });
 
 // The three-step scale, with this reading's step marked.
 function Scale({ kind }) {
@@ -72,16 +73,17 @@ function Estimate({ earlier, comparison }) {
 }
 
 // The result (Figma 469:2388, 469:2442, 469:2488): what the face looked like against the student's own
-// usual, next to the questionnaire it followed when there was one. The reading is only in this
-// screen's hands until Done saves it, so Delete this reading has nothing to remove from the server:
-// it just doesn't save.
+// usual, next to the questionnaire it followed when there was one. The reading is saved as soon as the
+// result shows, so leaving any way keeps it; Delete this reading removes it from the server again.
 //   reading   useFaceCheck's reading
 //   checkIn   null, or { kind, id, score } when it followed a check-in (score may be missing)
 export default function ResultScreen({ reading, checkIn, onLeave }) {
   const earlier = useFaceReadings({ limit: USUAL_FROM });
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [refused, setRefused] = useState(false);
+  // { status: "saving" }, { status: "saved", id } or { status: "failed", error, refused }.
+  const [saved, setSaved] = useState(SAVING);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const saveStarted = useRef(false);
 
   const comparison = earlier.status === "ready" ? compareToUsual(reading, earlier.readings) : null;
   const questionnaire = checkIn ? QUESTIONNAIRES[checkIn.kind] : null;
@@ -89,18 +91,45 @@ export default function ResultScreen({ reading, checkIn, onLeave }) {
   const differs = hasScore && comparison && disagreesWithSurvey(checkIn.kind, checkIn.score, comparison.kind);
   const title = comparison ? COMPARISON_WORDS[comparison.kind].title : "Your face check is done";
 
-  const save = async () => {
-    setSaving(true);
-    setError("");
-    const { error: failure, status } = await saveFaceReading(reading, checkIn && { kind: checkIn.kind, id: checkIn.id });
+  const checkInKind = checkIn?.kind;
+  const checkInId = checkIn?.id;
+  const save = useCallback(async () => {
+    const link = checkInKind ? { kind: checkInKind, id: checkInId } : null;
+    const { data, error: failure, status } = await saveFaceReading(reading, link);
+    setSaved(data
+      ? { status: "saved", id: data.id }
+      : { status: "failed", error: `${failure} ${NOT_SAVED}`, refused: WONT_SAVE.includes(status) });
+  }, [reading, checkInKind, checkInId]);
+
+  // Saved once the earlier readings are in, so the comparison never includes this reading itself. The ref
+  // keeps it to one save across rerenders and strict mode's second effect run.
+  const earlierSettled = earlier.status !== "loading";
+  useEffect(() => {
+    if (!earlierSettled || saveStarted.current) return;
+    saveStarted.current = true;
+    save();
+  }, [earlierSettled, save]);
+
+  const retry = () => {
+    setSaved(SAVING);
+    save();
+  };
+
+  const remove = async () => {
+    setDeleting(true);
+    setDeleteError("");
+    const { error: failure } = await deleteFaceReading(saved.id);
     if (failure) {
-      setSaving(false);
-      setRefused(WONT_SAVE.includes(status));
-      setError(`${failure} ${NOT_SAVED}`);
+      setDeleting(false);
+      setDeleteError(failure);
       return;
     }
     onLeave();
   };
+
+  const saving = saved.status === "saving";
+  const failed = saved.status === "failed";
+  const error = failed ? saved.error : deleteError;
 
   return (
     <>
@@ -137,16 +166,19 @@ export default function ResultScreen({ reading, checkIn, onLeave }) {
       )}
       <div className="checkin-notes">
         <p>It is an estimate, not a diagnosis. {ACCURACY_NOTE} {NEVER_CHANGES}</p>
-        <p>Done keeps this reading. Delete this reading throws it away, and nothing is saved.</p>
+        {!failed && <p>This reading is kept with your face checks. Delete this reading removes it.</p>}
       </div>
       {error && <p className="checkin-error" role="alert">{error}</p>}
       <div className="checkin-actions">
-        {refused ? (
-          <Button onClick={onLeave}>Close</Button>
+        {failed ? (
+          <>
+            {!saved.refused && <Button onClick={retry}>Try again</Button>}
+            <Button variant={saved.refused ? "primary" : "secondary"} onClick={onLeave}>Close</Button>
+          </>
         ) : (
           <>
-            <Button busy={saving} onClick={save}>Done</Button>
-            <Button variant="secondary" disabled={saving} onClick={onLeave}>Delete this reading</Button>
+            <Button busy={saving} disabled={deleting} onClick={onLeave}>Done</Button>
+            <Button variant="secondary" busy={deleting} disabled={saving} onClick={remove}>Delete this reading</Button>
           </>
         )}
       </div>
