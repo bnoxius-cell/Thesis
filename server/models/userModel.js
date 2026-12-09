@@ -26,6 +26,9 @@ const userSchema = new mongoose.Schema({
     // Wrong guesses at the current code; too many burns it (see consumeOtp in authController).
     verifyEmailOtpAttempts: { type: Number, default: 0 },
     isAccountVerified: { type: Boolean, default: false },
+    // Admin access given in the app by another admin (utils/adminRoles.js). ADMIN_EMAILS admins don't
+    // need it; utils/adminAccess.js is the one place that decides who is an admin.
+    isAdmin: { type: Boolean, default: false },
     resetPasswordOtp: { type: String, default: '' },
     resetPasswordOtpExpireAt: { type: Number, default: 0 },
     resetPasswordOtpAttempts: { type: Number, default: 0 },

@@ -6,7 +6,7 @@ import { serverError } from '../utils/httpErrors.js';
 // so the admin pages don't show up for them at all.
 const requireAdmin = async (req, res, next) => {
     try {
-        const user = await userModel.findById(req.userId).select('email isAccountVerified').lean();
+        const user = await userModel.findById(req.userId).select('email isAccountVerified isAdmin').lean();
         if (!isAdminUser(user)) return res.status(404).json({ success: false, message: 'Not found.' });
         res.set('Cache-Control', 'no-store');
         next();
