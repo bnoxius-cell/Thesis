@@ -6,7 +6,8 @@ import userModel from '../models/userModel.js';
 import taskModel from '../models/taskModel.js';
 import workloadSnapshotModel from '../models/workloadSnapshotModel.js';
 import { PSSResponse, WHOResponse } from '../models/Survey.js';
-import { manilaDay } from '../utils/activity.js';
+import { manilaDay, manilaWeek } from '../utils/activity.js';
+import { daysBetween } from '../utils/progress.js';
 import { addDaysIso } from '../utils/weekOverview.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 
@@ -50,6 +51,16 @@ describe('PUT /api/progress/workload', () => {
     ])('refuses %s', async (_, body) => {
         const res = await putWorkload(await makeUser(), body);
         expect(res.status).toBe(400);
+        expect(res.body.success).toBe(false);
+        expect(await workloadSnapshotModel.countDocuments()).toBe(0);
+    });
+
+    test('a deleted account still signed in gets a 404 and saves nothing', async () => {
+        const gone = await makeUser();
+        await userModel.deleteOne({ _id: gone._id });
+
+        const res = await putWorkload(gone, { score: 50, loadScore: 40 });
+        expect(res.status).toBe(404);
         expect(res.body.success).toBe(false);
         expect(await workloadSnapshotModel.countDocuments()).toBe(0);
     });
@@ -98,8 +109,11 @@ describe('GET /api/progress', () => {
         const student = await makeUser();
         const month = (await getProgress(student)).body;
         expect(month).toMatchObject({ success: true, range: '30d', unit: 'week' });
-        expect(month.buckets.length).toBeGreaterThanOrEqual(5);
-        expect(month.buckets.length).toBeLessThanOrEqual(6);
+        // The Monday weeks from the one holding the day 29 days back to this one.
+        const weeks = (daysBetween(manilaWeek(daysAgo(29)), manilaWeek()) / 7) + 1;
+        expect(month.buckets).toHaveLength(weeks);
+        expect(month.buckets[0].start).toBe(manilaWeek(daysAgo(29)));
+        expect(month.buckets.at(-1).start).toBe(manilaWeek());
 
         const week = (await getProgress(student, '?range=7d')).body;
         expect(week.unit).toBe('day');

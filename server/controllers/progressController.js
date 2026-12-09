@@ -1,4 +1,5 @@
 import workloadSnapshotModel from '../models/workloadSnapshotModel.js';
+import userModel from '../models/userModel.js';
 import taskModel from '../models/taskModel.js';
 import { PSSResponse, WHOResponse } from '../models/Survey.js';
 import { manilaDay, manilaStart } from '../utils/activity.js';
@@ -15,6 +16,10 @@ export const saveWorkload = async (req, res) => {
         return res.status(400).json({ success: false, message: 'Workload scores must be whole numbers from 0 to 100.' });
     }
     try {
+        // A deleted account still signed in on another device must not leave a row behind.
+        if (!(await userModel.exists({ _id: req.userId }))) {
+            return res.status(404).json({ success: false, message: 'User not found.' });
+        }
         const day = manilaDay();
         await workloadSnapshotModel.updateOne(
             { user: req.userId, day },

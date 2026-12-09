@@ -125,8 +125,9 @@ export const compare = (points, prior, rule, { minGapDays = MIN_GAP_DAYS } = {})
 
 // The workload has a reading most days, so one odd day shouldn't decide it: from 6 days on, each end
 // is the mean of 3 days (`at` is the first day of the first three and the last day of the last
-// three). With fewer days it is a plain compare. A daily reading is meant to show change within a
-// week, so there is no minimum gap.
+// three). With fewer days it is a plain compare. Deliberately unlike plan 42 (P1, the 'tooClose'
+// rule), the workload has no minimum gap: it is read daily and meant to show change within a week,
+// so a 7-day gap would make the 7-day range always 'tooClose'.
 export const compareLoad = (days, prior, rule = RULES.load) => {
     if (days.length < LOAD_AVERAGE_FROM) return compare(days, prior, rule, { minGapDays: 0 });
     const ends = [days.slice(0, LOAD_AVERAGE_OF), days.slice(-LOAD_AVERAGE_OF)];

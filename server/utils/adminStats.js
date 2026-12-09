@@ -19,8 +19,9 @@ import { RULES, daysBetween, directionOf } from './progress.js';
 // watching the current week's average move as one more person checks in. Admin and unverified
 // accounts are left out of every number (unverified ones could otherwise pad a group to
 // MIN_GROUP); admins' visits and sign-ins are never counted either, see getUserData and login.
-// Effectiveness is all time, so it moves whenever someone checks in again: an admin who compares two
-// overviews a few minutes apart and knows who just checked in could tell that person's direction.
+// Effectiveness only uses results from before the week in progress, so it can't move between two
+// overviews in the same week. Known leftover risk: comparing one finished week's effectiveness with
+// the next can still show one person's change if they were the only one whose results moved.
 // Known leftover risk: a finished week dropping from 4 to 3 people after an account deletion can reveal the deleted person's score, and verified sock-puppet accounts can still pad a group.
 
 export const MIN_GROUP = 3;
@@ -97,10 +98,11 @@ export const loadTrend = async ({ since, excludeIds }) => {
 const NO_CHECKINS = Object.freeze({ count: 0, people: 0, average: null });
 const NO_LOAD = Object.freeze({ people: 0, average: null });
 
-// Each person's first and latest value, all time. Only the two values and their dates leave the
-// pipeline, never whose they are.
-const firstAndLatest = (Model, { value, at, excludeIds }) => Model.aggregate([
-    { $match: { user: { $nin: excludeIds } } },
+// Each person's first and latest value before the week in progress (`before` limits the `at` field:
+// a Date for check-ins, a YYYY-MM-DD day for snapshots). Only the two values and their dates leave
+// the pipeline, never whose they are.
+const firstAndLatest = (Model, { value, at, before, excludeIds }) => Model.aggregate([
+    { $match: { user: { $nin: excludeIds }, [at]: { $lt: before } } },
     { $sort: { [at]: 1, _id: 1 } },
     { $group: { _id: '$user', first: { $first: value }, firstAt: { $first: `$${at}` }, latest: { $last: value }, latestAt: { $last: `$${at}` } } },
     { $project: { _id: 0, first: 1, firstAt: 1, latest: 1, latestAt: 1 } },
@@ -126,11 +128,13 @@ export const effectivenessOf = (people, rule) => {
     };
 };
 
-const effectiveness = async (excludeIds) => {
+// All time up to the start of `currentWeek` (its Monday, YYYY-MM-DD).
+const effectiveness = async (excludeIds, currentWeek) => {
+    const weekStart = manilaStart(currentWeek);
     const [pss, who, load] = await Promise.all([
-        firstAndLatest(PSSResponse, { value: '$score', at: 'createdAt', excludeIds }),
-        firstAndLatest(WHOResponse, { value: '$score', at: 'createdAt', excludeIds }),
-        firstAndLatest(workloadSnapshotModel, { value: '$loadScore', at: 'day', excludeIds }),
+        firstAndLatest(PSSResponse, { value: '$score', at: 'createdAt', before: weekStart, excludeIds }),
+        firstAndLatest(WHOResponse, { value: '$score', at: 'createdAt', before: weekStart, excludeIds }),
+        firstAndLatest(workloadSnapshotModel, { value: '$loadScore', at: 'day', before: currentWeek, excludeIds }),
     ]);
     return {
         pss: effectivenessOf(pss, RULES.pss),
@@ -175,7 +179,7 @@ export const overview = async ({ range, now = new Date() }) => {
         checkinTrend(PSSResponse, span),
         checkinTrend(WHOResponse, span),
         loadTrend(span),
-        effectiveness(excludeIds),
+        effectiveness(excludeIds, currentWeek),
         ...USAGE_SOURCES.map((source) => weeklyCounts(source, span)),
     ]);
 

@@ -55,6 +55,7 @@ const getOverview = (user, query = '') => {
 const LAST_WEEK = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 const checkIn = (Model, user, score, createdAt = new Date()) => Model.create({ user: user._id, score, responses: [1, 1, 1, 1, 1], createdAt });
 const MONTHS_AGO = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000);
+const TEN_DAYS_AGO = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
 const snapshot = (user, loadScore, date = new Date()) => workloadSnapshotModel.create({ user: user._id, day: manilaDay(date), score: loadScore, loadScore });
 
 describe('admin access', () => {
@@ -303,7 +304,7 @@ describe('workload and effectiveness', () => {
     test('effectiveness sends only n below MIN_GROUP people', async () => {
         const admin = await makeAdmin();
         const [one, two] = await Promise.all([makeUser(), makeUser()]);
-        await Promise.all([one, two].flatMap((student) => [checkIn(PSSResponse, student, 25, MONTHS_AGO), checkIn(PSSResponse, student, 15)]));
+        await Promise.all([one, two].flatMap((student) => [checkIn(PSSResponse, student, 25, MONTHS_AGO), checkIn(PSSResponse, student, 15, LAST_WEEK)]));
 
         const { effectiveness } = (await getOverview(admin)).body;
         expect(effectiveness.pss).toEqual({ n: 2, meanChange: null, better: null, same: null, worse: null });
@@ -315,21 +316,35 @@ describe('workload and effectiveness', () => {
         const [one, two, three, recent, padded] = await Promise.all([makeUser(), makeUser(), makeUser(), makeUser(), makeUser({ isAccountVerified: false })]);
         await Promise.all([
             // 25 to 20 to 15: first vs latest is -10, better.
-            checkIn(PSSResponse, one, 25, MONTHS_AGO), checkIn(PSSResponse, one, 20, LAST_WEEK), checkIn(PSSResponse, one, 15),
+            checkIn(PSSResponse, one, 25, MONTHS_AGO), checkIn(PSSResponse, one, 20, TEN_DAYS_AGO), checkIn(PSSResponse, one, 15, LAST_WEEK),
             // +2, the same.
-            checkIn(PSSResponse, two, 18, MONTHS_AGO), checkIn(PSSResponse, two, 20),
+            checkIn(PSSResponse, two, 18, MONTHS_AGO), checkIn(PSSResponse, two, 20, LAST_WEEK),
             // +3, worse.
-            checkIn(PSSResponse, three, 10, MONTHS_AGO), checkIn(PSSResponse, three, 13),
+            checkIn(PSSResponse, three, 10, MONTHS_AGO), checkIn(PSSResponse, three, 13, LAST_WEEK),
             // Under 14 days apart and unverified: not counted.
-            checkIn(PSSResponse, recent, 30, LAST_WEEK), checkIn(PSSResponse, recent, 5),
-            checkIn(PSSResponse, padded, 30, MONTHS_AGO), checkIn(PSSResponse, padded, 5),
-            checkIn(PSSResponse, admin, 30, MONTHS_AGO), checkIn(PSSResponse, admin, 5),
-            ...[one, two, three].flatMap((student, i) => [snapshot(student, 60, MONTHS_AGO), snapshot(student, 60 - 10 * i)]),
+            checkIn(PSSResponse, recent, 30, TEN_DAYS_AGO), checkIn(PSSResponse, recent, 5, LAST_WEEK),
+            checkIn(PSSResponse, padded, 30, MONTHS_AGO), checkIn(PSSResponse, padded, 5, LAST_WEEK),
+            checkIn(PSSResponse, admin, 30, MONTHS_AGO), checkIn(PSSResponse, admin, 5, LAST_WEEK),
+            ...[one, two, three].flatMap((student, i) => [snapshot(student, 60, MONTHS_AGO), snapshot(student, 60 - 10 * i, LAST_WEEK)]),
         ]);
 
         const { effectiveness } = (await getOverview(admin)).body;
         expect(effectiveness.pss).toEqual({ n: 3, meanChange: -1.7, better: 1, same: 1, worse: 1 });
         expect(effectiveness.load).toEqual({ n: 3, meanChange: -10, better: 2, same: 1, worse: 0 });
+    });
+
+    test('results from the week in progress leave effectiveness unchanged', async () => {
+        const admin = await makeAdmin();
+        const students = await Promise.all([makeUser(), makeUser(), makeUser()]);
+        await Promise.all(students.flatMap((student) => [
+            checkIn(PSSResponse, student, 25, MONTHS_AGO), checkIn(PSSResponse, student, 20, LAST_WEEK),
+            snapshot(student, 70, MONTHS_AGO), snapshot(student, 50, LAST_WEEK),
+        ]));
+        const before = (await getOverview(admin)).body.effectiveness;
+        expect(before.pss).toEqual({ n: 3, meanChange: -5, better: 3, same: 0, worse: 0 });
+
+        await Promise.all([checkIn(PSSResponse, students[0], 40), snapshot(students[0], 100)]);
+        expect((await getOverview(admin)).body.effectiveness).toEqual(before);
     });
 
     test('effectivenessOf only counts results EFFECT_MIN_DAYS or more apart', () => {
