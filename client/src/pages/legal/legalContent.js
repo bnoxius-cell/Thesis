@@ -3,7 +3,7 @@
 // should re-accept, bump LEGAL_VERSION in server/utils/legal.js as well, so everyone
 // sees the consent prompt again.
 
-export const LEGAL_UPDATED = "November 19, 2026";
+export const LEGAL_UPDATED = "December 9, 2026";
 export const SUPPORT_EMAILS = [
   "tkishore1434val@student.fatima.edu.ph",
   "amreniva0131val@student.fatima.edu.ph",
@@ -160,6 +160,7 @@ export const PRIVACY = {
           "Flashcards: the decks and cards you make, and when you last reviewed each card.",
           "Notifications: your inbox and your notification preferences. If you turn on phone or computer alerts, we keep the address your browser gives us for sending them.",
           "Feedback you send: what you write, the kind you picked, the page you were on, whether you're on a phone or computer, and whether we may email you about it.",
+          "Light usage counts: the last day and week you opened the app (we keep no history of when you used it), and a daily count of how many people used it. The team only sees combined numbers, never one person's answers, and small groups are hidden.",
           "Technical basics: a login cookie, plus a few settings saved in your browser (see Cookies and storage).",
         ] },
       ],
