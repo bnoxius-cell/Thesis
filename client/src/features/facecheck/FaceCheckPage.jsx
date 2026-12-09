@@ -57,14 +57,14 @@ export default function FaceCheckPage() {
     navigate(typeof from === "string" && from.startsWith("/") ? from : HOME, { replace: true });
   }, [navigate, from]);
 
-  // Esc leaves, as Exit does, except on the result: a stray key shouldn't throw a reading away.
+  // Esc leaves, as Exit does. The result is already saved by then, so leaving keeps it.
   useEffect(() => {
     const onKey = (event) => {
-      if (event.key === "Escape" && status !== "done") leave();
+      if (event.key === "Escape") leave();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [leave, status]);
+  }, [leave]);
 
   // A browser that already allows this site's camera goes straight to the check: the explainer is for
   // the first time. Only once per visit, so Cancel and Stop don't start it again.

@@ -3,12 +3,13 @@ import userModel from '../models/userModel.js';
 import { PSSResponse, WHOResponse } from '../models/Survey.js';
 import { manilaDay, manilaStart } from '../utils/activity.js';
 import { FACE_CONSENT_VERSION, DAILY_READING_LIMIT, UNKNOWN_CHECKIN, readingFrom } from '../utils/faceCheck.js';
-import { serverError } from '../utils/httpErrors.js';
+import { isId, serverError } from '../utils/httpErrors.js';
 
 const CHECKIN_MODELS = Object.freeze({ pss: PSSResponse, who: WHOResponse });
 const DEFAULT_LIST = 20;
 const MAX_LIST = 100;
 const NO_CONSENT = 'Turn on the face check first.';
+const NO_READING = 'Reading not found.';
 
 const fail = (res, status, message) => res.status(status).json({ success: false, message });
 const hasConsent = (userId, consentAt) => userModel.exists({ _id: userId, faceConsentAt: consentAt });
@@ -46,7 +47,8 @@ export const withdrawConsent = async (req, res) => {
     }
 };
 
-// POST /api/face/readings: saves one reading's numbers, with consent, up to a daily limit.
+// POST /api/face/readings: saves one reading's numbers, with consent, up to a daily limit. Answers with
+// the reading and its id, so the result screen can delete it again.
 export const saveReading = async (req, res) => {
     const { reading, error, status } = readingFrom(req.body);
     if (error) return fail(res, status, error);
@@ -78,7 +80,7 @@ export const saveReading = async (req, res) => {
             await faceReadingModel.deleteOne({ _id: saved._id });
             return fail(res, 429, limitMessage);
         }
-        res.status(201).json({ success: true, reading: toPublic(saved) });
+        res.status(201).json({ success: true, id: saved._id, reading: toPublic(saved) });
     } catch (error) {
         serverError(res, 'Saving a face reading failed', error);
     }
@@ -101,6 +103,20 @@ export const listReadings = async (req, res) => {
         res.json({ success: true, readings: readings.map(toPublic) });
     } catch (error) {
         serverError(res, 'Loading face readings failed', error);
+    }
+};
+
+// DELETE /api/face/readings/:id: deletes one of the student's own readings. Someone else's answers 404,
+// the same as one that doesn't exist.
+export const deleteReading = async (req, res) => {
+    const { id } = req.params;
+    if (!isId(id)) return fail(res, 404, NO_READING);
+    try {
+        const { deletedCount } = await faceReadingModel.deleteOne({ _id: id, user: req.userId });
+        if (!deletedCount) return fail(res, 404, NO_READING);
+        res.json({ success: true });
+    } catch (error) {
+        serverError(res, 'Deleting a face reading failed', error);
     }
 };
 
