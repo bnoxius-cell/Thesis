@@ -6,7 +6,8 @@ import { withUserLock } from './userLock.js';
 // Giving and removing admin access in the app. ADMIN_EMAILS admins are always admins and can't be removed
 // here. Every change runs one at a time and first reads the admin making it again, so two admins removing
 // each other at once can't both succeed: the second finds it is no longer an admin. Since nobody can remove
-// themselves, whoever removes an admin is an admin who stays, so the last admin can never be removed.
+// themselves, whoever removes an admin is an admin who stays, so the last admin can't be removed here.
+// (A sole granted admin could still delete their own account, so keep someone in ADMIN_EMAILS.)
 // The lock is in memory, like withUserLock everywhere else: the API runs as a single instance.
 const ROLES_LOCK = 'admin-roles';
 const ADMIN_FIELDS = 'name email isAccountVerified isAdmin';
@@ -43,13 +44,17 @@ export const setAdmin = ({ actorId, email, admin }) => withUserLock(ROLES_LOCK, 
     const problem = admin ? promoteProblem(target) : demoteProblem(actor, target);
     if (problem) return problem;
 
+    // The audit row goes first, so a change is never made without a record of it.
+    const change = await adminChangeModel.create({ actor: actor._id, target: target._id, isAdmin: admin });
     // Matches nothing when the account was deleted since it was read.
     const { modifiedCount } = await userModel.updateOne(
         { _id: target._id, isAccountVerified: true, isAdmin: { $ne: admin } },
         { $set: { isAdmin: admin } },
     );
-    if (!modifiedCount) return refusal(404, NO_ACCOUNT);
-    await adminChangeModel.create({ actor: actor._id, target: target._id, isAdmin: admin });
+    if (!modifiedCount) {
+        await adminChangeModel.deleteOne({ _id: change._id });
+        return refusal(404, NO_ACCOUNT);
+    }
     return null;
 });
 
