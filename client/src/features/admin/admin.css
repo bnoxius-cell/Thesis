@@ -28,8 +28,13 @@
     color: var(--text-secondary);
     font: 400 var(--text-sm) / 20px var(--font-ui);
   }
+  .admin-toolbar__intro {
+    flex: 1 1 0;
+    min-width: 0;
+  }
   .admin-toolbar .ui-segment {
     flex: none;
+    width: auto;
   }
 
   .admin-tiles {

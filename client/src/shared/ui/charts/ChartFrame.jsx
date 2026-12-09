@@ -120,25 +120,27 @@ export default function ChartFrame({
           </div>
         )}
       </div>
-      <table className="sr-only">
-        <caption>{label}</caption>
-        <thead>
-          <tr>
-            <th scope="col">When</th>
-            <th scope="col">{seriesLabel}</th>
-            {detailLabels.map((detail) => <th key={detail} scope="col">{detail}</th>)}
-          </tr>
-        </thead>
-        <tbody>
-          {points.map((point) => (
-            <tr key={point.title}>
-              <th scope="row">{point.title}</th>
-              <td>{valueText(point)}</td>
-              {(point.details ?? []).map((detail) => <td key={detail.label}>{detail.value}</td>)}
+      <div className="sr-only">
+        <table>
+          <caption>{label}</caption>
+          <thead>
+            <tr>
+              <th scope="col">When</th>
+              <th scope="col">{seriesLabel}</th>
+              {detailLabels.map((detail) => <th key={detail} scope="col">{detail}</th>)}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {points.map((point) => (
+              <tr key={point.title}>
+                <th scope="row">{point.title}</th>
+                <td>{valueText(point)}</td>
+                {(point.details ?? []).map((detail) => <td key={detail.label}>{detail.value}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
