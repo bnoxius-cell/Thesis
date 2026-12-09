@@ -44,4 +44,11 @@
   .specimen .ui-card {
     max-width: 280px;
   }
+  /* /dev/face: a mirrored self-view, like a front camera app. */
+  .specimen-video {
+    max-width: 100%;
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+    transform: scaleX(-1);
+  }
 }

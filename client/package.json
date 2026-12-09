@@ -4,15 +4,16 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --open",
-    "dev:host": "vite --host 127.0.0.1 --open",
-    "build": "vite build",
+    "dev": "node scripts/copyFaceModels.mjs && vite --open",
+    "dev:host": "node scripts/copyFaceModels.mjs && vite --host 127.0.0.1 --open",
+    "build": "node scripts/copyFaceModels.mjs && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
     "check:contrast": "node scripts/checkContrast.mjs"
   },
   "dependencies": {
     "@react-oauth/google": "^0.13.5",
+    "@vladmandic/face-api": "1.7.15",
     "axios": "^1.7.7",
     "fflate": "0.8.2",
     "lucide-react": "^0.509.0",
