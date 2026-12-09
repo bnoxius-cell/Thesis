@@ -13,3 +13,6 @@ export function daysAgoText(value, now = new Date()) {
   if (days === 0) return "Today";
   return days === 1 ? "Yesterday" : `${days} days ago`;
 }
+
+// "Nov 10" from a YYYY-MM-DD string, for chart axes and tooltips.
+export const monthDay = (iso) => fromISODate(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });

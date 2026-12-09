@@ -1,0 +1,131 @@
+/* The admin dashboard (Figma 42-AD-1 desktop 460:1832, phone 460:2285; states 42-AD-2). One column of
+   cards on a 24px rhythm, 16px on phones. The charts themselves are the shared kit (shared/ui/charts). */
+@layer pages {
+  .admin,
+  .admin-stack,
+  .admin-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+  }
+  .admin-stack,
+  .admin-skeleton {
+    transition: opacity var(--dur-2) var(--ease-out);
+  }
+  /* The other range stays on screen, a little quieter, until the new one arrives, so nothing jumps. */
+  .admin-stack[data-refreshing] {
+    opacity: 0.6;
+  }
+
+  .admin-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .admin-toolbar__intro {
+    margin: 0;
+    color: var(--text-secondary);
+    font: 400 var(--text-sm) / 20px var(--font-ui);
+  }
+  .admin-toolbar .ui-segment {
+    flex: none;
+  }
+
+  .admin-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(156px, 1fr));
+    gap: var(--space-3);
+  }
+  .admin-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5);
+  }
+
+  .admin-card.ui-card {
+    gap: var(--space-4);
+    min-width: 0;
+    padding: var(--space-5);
+    border-radius: var(--radius-lg);
+    box-shadow: none;
+  }
+  .admin-card__header {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .admin-card__title {
+    margin: 0;
+    font: 600 var(--text-lg) / 26px var(--font-ui);
+    color: var(--text-primary);
+  }
+  .admin-card__subtitle {
+    margin: 0;
+    color: var(--text-secondary);
+    font: 400 var(--text-xs) / 18px var(--font-ui);
+  }
+  .admin-measure {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .admin-measure__heading {
+    margin: 0;
+    color: var(--text-primary);
+    font: 500 var(--text-sm) / 20px var(--font-ui);
+  }
+
+  .admin-error {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--danger-soft);
+    color: var(--text-primary);
+  }
+  .admin-error svg {
+    flex: none;
+    color: var(--danger);
+  }
+  .admin-error p {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    font: 400 var(--text-sm) / 20px var(--font-ui);
+  }
+  .admin-skeleton__block {
+    border-radius: var(--radius-lg);
+  }
+
+  /* Phones (the 375px frame): the intro, then the range switch under it on its own line; the first tile
+     spans the row, the other four sit two by two; cards stack with 16px padding. */
+  @media (max-width: 720px) {
+    .admin,
+    .admin-stack,
+    .admin-skeleton {
+      gap: var(--space-4);
+    }
+    .admin-toolbar {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .admin-tiles {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .admin-tiles > :first-child {
+      grid-column: 1 / -1;
+    }
+    .admin-row {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-4);
+    }
+    .admin-card.ui-card {
+      padding: var(--space-4);
+    }
+    .admin-error {
+      flex-wrap: wrap;
+    }
+  }
+}

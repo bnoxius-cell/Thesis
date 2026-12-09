@@ -8,7 +8,8 @@
 // and a retry can finish. Without it there is no Gemini key and a retry answers 503.
 //
 // Accounts (password Password123): maria@student.fatima.edu.ph (full data),
-// ana@student.fatima.edu.ph (empty), jose@student.fatima.edu.ph (a friend).
+// ana@student.fatima.edu.ph (empty), jose@student.fatima.edu.ph (a friend),
+// admin@student.fatima.edu.ph (the only admin: opens /admin, which has seeded numbers to draw).
 // Never use port 5000: that is the real dev server.
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
@@ -20,6 +21,7 @@ process.env.JWT_SECRET = 'ui-harness-secret';
 process.env.CLIENT_URL = 'http://localhost:5174';
 process.env.NODE_ENV = 'development';
 process.env.FILES_DEV_MEMORY = 'true'; // files on, in memory, with the dev link route
+process.env.ADMIN_EMAILS = 'admin@student.fatima.edu.ph';
 delete process.env.GEMINI_API_KEY;
 
 const PORT = 5070;
@@ -57,6 +59,7 @@ const maria = await makeUser('Maria Santos', 'maria@student.fatima.edu.ph', {
 await makeUser('Ana Cruz', 'ana@student.fatima.edu.ph');
 const jose = await makeUser('Jose Reyes', 'jose@student.fatima.edu.ph');
 const lia = await makeUser('Lia Gomez', 'lia@student.fatima.edu.ph');
+await makeUser('Admin Reyes', 'admin@student.fatima.edu.ph');
 
 const login = async (email) => {
     const res = await fetch(`${base}/api/auth/login`, {
@@ -222,5 +225,27 @@ for (const [term, answer] of subnettingCards) {
 const inTwoDays = new Date(Date.now() + 2 * 86400000);
 const learned = (await flashcardModel.find({ deck: subnetting.id }).sort({ createdAt: 1 }).limit(3)).map((card) => card._id);
 await flashcardModel.updateMany({ _id: { $in: learned } }, { $set: { box: 4, dueAt: inTwoDays, reviewedAt: new Date(), reviews: 4 } });
+
+// The admin dashboard's numbers: made-up counters for the last 30 days and 26 weeks, and past check-ins from
+// the four students above. Weeks 4 and 5 back have only two people, so their averages are gaps ("too few").
+const { default: activityStatModel } = await import('../models/activityStatModel.js');
+const { PSSResponse, WHOResponse } = await import('../models/Survey.js');
+const { manilaDay, manilaWeek } = await import('../utils/activity.js');
+const { addDaysIso } = await import('../utils/weekOverview.js');
+// Upserts, because signing in above already made today's and this week's rows.
+const stat = (period, key, counts) => ({ updateOne: { filter: { period, key }, update: { $set: counts }, upsert: true } });
+await activityStatModel.bulkWrite([
+    ...Array.from({ length: 30 }, (_, i) => stat('day', addDaysIso(manilaDay(), -i), { activeUsers: 2 + ((i * 7) % 4), signIns: 3 + ((i * 5) % 5) })),
+    ...Array.from({ length: 26 }, (_, i) => stat('week', addDaysIso(manilaWeek(), -7 * i), { activeUsers: 3 + ((i * 3) % 2) })),
+]);
+const checkinPeople = [maria, jose, lia, await userModel.findOne({ email: 'ana@student.fatima.edu.ph' })];
+for (let weeksBack = 1; weeksBack <= 10; weeksBack++) {
+    const midWeek = new Date(`${addDaysIso(manilaWeek(), -7 * weeksBack + 2)}T12:00:00+08:00`);
+    const people = weeksBack === 4 || weeksBack === 5 ? checkinPeople.slice(0, 2) : checkinPeople;
+    for (const [i, person] of people.entries()) {
+        await PSSResponse.create({ user: person._id, score: 14 + ((weeksBack + i) % 5) * 2, responses: Array(10).fill(2), createdAt: midWeek });
+        await WHOResponse.create({ user: person._id, score: 44 + ((weeksBack * 2 + i) % 6) * 4, responses: Array(5).fill(3), createdAt: midWeek });
+    }
+}
 
 console.log('Seeded. Log in as maria@student.fatima.edu.ph / Password123 (or ana@ for an empty account).');
