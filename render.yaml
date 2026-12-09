@@ -75,3 +75,6 @@ services:
         sync: false
       - key: FILES_ADMIN_EMAILS
         sync: false
+      # Verified accounts (comma separated) that can open the admin overview. Left out of its numbers.
+      - key: ADMIN_EMAILS
+        sync: false

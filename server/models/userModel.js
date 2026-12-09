@@ -49,6 +49,10 @@ const userSchema = new mongoose.Schema({
         setupHiddenAt: { type: Date, default: null },
         setupDoneAt: { type: Date, default: null },
     },
+    // The last Manila day and week (its Monday) this user opened the app, as YYYY-MM-DD. Only the
+    // latest one, no history: utils/activity.js uses them to count each person once a day and week.
+    lastActiveDay: { type: String, default: null },
+    lastActiveWeek: { type: String, default: null },
     // Bytes this student's files hold in storage (fileBudget reserves and releases it atomically).
     storageUsedBytes: { type: Number, default: 0, min: 0 },
     // What this user wants to hear about. Everything is on by default. groupOverrides
