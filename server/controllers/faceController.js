@@ -11,7 +11,7 @@ const MAX_LIST = 100;
 const NO_CONSENT = 'Turn on the face check first.';
 
 const fail = (res, status, message) => res.status(status).json({ success: false, message });
-const hasConsent = (userId) => userModel.exists({ _id: userId, faceConsentAt: { $ne: null } });
+const hasConsent = (userId, consentAt) => userModel.exists({ _id: userId, faceConsentAt: consentAt });
 const toPublic = ({ tension, blinkPerMin, quality, createdAt }) => ({ tension, blinkPerMin, quality, createdAt });
 
 // POST /api/face/consent { version }: turns the face check on. The version must be the consent
@@ -37,7 +37,8 @@ export const giveConsent = async (req, res) => {
 // new reading can be saved while the old ones are being deleted.
 export const withdrawConsent = async (req, res) => {
     try {
-        await userModel.updateOne({ _id: req.userId }, { faceConsentAt: null, faceConsentVersion: null });
+        const { matchedCount } = await userModel.updateOne({ _id: req.userId }, { faceConsentAt: null, faceConsentVersion: null });
+        if (!matchedCount) return fail(res, 404, 'User not found.');
         const { deletedCount } = await faceReadingModel.deleteMany({ user: req.userId });
         res.json({ success: true, deleted: deletedCount });
     } catch (error) {
@@ -59,16 +60,23 @@ export const saveReading = async (req, res) => {
         if (checkIn && !(await CHECKIN_MODELS[checkIn.kind].exists({ _id: checkIn.id, user: userId }))) {
             return fail(res, 400, UNKNOWN_CHECKIN);
         }
-        const today = await faceReadingModel.countDocuments({ user: userId, createdAt: { $gte: manilaStart(manilaDay()) } });
-        if (today >= DAILY_READING_LIMIT) {
-            return fail(res, 429, `That's ${DAILY_READING_LIMIT} face checks today. Try again tomorrow.`);
+        const todayFilter = { user: userId, createdAt: { $gte: manilaStart(manilaDay()) } };
+        const limitMessage = `That's ${DAILY_READING_LIMIT} face checks today. Try again tomorrow.`;
+        if ((await faceReadingModel.countDocuments(todayFilter)) >= DAILY_READING_LIMIT) {
+            return fail(res, 429, limitMessage);
         }
 
         const saved = await faceReadingModel.create({ user: userId, ...reading });
-        // Turned off while this was saving: the deletion may have run before it landed, so it goes now.
-        if (!(await hasConsent(userId))) {
+        // Turned off (or off and on again) while this was saving: the deletion may have run before it
+        // landed, so it goes now. The same consent record must still be in place.
+        if (!(await hasConsent(userId, user.faceConsentAt))) {
             await faceReadingModel.deleteOne({ _id: saved._id });
             return fail(res, 403, NO_CONSENT);
+        }
+        // Several saves at once can all pass the count above, so check again after saving.
+        if ((await faceReadingModel.countDocuments(todayFilter)) > DAILY_READING_LIMIT) {
+            await faceReadingModel.deleteOne({ _id: saved._id });
+            return fail(res, 429, limitMessage);
         }
         res.status(201).json({ success: true, reading: toPublic(saved) });
     } catch (error) {

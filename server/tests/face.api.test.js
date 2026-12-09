@@ -249,6 +249,20 @@ describe('POST /api/face/readings', () => {
         expect((await postReading(student)).status).toBe(201);
     });
 
+    test('simultaneous saves never go over the daily limit', async () => {
+        const student = await consenting();
+        await Promise.all(Array.from({ length: DAILY_READING_LIMIT - 1 }, () => storeReading(student)));
+
+        await Promise.all(Array.from({ length: 5 }, () => postReading(student)));
+        expect(await faceReadingModel.countDocuments({ user: student._id })).toBeLessThanOrEqual(DAILY_READING_LIMIT);
+    });
+
+    test('a signed-in deleted account gets 404 when turning the face check off', async () => {
+        const student = await consenting();
+        await userModel.deleteOne({ _id: student._id });
+        expect((await as(student, 'delete', '/consent')).status).toBe(404);
+    });
+
     test("another student's readings don't count toward the limit", async () => {
         const [alice, bob] = await Promise.all([consenting(), consenting()]);
         await Promise.all(Array.from({ length: DAILY_READING_LIMIT }, () => storeReading(alice)));
