@@ -1,16 +1,24 @@
 import mongoose from 'mongoose';
-import groupModel from '../models/groupMode.js';
 import groupMessageModel from '../models/groupMessageModel.js';
 
-// Takes a student's id out of every reaction in the groups they belong to, and drops
-// emoji left with nobody. One pipeline update, so account deletion stays a single round trip.
+// Takes a student's id out of every reaction that holds it, in any group (including ones they left), and
+// drops emoji left with nobody. One pipeline update, so account deletion stays a single round trip.
 export const pullUserReactions = async (userId) => {
     const id = new mongoose.Types.ObjectId(String(userId));
-    const groupIds = await groupModel.find({ members: id }).distinct('_id');
-    if (!groupIds.length) return;
+    const holdsUser = {
+        $expr: {
+            $anyElementTrue: [{
+                $map: {
+                    input: { $objectToArray: { $ifNull: ['$reactions', {}] } },
+                    as: 'entry',
+                    in: { $in: [id, '$$entry.v'] },
+                },
+            }],
+        },
+    };
 
     await groupMessageModel.updateMany(
-        { group: { $in: groupIds }, reactions: { $exists: true, $ne: {} } },
+        holdsUser,
         [{
             $set: {
                 reactions: {

@@ -25,12 +25,14 @@ import { removeFiles } from './storedFiles.js';
 
 // Every place a student's id is stored. `field` is the path to the id inside the model
 // (`collaborators.user` is inside an array of sub-documents).
-//   how: 'delete'  the document belongs to this student alone, so it is deleted with them.
-//   how: 'pending' the id sits in something other people use (a shared group, a schedule,
-//                  a friend's list). Account deletion (P-1) decides what happens to those:
-//                  remove the id, hand a group over, and so on. deleteUserData skips them.
-//   cleanup        optional, for 'delete': runs instead of deleteMany when deleting needs more
-//                  than removing rows (stored files must have their objects deleted too).
+//   how: 'delete'   the document belongs to this student alone, so it is deleted with them.
+//   how: 'clear'    the id sits in something other people still use (a group, a message, a shared
+//                   timetable): deleteAccount (utils/accountDeletion.js) sets it to null or pulls it.
+//   how: 'transfer' the student owns something other people use: deleteAccount hands it to someone
+//                   else or deletes it (groups, timetables).
+//   cleanup         optional, for 'delete': runs instead of deleteMany when deleting needs more
+//                   than removing rows (stored files must have their objects deleted too).
+// deleteUserData only handles the 'delete' entries.
 // A test checks that every `ref: 'user'` path in server/models/ is listed here, so a new
 // collection can't be forgotten. Add the entry in the same change as the model.
 export const USER_DATA = [
@@ -55,26 +57,33 @@ export const USER_DATA = [
     // Their own proposals to change a shared class.
     { model: classProposalModel, field: 'proposer', how: 'delete' },
 
-    { model: notificationModel, field: 'sender', how: 'pending' },
+    // Their notifications to others name them in the text, and friend rows on both sides go.
+    { model: notificationModel, field: 'sender', how: 'delete' },
+    { model: friendModel, field: 'friend', how: 'delete' },
+
     // The editor who decided someone else's proposal.
-    { model: classProposalModel, field: 'decidedBy', how: 'pending' },
-    { model: friendModel, field: 'friend', how: 'pending' },
-    { model: taskShareModel, field: 'createdBy', how: 'pending' },
-    { model: groupMessageModel, field: 'sender', how: 'pending' },
-    { model: groupMessageModel, field: 'reactions.$*', how: 'pending' },
-    { model: groupModel, field: 'admin', how: 'pending' },
-    { model: groupModel, field: 'admins', how: 'pending' },
-    { model: groupModel, field: 'members', how: 'pending' },
-    { model: groupModel, field: 'pinned.by', how: 'pending' },
-    { model: groupModel, field: 'recentMessages.sender', how: 'pending' },
-    // Group tasks belong to their group and are deleted with it (deleteGroup), not with a member.
-    { model: groupTaskModel, field: 'createdBy', how: 'pending' },
-    { model: groupTaskModel, field: 'updatedBy', how: 'pending' },
-    { model: groupTaskModel, field: 'completedBy', how: 'pending' },
-    { model: scheduleModel, field: 'owner', how: 'pending' },
-    { model: scheduleModel, field: 'collaborators.user', how: 'pending' },
-    { model: scheduleModel, field: 'activity.user', how: 'pending' },
-    { model: userModel, field: 'friends', how: 'pending' },
+    { model: classProposalModel, field: 'decidedBy', how: 'clear' },
+    // The template stays so groupmates can still add the task from an old message.
+    { model: taskShareModel, field: 'createdBy', how: 'clear' },
+    // Messages stay for the group, without a sender.
+    { model: groupMessageModel, field: 'sender', how: 'clear' },
+    { model: groupMessageModel, field: 'reactions.$*', how: 'clear' },
+    { model: groupModel, field: 'admins', how: 'clear' },
+    { model: groupModel, field: 'members', how: 'clear' },
+    { model: groupModel, field: 'pinned.by', how: 'clear' },
+    { model: groupModel, field: 'recentMessages.sender', how: 'clear' },
+    // Group tasks belong to their group and stay with it, without their authors.
+    { model: groupTaskModel, field: 'createdBy', how: 'clear' },
+    { model: groupTaskModel, field: 'updatedBy', how: 'clear' },
+    { model: groupTaskModel, field: 'completedBy', how: 'clear' },
+    { model: scheduleModel, field: 'collaborators.user', how: 'clear' },
+    { model: scheduleModel, field: 'activity.user', how: 'clear' },
+    { model: userModel, field: 'friends', how: 'clear' },
+
+    // A group passes to another member, or goes when nobody else is in it.
+    { model: groupModel, field: 'admin', how: 'transfer' },
+    // Group timetables move with their group; personal timetables are deleted.
+    { model: scheduleModel, field: 'owner', how: 'transfer' },
 ];
 
 export const deleteUserData = async (userId) => {
