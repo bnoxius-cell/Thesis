@@ -6,7 +6,7 @@ Main session: read this first after a `/clear` (state and rules), then `roadmap.
 - `main` holds R1 (face report, Send to teacher), L1 (legal, `LEGAL_VERSION` 2026-12-10d, What's new items; class consent version 2026-12-10b, so test enrolments redo) and S1 (session version, unverified accounts limited to verify routes; tests use `registerVerified`).
 - Ship check passed on final `main`: 2562/2562 server tests (the first run had 7 load failures), client build, legal bump in both files, note `2026-12-10.js`.
 - Owner only: `FACE_TEMPLATE_KEY` on both Render accounts (never change it), `ADMIN_EMAILS`, check Render deploy and `/admin`, real photo on `/dev/class-scan`, phone face test, read legal text, plan 44 section 1.3, then push `production`.
-- Asked, awaiting answer: one code-reviewer pass (S1, R1, C2, C3) and a short tester run of plan section 10.
+- 2026-12-11: review (ship) and demo test (steps 1-7 pass) done; findings fixed and merged (`fix/preship-findings`, 2566 server tests). Fix not re-checked in a browser. Left: open owner questions, then ship (`next-prompt.md`). Round 2 sweep of other screens after.
 - Open for owner: turning off the face check keeps sent reports (take back removes them); teacher's scan report list shows who opted in; no UI to rename/delete a class; DPO line is a placeholder. No tester or code review yet.
 
 ## (older) NOW (2026-12-10): building plan 44 (faculty class scans, panel request)
