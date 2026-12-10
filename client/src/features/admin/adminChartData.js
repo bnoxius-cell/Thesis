@@ -40,6 +40,48 @@ export function tiles(totals) {
   ];
 }
 
+// "Is it helping?": one outcome per measure, from the API's effectiveness. `parts` is null where the API
+// hid the split (fewer than minGroup people), so the card says so instead of drawing it.
+const OUTCOMES = [
+  { key: "pss", title: "Stress (PSS-10)" },
+  { key: "who", title: "Wellbeing (WHO-5)" },
+  { key: "load", title: "Workload" },
+];
+export const outcomes = (effectiveness) => OUTCOMES.map(({ key, title }) => {
+  const { n, better, same, worse } = effectiveness[key];
+  return {
+    key,
+    title,
+    n,
+    parts: better === null ? null : [
+      { label: `${better} better`, value: better, tone: "good" },
+      { label: `${same} about the same`, value: same, tone: "same" },
+      { label: `${worse} worse`, value: worse, tone: "watch" },
+    ],
+  };
+});
+
+export const HEATMAP_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+export const HEATMAP_PARTS = ["Morning", "Afternoon", "Evening", "Night"];
+const HEAT_STEPS = 4;
+const peopleText = (count) => (count === 1 ? "1 person" : `${count} people`);
+
+// The heatmap's rows from the API's people[day][part] (null where too few people). A cell's level is its
+// share of the busiest cell in four steps, so any count above 0 shows at least the lightest step; 0 is
+// level 0 and a hidden cell stays null.
+export function heatmapRows(people, minGroup) {
+  const largest = Math.max(0, ...people.flat().filter((count) => count !== null));
+  return people.map((parts, i) => ({
+    label: HEATMAP_DAYS[i],
+    cells: parts.map((count, j) => ({
+      level: count === null ? null : count && Math.ceil((count / largest) * HEAT_STEPS),
+      text: `${HEATMAP_DAYS[i]} ${HEATMAP_PARTS[j].toLowerCase()}: ${count === null ? `fewer than ${minGroup} people` : peopleText(count)}`,
+    })),
+  }));
+}
+
+export const hasHeatmap = (people) => people.flat().some((count) => count > 0);
+
 // Each thing students do, added up over the weeks on screen, biggest first. `labels` is the API's usageLabels.
 export const usageRows = (weekly, labels) => Object.entries(labels)
   .map(([key, label]) => ({ label, value: weekly.reduce((sum, row) => sum + (row.usage[key] ?? 0), 0) }))

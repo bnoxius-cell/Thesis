@@ -36,6 +36,12 @@
     flex: none;
     width: auto;
   }
+  .admin-toolbar__tools {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-3);
+  }
 
   .admin-tiles {
     display: grid;
@@ -45,6 +51,16 @@
   .admin-row {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5);
+  }
+  /* Feature use and the heatmap differ in height; each keeps its own (frame 460:2189). */
+  .admin-row--top {
+    align-items: start;
+  }
+  /* "Is it helping?": the three measures side by side. */
+  .admin-outcomes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-5);
   }
 
@@ -65,7 +81,8 @@
     font: 600 var(--text-lg) / 26px var(--font-ui);
     color: var(--text-primary);
   }
-  .admin-card__subtitle {
+  .admin-card__subtitle,
+  .admin-card__note {
     margin: 0;
     color: var(--text-secondary);
     font: 400 var(--text-xs) / 18px var(--font-ui);
@@ -184,9 +201,14 @@
     .admin-skeleton {
       gap: var(--space-4);
     }
-    .admin-toolbar {
+    .admin-toolbar,
+    .admin-toolbar__tools {
       flex-direction: column;
       align-items: flex-start;
+    }
+    .admin-outcomes {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-4);
     }
     .admin-tiles {
       grid-template-columns: repeat(2, minmax(0, 1fr));

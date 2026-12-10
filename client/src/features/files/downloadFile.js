@@ -1,21 +1,8 @@
 import { ensureLink } from "@/shared/lib/fileLinks";
 import { cachedFileBlob, loadFileBlob, needsNewTab } from "@/shared/lib/fileBlobs";
+import { saveBlob as save } from "@/shared/lib/saveBlob";
 
-// Revoking a download's object URL at once cancels the save in Firefox and Safari.
-const REVOKE_MS = 60_000;
 const BLOCKED = "Your browser blocked the new tab. Allow pop-ups for StressCare, then try again.";
-
-function save(blob, name) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.hidden = true;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), REVOKE_MS);
-}
 
 // The file opens in a new tab: the storage shows a photo there and sends anything else as an
 // attachment, which the browser saves. The tab is opened before the wait for a link, while the click
