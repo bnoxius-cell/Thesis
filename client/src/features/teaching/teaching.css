@@ -54,6 +54,28 @@
     overflow-wrap: anywhere;
     user-select: all;
   }
+  /* ---- Reports sent to you: each row opens the report ---- */
+  .teach-reports > li + li {
+    border-top: 1px solid var(--border);
+  }
+  .teach-report-link {
+    color: inherit;
+    text-decoration: none;
+    touch-action: manipulation;
+  }
+  .teach-report-foot {
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+  .teach-report-link:active .classroom-item__title {
+    color: var(--accent);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .teach-report-link:hover .classroom-item__title {
+      color: var(--accent);
+    }
+  }
+
   /* ---- Report ---- */
   .teach-notice {
     display: flex;

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { fetchMembers, fetchScan, fetchScans, fetchTeaching } from "@/shared/api/classes";
+import {
+  fetchMembers, fetchReceivedReport, fetchReceivedReports, fetchScan, fetchScans, fetchTeaching,
+} from "@/shared/api/classes";
 import useLoaded from "@/shared/hooks/useLoaded";
 
 export const useClasses = () => useLoaded(fetchTeaching);
@@ -15,6 +17,8 @@ export function useTeachingClass(classId) {
 export const useMembers = (classId) => useLoaded(useCallback(() => fetchMembers(classId), [classId]));
 export const useScans = (classId) => useLoaded(useCallback(() => fetchScans(classId), [classId]));
 export const useScanReport = (classId, scanId) => useLoaded(useCallback(() => fetchScan(classId, scanId), [classId, scanId]));
+export const useReceivedReports = () => useLoaded(fetchReceivedReports);
+export const useReceivedReport = (reportId) => useLoaded(useCallback(() => fetchReceivedReport(reportId), [reportId]));
 
 // When each class was last scanned: { [classId]: iso | null }, filled in as the answers arrive. The class
 // list doesn't carry it, so each class's scans are asked for. `classes` must keep its identity between renders.

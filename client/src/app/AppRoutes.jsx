@@ -32,6 +32,7 @@ const WellbeingPage = lazy(() => import("@/features/wellbeing/WellbeingPage"));
 const ProgressPage = lazy(() => import("@/features/progress/ProgressPage"));
 const CheckInPage = lazy(() => import("@/features/checkin/CheckInPage"));
 const FaceCheckPage = lazy(() => import("@/features/facecheck/FaceCheckPage"));
+const FaceReportPage = lazy(() => import("@/features/facecheck/FaceReportPage"));
 const AdminPage = lazy(() => import("@/features/admin/AdminPage"));
 const ClassesPage = lazy(() => import("@/features/classes/ClassesPage"));
 const StudentClassPage = lazy(() => import("@/features/classes/StudentClassPage"));
@@ -40,6 +41,7 @@ const TeachingPage = lazy(() => import("@/features/teaching/TeachingPage"));
 const ClassPage = lazy(() => import("@/features/teaching/ClassPage"));
 const ScanFlow = lazy(() => import("@/features/teaching/ScanFlow"));
 const ScanReport = lazy(() => import("@/features/teaching/ScanReport"));
+const SentReport = lazy(() => import("@/features/teaching/SentReport"));
 const FacultyAgreement = lazy(() => import("@/features/teaching/FacultyAgreement"));
 // Development-only specimen of the shared primitives, and face check and class scan numbers for tuning.
 const UiSpecimen = import.meta.env.DEV ? lazy(() => import("./dev/UiSpecimen")) : null;
@@ -124,6 +126,7 @@ export default function AppRoutes() {
             <Route path="/teaching" element={<TeachingPage />} />
             <Route path="/teaching/:classId" element={<ClassPage />} />
             <Route path="/teaching/:classId/scans/:scanId" element={<ScanReport />} />
+            <Route path="/teaching/reports/:reportId" element={<SentReport />} />
           </Route>
         </Route>
         <Route element={<FocusLayout />}>
@@ -131,6 +134,7 @@ export default function AppRoutes() {
           <Route path="/study/flashcards/review" element={<FlashcardReviewPage />} />
           <Route path="/wellbeing/check-in/:kind" element={<CheckInPage />} />
           <Route path="/wellbeing/face-check" element={<FaceCheckPage />} />
+          <Route path="/wellbeing/face-report" element={<FaceReportPage />} />
           <Route path="/classes/enrol" element={<EnrolPage />} />
           <Route path="/teaching/agreement" element={<FacultyAgreement />} />
           <Route element={<RequireFaculty />}>

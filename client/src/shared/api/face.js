@@ -29,3 +29,22 @@ export const deleteFaceReading = (id) => del(`/api/face/readings/${encodeURIComp
 
 // Deletes every reading and leaves the face check on. Answers { data: { deleted } } or { error }.
 export const deleteFaceReadings = () => del("/api/face/readings");
+
+// ---- The face check report, and sending it to a teacher (plan 44, R1) ----
+
+// The student's own report as it would be sent now: { report: { from, to, readings: [{ at, tension,
+// comparison }], count, latest, median, blinkAverage, trend, checkIns } }. Numbers only.
+export const fetchFaceReport = () => get("/api/face/reports/preview");
+
+// Teachers of the student's classes: { recipients: [{ id, name, className }] }.
+export const fetchReportRecipients = () => get("/api/face/reports/recipients");
+
+// Freezes the report and sends it to one teacher. `adult` must be true; check-in scores go only when
+// `includeCheckIns` is true. Answers { data: { sent: { id, teacherName, sentAt, expiresAt } } } or { error }.
+export const sendFaceReport = ({ facultyId, includeCheckIns, adult }) => post("/api/face/reports", { facultyId, includeCheckIns, adult });
+
+// What the student sent that their teachers can still see: { sent: [{ id, teacherName, sentAt, expiresAt }] }.
+export const fetchSentReports = () => get("/api/face/reports/sent");
+
+// Takes one back: the teacher can't open it any more.
+export const takeBackReport = (id) => del(`/api/face/reports/sent/${encodeURIComponent(id)}`);

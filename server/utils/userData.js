@@ -31,6 +31,7 @@ import scanMatchModel from '../models/scanMatchModel.js';
 import classScanModel from '../models/classScanModel.js';
 import classScanResultModel from '../models/classScanResultModel.js';
 import accessLogModel from '../models/accessLogModel.js';
+import sharedReportModel from '../models/sharedReportModel.js';
 import { PSSResponse, WHOResponse } from '../models/Survey.js';
 import { removeFiles } from './storedFiles.js';
 import {
@@ -85,6 +86,9 @@ export const USER_DATA = [
     // they took as a teacher, with results and photos.
     { model: classScanResultModel, field: 'student', how: 'delete', cleanup: ({ student }) => forgetStudentInScans(student) },
     { model: classScanModel, field: 'faculty', how: 'delete', cleanup: (filter) => deleteScans(filter) },
+    // Face check reports they sent a teacher, and the ones sent to them as a teacher.
+    { model: sharedReportModel, field: 'student', how: 'delete' },
+    { model: sharedReportModel, field: 'faculty', how: 'delete' },
     // A member's own choices over a shared timetable (follow, hide, customize).
     { model: classChoiceModel, field: 'user', how: 'delete' },
     // Their own proposals to change a shared class.
@@ -99,7 +103,7 @@ export const USER_DATA = [
     // Admin access they gave or took from someone else: the record stays, without them.
     { model: adminChangeModel, field: 'actor', how: 'clear' },
     { model: facultyChangeModel, field: 'actor', how: 'clear' },
-    // Class scan access log rows stay, without the reader or the students they name.
+    // Access log rows (class scans and sent reports) stay, without the reader or the students they name.
     { model: accessLogModel, field: 'actor', how: 'clear' },
     { model: accessLogModel, field: 'subjects', how: 'clear' },
     // The template stays so groupmates can still add the task from an old message.

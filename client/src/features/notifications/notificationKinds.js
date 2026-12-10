@@ -8,6 +8,7 @@ import {
   Info,
   ListChecks,
   MessageSquare,
+  ScanFace,
   UserCheck,
   UserPlus,
   Users,
@@ -28,6 +29,7 @@ const KINDS = {
   schedule_share: { icon: CalendarPlus, label: "Timetable shared" },
   schedule_change: { icon: CalendarClock, label: "Timetable changed" },
   schedule_proposal: { icon: CalendarCheck, label: "Class change proposed" },
+  face_report: { icon: ScanFace, label: "Face check report" },
   system: { icon: Info, label: "StressCare" },
 };
 

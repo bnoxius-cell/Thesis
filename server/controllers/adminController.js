@@ -161,7 +161,10 @@ export const getClassScanPhotoLink = onScan((req, res, scan) => sendScanPhotoLin
 
 const personOf = (user) => (user ? { id: String(user._id), name: user.name } : null);
 
-// GET /api/admin/access-log?limit=: who opened which class scan or photo, newest first.
+const idOf = (value) => (value ? String(value) : null);
+
+// GET /api/admin/access-log?limit=: who opened which class scan, photo or sent face check report, newest
+// first. A scan read has classId and scanId, a sent report read has reportId; the others are null.
 export const getAccessLog = async (req, res) => {
     try {
         const rows = await accessLogModel.find()
@@ -178,8 +181,9 @@ export const getAccessLog = async (req, res) => {
                 actor: personOf(row.actor),
                 actorRole: row.actorRole,
                 action: row.action,
-                classId: String(row.class),
-                scanId: String(row.scan),
+                classId: idOf(row.class),
+                scanId: idOf(row.scan),
+                reportId: idOf(row.report),
                 subjects: row.subjects.filter(Boolean).map(personOf),
             })),
         });

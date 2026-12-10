@@ -31,6 +31,12 @@ export const fetchScan = (classId, scanId) => get(scanPath(classId, scanId));
 export const fetchScanPhotoLink = (classId, scanId) => post(`${scanPath(classId, scanId)}/photo-link`);
 export const deleteScan = (classId, scanId) => del(scanPath(classId, scanId));
 
+// Face check reports students sent this teacher: { reports: [{ id, studentName, sentAt, expiresAt, viewedAt }] },
+// newest first. No numbers in the list.
+export const fetchReceivedReports = () => get("/api/classes/faculty/reports");
+// { report: { id, studentName, sentAt, expiresAt, snapshot } }. Each call is logged.
+export const fetchReceivedReport = (reportId) => get(`/api/classes/faculty/reports/${encodeURIComponent(reportId)}`);
+
 // ---- The student's side: only their own memberships and face enrolment. ----
 const minePath = (classId) => `/api/classes/mine/${encodeURIComponent(classId)}`;
 

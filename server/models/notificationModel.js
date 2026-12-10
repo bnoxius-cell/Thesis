@@ -13,6 +13,7 @@ export const NOTIFICATION_TYPES = [
     'schedule_share',
     'schedule_change',
     'schedule_proposal',
+    'face_report',
     'system',
 ];
 

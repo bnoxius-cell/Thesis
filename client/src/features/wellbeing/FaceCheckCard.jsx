@@ -7,6 +7,7 @@ import {
   CHECK_SECONDS,
   COMPARISON_WORDS,
   FACE_CHECK_PATH,
+  REPORT_PATH,
   compareToUsual,
   hasCamera,
   useFaceReadings,
@@ -88,9 +89,12 @@ export default function FaceCheckCard({ user, now }) {
       {status === "failed" ? (
         <Button variant="secondary" onClick={reload}>Try again</Button>
       ) : (
-        <Button variant="secondary" to={FACE_CHECK_PATH} state={{ from: pathname + search + hash }}>
-          {tried ? "Face check again" : "Try a face check"}
-        </Button>
+        <div className="wellbeing-checkin__actions">
+          <Button variant="secondary" to={FACE_CHECK_PATH} state={{ from: pathname + search + hash }}>
+            {tried ? "Face check again" : "Try a face check"}
+          </Button>
+          {tried && <Button variant="ghost" to={REPORT_PATH} state={{ from: pathname + search + hash }}>Report</Button>}
+        </div>
       )}
     </Card>
   );

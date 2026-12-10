@@ -6,6 +6,7 @@ import Page from "@/app/shell/Page";
 import { dayOf } from "@/shared/lib/dates";
 import { plural } from "@/shared/lib/plural";
 import NewClassDialog from "./NewClassDialog";
+import ReceivedReports from "./ReceivedReports";
 import { useClasses, useLastScans } from "./useTeaching";
 import "@/shared/ui/classroom.css";
 import "./teaching.css";
@@ -28,7 +29,7 @@ function ClassCard({ row, lastScan }) {
   );
 }
 
-// /teaching (Figma 44-TC-1 486:2702): the teacher's classes and New class.
+// /teaching (Figma 44-TC-1 486:2702): the teacher's classes and New class, then reports students sent.
 export default function TeachingPage() {
   const navigate = useNavigate();
   const { status, data, error, reload } = useClasses();
@@ -57,6 +58,7 @@ export default function TeachingPage() {
             </ul>
           </>
         )}
+        <ReceivedReports />
       </div>
       {creating && (
         <NewClassDialog onClose={() => setCreating(false)} onCreated={(created) => navigate(`/teaching/${created.id}`)} />
