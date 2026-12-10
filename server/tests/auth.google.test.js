@@ -54,22 +54,46 @@ describe('POST /api/auth/google', () => {
         expect(res.body.message).toMatch(/google authentication failed/i);
     });
 
-    test('linking Google to an unverified email account removes the earlier password', async () => {
-        await userModel.create({
-            name: 'Someone Else',
-            email: 'test.student@student.fatima.edu.ph',
-            password: await bcrypt.hash('attacker-pass-1', 10),
-            passwordSet: true,
-            isAccountVerified: false,
-            verifyEmailOtp: '123456',
-            verifyEmailOtpExpireAt: Date.now() + 60000,
-        });
+    // Someone signed this address up with a password (and agreed to the terms) but never proved they own it.
+    const strangersAccount = async () => userModel.create({
+        name: 'Someone Else',
+        email: 'test.student@student.fatima.edu.ph',
+        password: await bcrypt.hash('attacker-pass-1', 10),
+        passwordSet: true,
+        isAccountVerified: false,
+        verifyEmailOtp: '123456',
+        verifyEmailOtpExpireAt: Date.now() + 60000,
+        termsVersion: 'stranger-terms',
+        termsAcceptedAt: new Date(2020, 0, 1),
+        pledgeVersion: 'stranger-pledge',
+        pledgeAcceptedAt: new Date(2020, 0, 1),
+    });
+
+    test('claiming an unverified email account without both agreements changes nothing and sets no cookie', async () => {
+        const before = (await strangersAccount()).toObject();
         verifyGoogleIdToken.mockResolvedValue(mockGooglePayload());
 
-        const res = await request(app).post('/api/auth/google').send({ token: 'valid-token' });
+        for (const consent of [{}, { acceptedTerms: true }, { acceptedTerms: 'true', acceptedPledge: 'true' }]) {
+            const res = await request(app).post('/api/auth/google').send({ token: 'valid-token', ...consent });
+            expect(res.body, JSON.stringify(consent)).toMatchObject({ success: false, needsConsent: true });
+            expect(res.headers['set-cookie']).toBeUndefined();
+        }
+
+        expect((await userModel.findById(before._id)).toObject()).toEqual(before);
+    });
+
+    test('linking Google to an unverified email account removes the earlier password and records the owner\'s agreements', async () => {
+        await strangersAccount();
+        verifyGoogleIdToken.mockResolvedValue(mockGooglePayload());
+
+        const res = await request(app).post('/api/auth/google').send(WITH_CONSENT);
         expect(res.body.success).toBe(true);
 
         const user = await userModel.findOne({ email: 'test.student@student.fatima.edu.ph' });
+        expect(user.termsVersion).toBe(LEGAL_VERSION);
+        expect(user.pledgeVersion).toBe(PLEDGE_VERSION);
+        expect(user.termsAcceptedAt.getFullYear()).not.toBe(2020);
+        expect(user.pledgeAcceptedAt.getFullYear()).not.toBe(2020);
         expect(user.isAccountVerified).toBe(true);
         expect(user.passwordSet).toBe(false);
         expect(user.verifyEmailOtp).toBe('');
@@ -200,7 +224,8 @@ describe('POST /api/auth/google', () => {
 
         verifyGoogleIdToken.mockResolvedValue(mockGooglePayload());
 
-        const res = await request(app).post('/api/auth/google').send({ token: 'valid-token' });
+        // The account was never verified, so claiming it takes the agreements (see above).
+        const res = await request(app).post('/api/auth/google').send(WITH_CONSENT);
 
         expect(res.body.success).toBe(true);
 

@@ -80,6 +80,10 @@ const findUserByEmail = (email) => {
 // A hash of a password nobody knows, for accounts made or taken over through Google.
 const randomPasswordHash = () => bcrypt.hash(randomBytes(24).toString('hex'), 10);
 
+// What Google sign-in answers when the person must agree to the Terms and the honesty pledge first.
+// Nothing is saved and no cookie is set: the app asks, then sends the same Google token again.
+const NEEDS_CONSENT = { success: false, needsConsent: true, message: 'Please agree to the Terms and the honesty pledge to create your account.' };
+
 // Generates a fresh verification code, saves it, and emails it. Returns whether the email
 // actually went out, so a mail failure doesn't undo an otherwise successful signup or login.
 const issueVerifyOtp = async (user) => {
@@ -232,13 +236,17 @@ export const googleLogin = async (req, res) => {
         }
 
         let user = await findUserByEmail(email);
+        const consented = acceptedTerms === true && acceptedPledge === true;
 
         if (user) {
             // Link the Google identity to the existing account. Google auth also confirms the email.
             let changed = false;
             if (!user.isAccountVerified) {
                 // Nobody proved they own this address before now, so whoever signed it up with a password
-                // could be a stranger. Drop that password and any pending code before trusting the account.
+                // could be a stranger. Drop that password and any pending code before trusting the account,
+                // and take the Terms and the pledge from the real owner, not from whoever signed it up.
+                if (!consented) return res.json(NEEDS_CONSENT);
+                Object.assign(user, { termsVersion: LEGAL_VERSION, termsAcceptedAt: new Date(), ...pledgeAccepted() });
                 user.password = await randomPasswordHash();
                 user.passwordSet = false;
                 user.verifyEmailOtp = '';
@@ -250,11 +258,8 @@ export const googleLogin = async (req, res) => {
             if (!user.avatar && picture) { user.avatar = picture; changed = true; }
             if (changed) await user.save();
         } else {
-            // A new account needs the Terms and the honesty pledge first. Without both, nothing is saved and
-            // no cookie is set: the app asks for them and sends the same Google token again.
-            if (acceptedTerms !== true || acceptedPledge !== true) {
-                return res.json({ success: false, needsConsent: true, message: 'Please agree to the Terms and the honesty pledge to create your account.' });
-            }
+            // A new account needs the Terms and the honesty pledge first.
+            if (!consented) return res.json(NEEDS_CONSENT);
             // Create user. Generate a random password since Mongoose schema requires it.
             user = new userModel({
                 name,
