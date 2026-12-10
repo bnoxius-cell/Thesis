@@ -54,7 +54,13 @@ export default function useWorkload({ tasks, overview, userData, now }) {
       tasks: plannedTasks, profile, days: week, pssScore: pss.score, whoScore: who.score, hasSchedule,
       pssStatus: pss.status, whoStatus: who.status, pssAgeDays: pss.ageDays, whoAgeDays: who.ageDays, now, exams,
     });
+    // The workload alone, without the check-ins: the progress charts compare it next to them, so they
+    // must not be counted twice.
+    const { workloadScore: loadScore } = computeWorkload({
+      tasks: plannedTasks, profile, days: week, pssScore: null, whoScore: null, hasSchedule, now, exams,
+    });
     return {
+      loadScore,
       profile,
       examTasks,
       strained: isStrained({ band: insights.band, pssScore: pss.score, whoScore: who.score }),

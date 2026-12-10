@@ -14,6 +14,8 @@ import useTaskEdit from "@/features/tasks/useTaskEdit";
 import useEntryEdit from "@/features/plan/useEntryEdit";
 import useOpenWeekDay from "@/features/workload/useOpenWeekDay";
 import GetStartedCard from "@/features/guide/GetStartedCard";
+import MondayCard from "@/features/progress/MondayCard";
+import useWorkloadSnapshot from "@/features/progress/useWorkloadSnapshot";
 import useSetupSteps from "@/features/guide/useSetupSteps";
 import TodayHero from "./TodayHero";
 import ThisWeekCard from "./ThisWeekCard";
@@ -45,6 +47,7 @@ export default function HomePage() {
   const now = useNow();
   const data = useWeekData();
   const work = useWorkload({ tasks: data.tasks, overview: data.overview, userData, now });
+  const savedLoads = useWorkloadSnapshot({ userId: userData?._id, data, work });
   const setDone = useTaskDone(data.setTasks);
   const subjects = useMemo(() => [...data.subjectsById.values()], [data.subjectsById]);
   const edit = useTaskEdit({ subjects, setTasks: data.setTasks, onSubjectCreated: data.reload });
@@ -97,6 +100,7 @@ export default function HomePage() {
         </div>
       )}
       {data.status === "ready" && setup.visible && <GetStartedCard setup={setup} />}
+      {data.status === "ready" && <MondayCard user={userData} now={now} refreshKey={savedLoads} />}
       {data.status === "ready" && (
         <div className="home-grid">
           <TodayHero

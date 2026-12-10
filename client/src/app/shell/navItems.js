@@ -9,6 +9,7 @@ import {
   ListChecks,
   Moon,
   Settings,
+  TrendingUp,
   UserPlus,
   Users,
 } from "lucide-react";
@@ -28,6 +29,7 @@ const onStudyPractice = (loc) =>
   under(loc.pathname, "/study/practice") || under(loc.pathname, "/study/reviewers") || under(loc.pathname, "/study/flashcards");
 const onStudyFiles = (loc) => under(loc.pathname, "/study/files");
 const onWellbeing = (loc) => under(loc.pathname, "/wellbeing");
+const onProgress = (loc) => under(loc.pathname, "/wellbeing/progress");
 
 export const NAV_GROUPS = [
   {
@@ -63,8 +65,9 @@ export const NAV_GROUPS = [
         label: "Overview",
         to: "/wellbeing",
         icon: HeartPulse,
-        isActive: (loc) => onWellbeing(loc) && loc.hash !== "#feeling" && loc.hash !== "#sleep",
+        isActive: (loc) => onWellbeing(loc) && !onProgress(loc) && loc.hash !== "#feeling" && loc.hash !== "#sleep",
       },
+      { key: "progress", label: "Progress", to: "/wellbeing/progress", icon: TrendingUp, isActive: onProgress },
       { key: "checkins", label: "Check-ins", to: "/wellbeing#feeling", icon: ClipboardCheck, isActive: (loc) => onWellbeing(loc) && loc.hash === "#feeling" },
       { key: "sleep", label: "Sleep plan", to: "/wellbeing#sleep", icon: Moon, isActive: (loc) => onWellbeing(loc) && loc.hash === "#sleep" },
     ],

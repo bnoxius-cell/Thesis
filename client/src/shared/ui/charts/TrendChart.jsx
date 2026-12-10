@@ -6,6 +6,7 @@ import { areaPath, linePath, niceMax, runsOf, slotCenter, slotWidth, valueY } fr
 const SERIES = {
   accent: { square: false, dashed: false },
   good: { square: true, dashed: true },
+  violet: { square: false, dashed: false },
 };
 const MIN_SLOT_FOR_MARKERS = 14;
 
@@ -18,9 +19,9 @@ function Marker({ x, y, square, open, active }) {
 }
 
 // A line over time (Figma 42-CH-1). A null value is a gap: the line stops there and starts again after,
-// never joining across nothing. One y-axis, fixed by `max` when the measure has a known top (PSS-10 40,
-// WHO-5 100). `partialLast` draws the final stretch dashed and its marker open, for a day or week
-// that is still counting.
+// never joining across nothing, unless `connectGaps` says the readings are only taken now and then. One
+// y-axis, fixed by `max` when the measure has a known top (PSS-10 40, WHO-5 100). `partialLast` draws the
+// final stretch dashed and its marker open, for a day or week that is still counting.
 export default function TrendChart({
   points,
   label,
@@ -31,6 +32,7 @@ export default function TrendChart({
   xLabels = true,
   area = false,
   partialLast = false,
+  connectGaps = false,
   emptyText,
   format,
 }) {
@@ -56,14 +58,15 @@ export default function TrendChart({
         const last = coords.at(-1);
         const finished = partialLast ? [...coords.slice(0, -1), null] : coords;
         const lastStretch = partialLast && last && coords.at(-2) ? [coords.at(-2), last] : [];
-        const joined = new Set(runsOf(coords).filter((run) => run.length > 1).flat());
+        const runs = (list) => runsOf(list, { bridge: connectGaps });
+        const joined = new Set(runs(coords).filter((run) => run.length > 1).flat());
         const crowded = slotWidth(points.length, box) < MIN_SLOT_FOR_MARKERS;
         const shown = coords.filter((coord) => coord && (!crowded || !joined.has(coord) || coord === last || coord.index === active));
 
         return (
           <g key={points.length}>
-            {area && runsOf(coords).map((run) => <path key={run[0].index} className="chart__area" d={areaPath(run, box.bottom)} />)}
-            {runsOf(finished).map((run) => (
+            {area && runs(coords).map((run) => <path key={run[0].index} className="chart__area" d={areaPath(run, box.bottom)} />)}
+            {runs(finished).map((run) => (
               <path
                 key={run[0].index}
                 className={`chart__line ${dashed ? "chart__line--dashed" : "chart__line--draw"}`}

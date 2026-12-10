@@ -43,8 +43,13 @@ export function slotAt(x, count, box) {
 }
 
 // Runs of neighbours that all have a position: a missing one (null) ends the run, so the line has
-// a gap there and never crosses nothing.
-export function runsOf(points) {
+// a gap there and never crosses nothing. `bridge` is for readings that are only taken now and then
+// (check-ins): everything there is becomes one run, joined across the gaps.
+export function runsOf(points, { bridge = false } = {}) {
+    if (bridge) {
+        const present = points.filter(Boolean);
+        return present.length ? [present] : [];
+    }
     const runs = [];
     let current = [];
     for (const point of points) {

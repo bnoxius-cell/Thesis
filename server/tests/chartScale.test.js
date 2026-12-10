@@ -67,6 +67,11 @@ describe('runsOf and linePath', () => {
         expect(linePath(runs[0])).toBe('M1 2 L2 4');
     });
 
+    test('bridging joins what is there into one run, for readings taken now and then', () => {
+        expect(runsOf([at(1), null, at(5), null], { bridge: true })).toEqual([[at(1), at(5)]]);
+        expect(runsOf([null, null], { bridge: true })).toEqual([]);
+    });
+
     test('empty and all-null series have no runs', () => {
         expect(runsOf([])).toEqual([]);
         expect(runsOf([null, null, null])).toEqual([]);
