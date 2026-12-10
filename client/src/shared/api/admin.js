@@ -17,3 +17,8 @@ export const fetchAdminCsv = (range) =>
 export const fetchAdmins = () => get("/api/admin/admins");
 export const addAdmin = (email) => post("/api/admin/admins", { email });
 export const removeAdmin = (email) => request("delete", "/api/admin/admins", { email });
+
+// Who is faculty (plan 44), changed the same way as admins: { faculty: [{ email, name, grantedBy, grantedAt }] }.
+export const fetchFaculty = () => get("/api/admin/faculty");
+export const addFaculty = (email) => post("/api/admin/faculty", { email });
+export const removeFaculty = (email) => request("delete", "/api/admin/faculty", { email });

@@ -1,0 +1,66 @@
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { GraduationCap } from "lucide-react";
+import { Button, Card, EmptyState } from "@/shared/ui";
+import Page from "@/app/shell/Page";
+import { dayOf } from "@/shared/lib/dates";
+import { plural } from "@/shared/lib/plural";
+import NewClassDialog from "./NewClassDialog";
+import { LoadError, TeachingSkeleton } from "./TeachingStates";
+import { useClasses, useLastScans } from "./useTeaching";
+import "./teaching.css";
+
+// "Last scan Dec 11", "No scans yet", or nothing while it is still being asked.
+function lastScanLine(createdAt) {
+  if (createdAt === undefined) return "\u00a0"; // holds the line, so the card doesn't grow when it arrives
+  return createdAt ? `Last scan ${dayOf(createdAt)}` : "No scans yet";
+}
+
+function ClassCard({ row, lastScan }) {
+  return (
+    <li>
+      <Card as={Link} to={`/teaching/${row.id}`} interactive className="teach-card teach-class">
+        <span className="teach-class__name">{row.name}</span>
+        <span className="teach-class__members">{[row.section, plural(row.memberCount, "member")].filter(Boolean).join(" · ")}</span>
+        <span className="teach-meta">{lastScanLine(lastScan)}</span>
+      </Card>
+    </li>
+  );
+}
+
+// /teaching (Figma 44-TC-1 486:2702): the teacher's classes and New class.
+export default function TeachingPage() {
+  const navigate = useNavigate();
+  const { status, data, error, reload } = useClasses();
+  const lastScans = useLastScans(data?.classes);
+  const [creating, setCreating] = useState(false);
+  const classes = data?.classes;
+
+  return (
+    <Page title="Teaching">
+      <div className="teach-stack">
+        {status === "loading" && <TeachingSkeleton />}
+        {status === "failed" && <LoadError message={error} onRetry={reload} />}
+        {classes?.length === 0 && (
+          <EmptyState icon={GraduationCap} title="No classes yet" actions={<Button onClick={() => setCreating(true)}>New class</Button>}>
+            Create a class, then give your students its join code.
+          </EmptyState>
+        )}
+        {classes?.length > 0 && (
+          <>
+            <div className="teach-row">
+              <h2 className="teach-title">Your classes</h2>
+              <Button onClick={() => setCreating(true)}>New class</Button>
+            </div>
+            <ul className="teach-classes">
+              {classes.map((row) => <ClassCard key={row.id} row={row} lastScan={lastScans[row.id]} />)}
+            </ul>
+          </>
+        )}
+      </div>
+      {creating && (
+        <NewClassDialog onClose={() => setCreating(false)} onCreated={(created) => navigate(`/teaching/${created.id}`)} />
+      )}
+    </Page>
+  );
+}

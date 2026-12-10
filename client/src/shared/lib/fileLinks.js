@@ -44,13 +44,13 @@ function persistThumbs() {
 
 // The memory store's links are relative to the API (/api/files/dev/...), so in local development
 // they need the API's address.
-const absolute = (url) => (url.startsWith("/") ? backendUrl + url : url);
+export const absoluteFileUrl = (url) => (url.startsWith("/") ? backendUrl + url : url);
 
 function remember(links, variant) {
   for (const { id, url, expiresAt } of links) {
     const key = keyOf(id, variant);
     cache.delete(key); // re-insert at the end, so the oldest entries go first
-    cache.set(key, { url: absolute(url), expiresAt: Date.parse(expiresAt) || Date.now() });
+    cache.set(key, { url: absoluteFileUrl(url), expiresAt: Date.parse(expiresAt) || Date.now() });
   }
   while (cache.size > MAX_ENTRIES) cache.delete(cache.keys().next().value);
   if (variant === "thumb") persistThumbs();

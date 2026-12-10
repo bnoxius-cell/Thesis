@@ -7,6 +7,7 @@ import FocusLayout from "./FocusLayout";
 import PublicLayout from "./PublicLayout";
 import RequireAdmin from "./RequireAdmin";
 import RequireAuth from "./RequireAuth";
+import RequireFaculty from "./RequireFaculty";
 import NotFound from "./NotFound";
 import RedirectTo from "./RedirectTo";
 import usePageTitle from "./usePageTitle";
@@ -32,6 +33,11 @@ const ProgressPage = lazy(() => import("@/features/progress/ProgressPage"));
 const CheckInPage = lazy(() => import("@/features/checkin/CheckInPage"));
 const FaceCheckPage = lazy(() => import("@/features/facecheck/FaceCheckPage"));
 const AdminPage = lazy(() => import("@/features/admin/AdminPage"));
+const TeachingPage = lazy(() => import("@/features/teaching/TeachingPage"));
+const ClassPage = lazy(() => import("@/features/teaching/ClassPage"));
+const ScanFlow = lazy(() => import("@/features/teaching/ScanFlow"));
+const ScanReport = lazy(() => import("@/features/teaching/ScanReport"));
+const FacultyAgreement = lazy(() => import("@/features/teaching/FacultyAgreement"));
 // Development-only specimen of the shared primitives, and face check and class scan numbers for tuning.
 const UiSpecimen = import.meta.env.DEV ? lazy(() => import("./dev/UiSpecimen")) : null;
 const FaceTuning = import.meta.env.DEV ? lazy(() => import("./dev/FaceTuning")) : null;
@@ -109,12 +115,21 @@ export default function AppRoutes() {
           <Route element={<RequireAdmin />}>
             <Route path="/admin" element={<AdminPage />} />
           </Route>
+          <Route element={<RequireFaculty shell />}>
+            <Route path="/teaching" element={<TeachingPage />} />
+            <Route path="/teaching/:classId" element={<ClassPage />} />
+            <Route path="/teaching/:classId/scans/:scanId" element={<ScanReport />} />
+          </Route>
         </Route>
         <Route element={<FocusLayout />}>
           <Route path="/study/reviewers/:reviewerId/practice" element={<PracticePage />} />
           <Route path="/study/flashcards/review" element={<FlashcardReviewPage />} />
           <Route path="/wellbeing/check-in/:kind" element={<CheckInPage />} />
           <Route path="/wellbeing/face-check" element={<FaceCheckPage />} />
+          <Route path="/teaching/agreement" element={<FacultyAgreement />} />
+          <Route element={<RequireFaculty />}>
+            <Route path="/teaching/:classId/scan" element={<ScanFlow />} />
+          </Route>
         </Route>
       </Route>
     </Routes>
