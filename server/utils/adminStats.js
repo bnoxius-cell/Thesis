@@ -23,6 +23,8 @@ import { RULES, daysBetween, directionOf } from './progress.js';
 // Effectiveness only uses results from before the week in progress, so it can't move between two
 // overviews in the same week. Known leftover risk: comparing one finished week's effectiveness with
 // the next can still show one person's change if they were the only one whose results moved.
+// The heatmap follows the same rule (finished weeks only, cells under MIN_GROUP people hidden), with the
+// same leftover risk from one week to the next: a cell going from 3 to 4 says someone new was active then.
 // Known leftover risk: a finished week dropping from 4 to 3 people after an account deletion can reveal the deleted person's score, and verified sock-puppet accounts can still pad a group.
 
 export const MIN_GROUP = 3;
@@ -31,6 +33,8 @@ export const RANGES = Object.freeze({ '12w': 12, '26w': 26 });
 export const EFFECT_MIN_DAYS = 14;
 const DAILY_DAYS = 30;
 const TIMEZONE = 'Asia/Manila';
+// The heatmap's columns, in order, by Manila hour: 6 to 12, 12 to 18, 18 to midnight, midnight to 6.
+export const DAY_PARTS = Object.freeze(['morning', 'afternoon', 'evening', 'night']);
 
 // One row per thing students do. Adding a feature to the overview is one more row.
 //   userField  the path to the student's id, so admin accounts can be left out
@@ -95,6 +99,47 @@ export const loadTrend = async ({ since, excludeIds }) => {
         value: '$loadScore',
     });
     return new Map(rows.map(({ _id, people, average }) => [manilaDay(_id), { people, average: averageFor(people, average) }]));
+};
+
+// Everything the app already stores with a time and a person, for the heatmap: what people did, their
+// check-ins, and the workload snapshot the app sends when it opens. Nothing is recorded for it.
+const HEATMAP_SOURCES = [
+    ...USAGE_SOURCES,
+    { model: PSSResponse, userField: 'user' },
+    { model: WHOResponse, userField: 'user' },
+    { model: workloadSnapshotModel, userField: 'user' },
+];
+
+// When in the week people use the app: per Manila weekday (Monday first) and DAY_PARTS, how many
+// different people did something then, from `since` up to `before` (the start of the week in
+// progress, so it can't move between two overviews in the same week). A cell under MIN_GROUP people
+// is null, an empty one stays 0. Each person counts once per cell, and only the counts leave the pipeline.
+export const activityHeatmap = async ({ since, before, excludeIds }) => {
+    const branch = ({ userField, dateField = 'createdAt', filter = {} }) => [
+        { $match: { ...filter, [dateField]: { $gte: since, $lt: before }, [userField]: { $nin: excludeIds } } },
+        { $project: { _id: 0, user: `$${userField}`, at: `$${dateField}` } },
+    ];
+    const [first, ...rest] = HEATMAP_SOURCES;
+    const rows = await first.model.aggregate([
+        ...branch(first),
+        ...rest.map((source) => ({ $unionWith: { coll: source.model.collection.name, pipeline: branch(source) } })),
+        {
+            $group: {
+                _id: {
+                    day: { $isoDayOfWeek: { date: '$at', timezone: TIMEZONE } },
+                    // 0 is midnight to 6 (night), 1 morning, 2 afternoon, 3 evening.
+                    quarter: { $floor: { $divide: [{ $hour: { date: '$at', timezone: TIMEZONE } }, 6] } },
+                    user: '$user',
+                },
+            },
+        },
+        { $group: { _id: { day: '$_id.day', quarter: '$_id.quarter' }, people: { $sum: 1 } } },
+    ]);
+    const people = Array.from({ length: 7 }, () => DAY_PARTS.map(() => 0));
+    for (const { _id: { day, quarter }, people: count } of rows) {
+        people[day - 1][(quarter + DAY_PARTS.length - 1) % DAY_PARTS.length] = count;
+    }
+    return people.map((parts) => parts.map((count) => (count === 0 || count >= MIN_GROUP ? count : null)));
 };
 
 const NO_CHECKINS = Object.freeze({ count: 0, people: 0, average: null });
@@ -171,7 +216,7 @@ export const overview = async ({ range, now = new Date() }) => {
     const span = { since: manilaStart(weeks[0]), excludeIds };
     const notAdmin = { $nor: adminConditions() };
 
-    const [people, verified, dayStats, weekStats, signUps, pss, who, load, effect, ...usage] = await Promise.all([
+    const [people, verified, dayStats, weekStats, signUps, pss, who, load, effect, heatmap, ...usage] = await Promise.all([
         // The only numbers that count unverified accounts: how many signed up, and how many of them verified.
         userModel.countDocuments(notAdmin).collation(ADMIN_EMAIL_COLLATION),
         userModel.countDocuments({ _id: { $nin: excludeIds } }),
@@ -182,6 +227,7 @@ export const overview = async ({ range, now = new Date() }) => {
         checkinTrend(WHOResponse, span),
         loadTrend(span),
         effectiveness(excludeIds, currentWeek),
+        activityHeatmap({ ...span, before: manilaStart(currentWeek) }),
         ...USAGE_SOURCES.map((source) => weeklyCounts(source, span)),
     ]);
 
@@ -221,6 +267,9 @@ export const overview = async ({ range, now = new Date() }) => {
         daily,
         weekly,
         effectiveness: effect,
+        effectMinDays: EFFECT_MIN_DAYS,
+        // Finished weeks only, [Monday..Sunday][DAY_PARTS].
+        heatmap: { weeks: weeks.length - 1, people: heatmap },
         usageLabels,
         minGroup: MIN_GROUP,
     };

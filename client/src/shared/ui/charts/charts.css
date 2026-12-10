@@ -1,5 +1,5 @@
 /* The chart kit (Figma 42-CH-1 desktop 458:14, phone 459:14): inline-SVG lines and bars, the stat tile,
-   the "Too few people yet" cell, legends and horizontal bars. Colours come from the tokens only: accent for
+   the "Too few people yet" cell, legends, horizontal bars, the outcome bar and the heatmap. Colours come from the tokens only: accent for
    counts and stress, good for wellbeing, one 2px line, 8px markers with a 2px surface ring, bars with 3px
    rounded tops, 1px grid. Motion (CH-1 notes): lines draw in 400ms, bars grow 300ms with a 30ms stagger, the
    tooltip fades in 125ms. The global reduced-motion rule in base.css turns all of it off. */
@@ -241,6 +241,15 @@
   .chart-legend__mark--good {
     background: var(--good);
   }
+  .chart-legend__mark--accent-low {
+    background: color-mix(in srgb, var(--accent) 28%, var(--surface));
+  }
+  .chart-legend__mark--same {
+    background: var(--border-input);
+  }
+  .chart-legend__mark--watch {
+    background: var(--watch);
+  }
   .chart-legend__mark--bar {
     width: 10px;
     height: 10px;
@@ -267,6 +276,132 @@
     width: 14px;
     height: 2px;
     background: var(--border-input);
+  }
+  .chart-legend__mark--hidden {
+    width: 10px;
+    height: 10px;
+    border: 1px dashed var(--border-input);
+    border-radius: 2px;
+    background: var(--surface-2);
+  }
+
+  /* ---- Outcome bar (Figma 458:182): parts of one whole, 2px apart; better good, same border-input,
+     worse watch (amber, never red). The bar grows from the left like the horizontal bars. ---- */
+  .outcome {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .outcome__head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .outcome__title {
+    flex: 1 1 0;
+    min-width: 0;
+    margin: 0;
+    color: var(--text-primary);
+    font: 500 var(--text-sm) / 20px var(--font-ui);
+  }
+  .outcome__n {
+    flex: none;
+    color: var(--text-secondary);
+    font: 400 var(--text-xs) / 18px var(--font-ui);
+  }
+  .outcome__bar {
+    display: flex;
+    gap: 2px;
+    height: 14px;
+    transform-origin: left;
+    animation: chart-grow-x 300ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+  .outcome__bar--empty {
+    box-sizing: border-box;
+    border: 1px dashed var(--border-input);
+    border-radius: 4px;
+    background: var(--surface-2);
+    animation: none;
+  }
+  .outcome__part {
+    flex-basis: 0;
+    min-width: 4px;
+    border-radius: 4px;
+  }
+  .outcome__part--good {
+    background: var(--good);
+  }
+  .outcome__part--same {
+    background: var(--border-input);
+  }
+  .outcome__part--watch {
+    background: var(--watch);
+  }
+  .outcome__hidden {
+    margin: 0;
+    color: var(--text-secondary);
+    font: 400 var(--text-xs) / 18px var(--font-ui);
+  }
+
+  /* ---- Heatmap (Figma 458:206): a table with 4px between cells, five steps of the accent mixed into the
+     surface so it reads the same in light and dark, and a dashed cell where too few people are behind it.
+     Cells fade in row by row (30ms apart). ---- */
+  .heatmap {
+    width: calc(100% + 8px);
+    margin: -4px;
+    border-collapse: separate;
+    border-spacing: 4px;
+    table-layout: fixed;
+  }
+  .heatmap__corner,
+  .heatmap__row {
+    width: 44px;
+  }
+  .heatmap__col,
+  .heatmap__row {
+    padding: 0;
+    font: 400 var(--text-xs) / 18px var(--font-ui);
+    overflow-wrap: anywhere;
+  }
+  /* "Afternoon" is wider than a column at 320px: it breaks with a hyphen rather than mid-word. */
+  .heatmap__col {
+    color: var(--text-muted);
+    text-align: center;
+    hyphens: auto;
+  }
+  .heatmap__row {
+    color: var(--text-secondary);
+    text-align: left;
+  }
+  .heatmap__slot {
+    padding: 0;
+  }
+  .heatmap__cell {
+    display: block;
+    box-sizing: border-box;
+    height: 28px;
+    border-radius: 6px;
+    animation: chart-fade 300ms cubic-bezier(0.23, 1, 0.32, 1) calc(var(--row, 0) * 30ms) both;
+  }
+  .heatmap__cell--0 {
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  }
+  .heatmap__cell--1 {
+    background: color-mix(in srgb, var(--accent) 28%, var(--surface));
+  }
+  .heatmap__cell--2 {
+    background: color-mix(in srgb, var(--accent) 50%, var(--surface));
+  }
+  .heatmap__cell--3 {
+    background: color-mix(in srgb, var(--accent) 75%, var(--surface));
+  }
+  .heatmap__cell--4 {
+    background: var(--accent);
+  }
+  .heatmap__cell--hidden {
+    border: 1px dashed var(--border-input);
+    background: var(--surface-2);
   }
 
   /* ---- Horizontal bars ---- */
