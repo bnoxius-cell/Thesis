@@ -9,6 +9,7 @@ import { entrySubjectFor, subjectInTitle } from '../utils/subjectMatch.js';
 import { entrySubject as clientEntrySubject } from '../../client/src/features/details/itemLinks.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import { validRegisterPayload } from './helpers/fixtures.js';
+import { registerVerified } from './helpers/signUp.js';
 
 vi.mock('../utils/emailService.js', () => ({
     sendWelcomeEmail: vi.fn().mockResolvedValue(undefined),
@@ -24,7 +25,7 @@ afterAll(closeTestDB);
 
 const signUp = async (email, name) => {
     const agent = request.agent(app);
-    await agent.post('/api/auth/register').send(validRegisterPayload({ email, name }));
+    await registerVerified(agent, validRegisterPayload({ email, name }));
     return agent;
 };
 const idOf = async (email) => (await userModel.findOne({ email }))._id.toString();

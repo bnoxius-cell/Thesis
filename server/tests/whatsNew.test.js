@@ -3,6 +3,7 @@ import request from 'supertest';
 import app from '../app.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import { validRegisterPayload } from './helpers/fixtures.js';
+import { registerVerified } from './helpers/signUp.js';
 
 vi.mock('../utils/emailService.js', () => ({
     sendWelcomeEmail: vi.fn().mockResolvedValue(undefined),
@@ -17,7 +18,7 @@ afterAll(closeTestDB);
 
 async function signedInAgent() {
     const agent = request.agent(app);
-    await agent.post('/api/auth/register').send(validRegisterPayload());
+    await registerVerified(agent, validRegisterPayload());
     return agent;
 }
 

@@ -205,7 +205,7 @@ describe('joining and leaving', () => {
         const { joinCode } = await makeClass(teacher);
         const student = await makeUser();
         await deleteAccount(student._id);
-        expect((await join(student, joinCode)).status).toBe(404);
+        expect((await join(student, joinCode)).body).toEqual({ success: false, message: 'Unauthorized' });
         expect(await classMemberModel.countDocuments()).toBe(0);
     });
 
@@ -213,8 +213,7 @@ describe('joining and leaving', () => {
         const teacher = await makeTeacher();
         const { joinCode } = await makeClass(teacher);
         const res = await join(await makeUser({ isAccountVerified: false }), joinCode);
-        expect(res.status).toBe(403);
-        expect(res.body).toEqual({ success: false, message: 'Verify your email first.' });
+        expect(res.body).toEqual({ success: false, code: 'unverified', message: 'Please verify your email first.' });
         expect(await classMemberModel.countDocuments()).toBe(0);
     });
 

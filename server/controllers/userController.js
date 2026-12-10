@@ -20,7 +20,7 @@ import { withUserLock } from '../utils/userLock.js';
 import { verifyGoogleIdToken } from '../utils/googleAuth.js';
 import { deleteAccount as deleteAccountData } from '../utils/accountDeletion.js';
 import { withoutLosingLastAdmin } from '../utils/adminRoles.js';
-import { clearSessionCookie } from './authController.js';
+import { clearSessionCookie } from '../utils/session.js';
 
 const MAX_BIO_LENGTH = 200;
 const MAX_NAME_LENGTH = 60;

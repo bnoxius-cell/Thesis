@@ -95,12 +95,12 @@ describe('POST /api/face/consent', () => {
         expect((await freshUser(student)).faceConsentAt).toBeNull();
     });
 
-    test('a deleted account still signed in gets a 404', async () => {
+    test('a deleted account still signed in is unauthorized', async () => {
         const gone = await makeUser();
         await userModel.deleteOne({ _id: gone._id });
 
         const res = await as(gone, 'post', '/consent').send({ version: FACE_CONSENT_VERSION });
-        expect(res.status).toBe(404);
+        expect(res.body).toEqual({ success: false, message: 'Unauthorized' });
         expect(await userModel.exists({ _id: gone._id })).toBeNull();
     });
 });
@@ -152,11 +152,11 @@ describe('POST /api/face/readings', () => {
         expect(await faceReadingModel.countDocuments()).toBe(0);
     });
 
-    test('a deleted account still signed in gets a 404 and saves nothing', async () => {
+    test('a deleted account still signed in is unauthorized and saves nothing', async () => {
         const gone = await consenting();
         await userModel.deleteOne({ _id: gone._id });
 
-        expect((await postReading(gone)).status).toBe(404);
+        expect((await postReading(gone)).body).toEqual({ success: false, message: 'Unauthorized' });
         expect(await faceReadingModel.countDocuments()).toBe(0);
     });
 
@@ -261,10 +261,10 @@ describe('POST /api/face/readings', () => {
         expect(await faceReadingModel.countDocuments({ user: student._id })).toBeLessThanOrEqual(DAILY_READING_LIMIT);
     });
 
-    test('a signed-in deleted account gets 404 when turning the face check off', async () => {
+    test('a signed-in deleted account is unauthorized when turning the face check off', async () => {
         const student = await consenting();
         await userModel.deleteOne({ _id: student._id });
-        expect((await as(student, 'delete', '/consent')).status).toBe(404);
+        expect((await as(student, 'delete', '/consent')).body).toEqual({ success: false, message: 'Unauthorized' });
     });
 
     test("another student's readings don't count toward the limit", async () => {

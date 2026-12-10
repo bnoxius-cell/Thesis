@@ -55,13 +55,12 @@ describe('PUT /api/progress/workload', () => {
         expect(await workloadSnapshotModel.countDocuments()).toBe(0);
     });
 
-    test('a deleted account still signed in gets a 404 and saves nothing', async () => {
+    test('a deleted account still signed in is unauthorized and saves nothing', async () => {
         const gone = await makeUser();
         await userModel.deleteOne({ _id: gone._id });
 
         const res = await putWorkload(gone, { score: 50, loadScore: 40 });
-        expect(res.status).toBe(404);
-        expect(res.body.success).toBe(false);
+        expect(res.body).toEqual({ success: false, message: 'Unauthorized' });
         expect(await workloadSnapshotModel.countDocuments()).toBe(0);
     });
 

@@ -8,6 +8,7 @@ import { geminiSettings } from '../utils/gemini.js';
 import { generationSettings, settleGenerationJobs } from '../controllers/reviewerController.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import { validRegisterPayload } from './helpers/fixtures.js';
+import { registerVerified } from './helpers/signUp.js';
 import { startFakeGemini, GEMINI_ERRORS } from './helpers/fakeGemini.js';
 import { REVIEWER, TARGETED, isTargetedPrompt } from './helpers/reviewerAnswers.js';
 
@@ -56,7 +57,7 @@ beforeEach(async () => {
 
 const signUp = async (email = 'alice@student.fatima.edu.ph') => {
     const agent = request.agent(app);
-    await agent.post('/api/auth/register').send(validRegisterPayload({ email, name: 'Alice' }));
+    await registerVerified(agent, validRegisterPayload({ email, name: 'Alice' }));
     return agent;
 };
 const upload = (agent, fields = {}) => {

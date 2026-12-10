@@ -129,7 +129,7 @@ beforeEach(async () => {
     gate = Promise.resolve();
     logs = ['warn', 'log', 'error'].map((level) => vi.spyOn(console, level).mockImplementation(() => {}));
     useLimits();
-    [owner, member, outsider] = await Promise.all(['a', 'b', 'c'].map((name) => userModel.create({ name, email: `${name}@student.fatima.edu.ph` })));
+    [owner, member, outsider] = await Promise.all(['a', 'b', 'c'].map((name) => userModel.create({ name, email: `${name}@student.fatima.edu.ph`, isAccountVerified: true })));
     group = await groupModel.create({ name: 'Study', admin: owner._id, members: [owner._id, member._id] });
 });
 afterEach(() => {

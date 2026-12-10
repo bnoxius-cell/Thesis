@@ -8,6 +8,7 @@ import { generateJson, isGeminiConfigured } from '../utils/gemini.js';
 import { generationSettings, settleGenerationJobs } from '../controllers/reviewerController.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import { validRegisterPayload } from './helpers/fixtures.js';
+import { registerVerified } from './helpers/signUp.js';
 import { makePdf, STUDY_LINES } from './helpers/pdf.js';
 
 vi.mock('../utils/emailService.js', () => ({
@@ -59,7 +60,7 @@ afterAll(closeTestDB);
 
 const signUp = async (email, name) => {
     const agent = request.agent(app);
-    await agent.post('/api/auth/register').send(validRegisterPayload({ email, name }));
+    await registerVerified(agent, validRegisterPayload({ email, name }));
     agent.id = (await agent.get('/api/user/data')).body.userData._id;
     return agent;
 };

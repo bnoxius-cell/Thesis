@@ -116,10 +116,9 @@ describe('GET /api/files/usage', () => {
         expect((await getUsage(await makeUser())).body).toMatchObject({ enabled: false, store: null });
     });
 
-    test('a listed email that is not verified gets a 404', async () => {
+    test('a listed email that is not verified is turned away', async () => {
         const res = await getUsage(await makeUser({ isAccountVerified: false }));
-        expect(res.status).toBe(404);
-        expect(res.body.used).toBeUndefined();
+        expect(res.body).toEqual({ success: false, code: 'unverified', message: 'Please verify your email first.' });
     });
 
     test('a verified account that is not listed gets a 404', async () => {

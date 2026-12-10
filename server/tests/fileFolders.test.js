@@ -38,7 +38,7 @@ beforeEach(async () => {
     setFileLimitsForTests({});
     store = createMemoryStore();
     setFileStoreForTests(store);
-    [owner, other] = await Promise.all(['a', 'b'].map((name) => userModel.create({ name, email: `${name}@student.fatima.edu.ph` })));
+    [owner, other] = await Promise.all(['a', 'b'].map((name) => userModel.create({ name, email: `${name}@student.fatima.edu.ph`, isAccountVerified: true })));
 });
 afterEach(() => {
     vi.restoreAllMocks();

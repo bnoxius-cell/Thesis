@@ -12,6 +12,7 @@ import { MAX_SOURCE_CHARS } from '../utils/pdfText.js';
 import { DAILY_GENERATION_LIMIT, generationSettings, settleGenerationJobs, STALE_AFTER_MS } from '../controllers/reviewerController.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import { validRegisterPayload } from './helpers/fixtures.js';
+import { registerVerified } from './helpers/signUp.js';
 import { makePdf, makePagedPdf, STUDY_LINES } from './helpers/pdf.js';
 
 // The checks from the thesis test plan that the other reviewer tests don't already cover:
@@ -63,7 +64,7 @@ afterAll(closeTestDB);
 
 const signUp = async (email = 'alice@student.fatima.edu.ph', name = 'Alice') => {
     const agent = request.agent(app);
-    await agent.post('/api/auth/register').send(validRegisterPayload({ email, name }));
+    await registerVerified(agent, validRegisterPayload({ email, name }));
     return agent;
 };
 const userId = async (email = 'alice@student.fatima.edu.ph') => (await userModel.findOne({ email }))._id;

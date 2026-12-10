@@ -81,9 +81,9 @@ describe('admin access', () => {
         expect(res.body).toEqual({ success: false, message: 'Not found.' });
     });
 
-    test('an unverified account with a listed email gets a 404', async () => {
+    test('an unverified account with a listed email is turned away', async () => {
         const res = await getOverview(await makeUser({ email: 'owner@x.com', isAccountVerified: false }));
-        expect(res.status).toBe(404);
+        expect(res.body).toEqual({ success: false, code: 'unverified', message: 'Please verify your email first.' });
     });
 
     test('nobody is an admin when ADMIN_EMAILS is unset or empty', async () => {

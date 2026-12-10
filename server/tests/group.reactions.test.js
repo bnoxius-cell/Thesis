@@ -3,6 +3,7 @@ import request from 'supertest';
 import app from '../app.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import { validRegisterPayload } from './helpers/fixtures.js';
+import { registerVerified } from './helpers/signUp.js';
 import groupMessageModel from '../models/groupMessageModel.js';
 import { isSingleEmoji } from '../utils/emoji.js';
 import { hit, resetRateLimits } from '../utils/rateLimit.js';
@@ -29,7 +30,7 @@ const THUMBS_UP_TONE = '\u{1F44D}\u{1F3FD}';
 
 const signUp = async (email, name) => {
     const agent = request.agent(app);
-    await agent.post('/api/auth/register').send(validRegisterPayload({ email, name }));
+    await registerVerified(agent, validRegisterPayload({ email, name }));
     const me = await agent.get('/api/user/data');
     agent.id = me.body.userData._id;
     return agent;
