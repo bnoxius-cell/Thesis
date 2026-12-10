@@ -12,6 +12,8 @@ vi.mock('../utils/googleAuth.js', () => ({
 import { verifyGoogleIdToken } from '../utils/googleAuth.js';
 import app from '../app.js';
 import userModel from '../models/userModel.js';
+import { LEGAL_VERSION } from '../utils/legal.js';
+import { PLEDGE_VERSION } from '../utils/honesty.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 
 const mockGooglePayload = (overrides = {}) => ({
@@ -32,6 +34,9 @@ beforeEach(async () => {
 });
 afterAll(closeTestDB);
 
+// What the app sends again after the student agrees in the sign-up dialog.
+const WITH_CONSENT = { token: 'valid-token', acceptedTerms: true, acceptedPledge: true };
+
 describe('POST /api/auth/google', () => {
     test('rejects a missing token', async () => {
         const res = await request(app).post('/api/auth/google').send({});
@@ -49,22 +54,46 @@ describe('POST /api/auth/google', () => {
         expect(res.body.message).toMatch(/google authentication failed/i);
     });
 
-    test('linking Google to an unverified email account removes the earlier password', async () => {
-        await userModel.create({
-            name: 'Someone Else',
-            email: 'test.student@student.fatima.edu.ph',
-            password: await bcrypt.hash('attacker-pass-1', 10),
-            passwordSet: true,
-            isAccountVerified: false,
-            verifyEmailOtp: '123456',
-            verifyEmailOtpExpireAt: Date.now() + 60000,
-        });
+    // Someone signed this address up with a password (and agreed to the terms) but never proved they own it.
+    const strangersAccount = async () => userModel.create({
+        name: 'Someone Else',
+        email: 'test.student@student.fatima.edu.ph',
+        password: await bcrypt.hash('attacker-pass-1', 10),
+        passwordSet: true,
+        isAccountVerified: false,
+        verifyEmailOtp: '123456',
+        verifyEmailOtpExpireAt: Date.now() + 60000,
+        termsVersion: 'stranger-terms',
+        termsAcceptedAt: new Date(2020, 0, 1),
+        pledgeVersion: 'stranger-pledge',
+        pledgeAcceptedAt: new Date(2020, 0, 1),
+    });
+
+    test('claiming an unverified email account without both agreements changes nothing and sets no cookie', async () => {
+        const before = (await strangersAccount()).toObject();
         verifyGoogleIdToken.mockResolvedValue(mockGooglePayload());
 
-        const res = await request(app).post('/api/auth/google').send({ token: 'valid-token' });
+        for (const consent of [{}, { acceptedTerms: true }, { acceptedTerms: 'true', acceptedPledge: 'true' }]) {
+            const res = await request(app).post('/api/auth/google').send({ token: 'valid-token', ...consent });
+            expect(res.body, JSON.stringify(consent)).toMatchObject({ success: false, needsConsent: true });
+            expect(res.headers['set-cookie']).toBeUndefined();
+        }
+
+        expect((await userModel.findById(before._id)).toObject()).toEqual(before);
+    });
+
+    test('linking Google to an unverified email account removes the earlier password and records the owner\'s agreements', async () => {
+        await strangersAccount();
+        verifyGoogleIdToken.mockResolvedValue(mockGooglePayload());
+
+        const res = await request(app).post('/api/auth/google').send(WITH_CONSENT);
         expect(res.body.success).toBe(true);
 
         const user = await userModel.findOne({ email: 'test.student@student.fatima.edu.ph' });
+        expect(user.termsVersion).toBe(LEGAL_VERSION);
+        expect(user.pledgeVersion).toBe(PLEDGE_VERSION);
+        expect(user.termsAcceptedAt.getFullYear()).not.toBe(2020);
+        expect(user.pledgeAcceptedAt.getFullYear()).not.toBe(2020);
         expect(user.isAccountVerified).toBe(true);
         expect(user.passwordSet).toBe(false);
         expect(user.verifyEmailOtp).toBe('');
@@ -105,17 +134,74 @@ describe('POST /api/auth/google', () => {
     test('accepts a verified Google email from any domain', async () => {
         verifyGoogleIdToken.mockResolvedValue(mockGooglePayload({ email: 'test.student@gmail.com' }));
 
-        const res = await request(app).post('/api/auth/google').send({ token: 'valid-token' });
+        const res = await request(app).post('/api/auth/google').send(WITH_CONSENT);
 
         expect(res.body.success).toBe(true);
         const user = await userModel.findOne({ email: 'test.student@gmail.com' });
         expect(user).not.toBeNull();
     });
 
+    test('a new Google account without both agreements gets needsConsent, no account and no cookie', async () => {
+        verifyGoogleIdToken.mockResolvedValue(mockGooglePayload());
+        const flags = [
+            {},
+            { acceptedTerms: true },
+            { acceptedPledge: true },
+            { acceptedTerms: 'true', acceptedPledge: 'true' },
+            { acceptedTerms: true, acceptedPledge: 1 },
+        ];
+
+        for (const consent of flags) {
+            const res = await request(app).post('/api/auth/google').send({ token: 'valid-token', ...consent });
+            expect(res.body, JSON.stringify(consent)).toMatchObject({ success: false, needsConsent: true });
+            expect(res.headers['set-cookie']).toBeUndefined();
+        }
+        expect(await userModel.countDocuments()).toBe(0);
+    });
+
+    test('the same token sent again with both agreements creates the account with terms and pledge', async () => {
+        verifyGoogleIdToken.mockResolvedValue(mockGooglePayload());
+        await request(app).post('/api/auth/google').send({ token: 'valid-token' });
+
+        const res = await request(app).post('/api/auth/google').send(WITH_CONSENT);
+        expect(res.body.success).toBe(true);
+        expect(res.headers['set-cookie']?.[0]).toMatch(/^token=/);
+
+        const user = await userModel.findOne({ email: 'test.student@student.fatima.edu.ph' });
+        expect(user.termsVersion).toBe(LEGAL_VERSION);
+        expect(user.termsAcceptedAt).toBeInstanceOf(Date);
+        expect(user.pledgeVersion).toBe(PLEDGE_VERSION);
+        expect(user.pledgeAcceptedAt).toBeInstanceOf(Date);
+    });
+
+    test('an existing account signs in without the agreements, and sending them changes nothing', async () => {
+        const existing = await userModel.create({
+            name: 'Test Student',
+            email: 'test.student@student.fatima.edu.ph',
+            authProvider: 'google',
+            googleId: 'google-id-123',
+            isAccountVerified: true,
+        });
+        verifyGoogleIdToken.mockResolvedValue(mockGooglePayload());
+
+        const plain = await request(app).post('/api/auth/google').send({ token: 'valid-token' });
+        expect(plain.body.success).toBe(true);
+        expect(plain.body.needsConsent).toBeUndefined();
+        expect(plain.headers['set-cookie']?.[0]).toMatch(/^token=/);
+
+        expect((await request(app).post('/api/auth/google').send(WITH_CONSENT)).body.success).toBe(true);
+        const after = await userModel.findById(existing._id);
+        expect(after.termsVersion).toBe('');
+        expect(after.termsAcceptedAt).toBeNull();
+        expect(after.pledgeAcceptedAt).toBeNull();
+        expect(after.pledgeVersion).toBeNull();
+        expect(await userModel.countDocuments()).toBe(1);
+    });
+
     test('creates a new verified user on first-time Google login', async () => {
         verifyGoogleIdToken.mockResolvedValue(mockGooglePayload());
 
-        const res = await request(app).post('/api/auth/google').send({ token: 'valid-token' });
+        const res = await request(app).post('/api/auth/google').send(WITH_CONSENT);
 
         expect(res.body.success).toBe(true);
         expect(res.headers['set-cookie']?.[0]).toMatch(/^token=/);
@@ -138,7 +224,8 @@ describe('POST /api/auth/google', () => {
 
         verifyGoogleIdToken.mockResolvedValue(mockGooglePayload());
 
-        const res = await request(app).post('/api/auth/google').send({ token: 'valid-token' });
+        // The account was never verified, so claiming it takes the agreements (see above).
+        const res = await request(app).post('/api/auth/google').send(WITH_CONSENT);
 
         expect(res.body.success).toBe(true);
 

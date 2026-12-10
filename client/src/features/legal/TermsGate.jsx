@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import axios from "axios";
 import { toast } from "react-toastify";
-import { Button, Modal } from "@/shared/ui";
+import { ShieldCheck } from "lucide-react";
+import { Button, CheckRow, Chip, Modal } from "@/shared/ui";
 import { useAuth } from "@/pages/authentication/AuthContext";
 import "./legal.css";
 
@@ -11,6 +12,8 @@ const LEGAL_PATHS = ["/terms-of-service", "/privacy-policy"];
 // Asks a signed-in student to agree to the current Terms and Privacy Policy. It shows for Google
 // sign-ups (email sign-ups agree on the form), for accounts older than the terms, and again whenever
 // the server's LEGAL_VERSION is bumped. It can't be dismissed, but the legal pages stay readable.
+// Agreeing also records the honest-answers pledge (Figma 468:2069 first time, 468:2103 returning; phone
+// sheets 468:2137, 468:2172).
 export default function TermsGate() {
   const { backendUrl, isLoggedin, userData, setUserData, logout } = useAuth();
   const { pathname, search, hash } = useLocation();
@@ -28,7 +31,7 @@ export default function TermsGate() {
   const accept = async () => {
     setBusy(true);
     try {
-      const { data } = await axios.post(`${backendUrl}/api/user/accept-terms`);
+      const { data } = await axios.post(`${backendUrl}/api/user/accept-terms`, { acceptedPledge: true });
       if (data.success) {
         setUserData((prev) => ({ ...prev, termsVersion: data.termsVersion }));
         toast.success("Thanks, you're all set.");
@@ -45,6 +48,8 @@ export default function TermsGate() {
   return (
     <Modal
       labelledBy="terms-gate-title"
+      className="legal-gate"
+      sheet
       busy={busy}
       actions={
         <>
@@ -63,14 +68,20 @@ export default function TermsGate() {
           ? "Our Terms of Service and Privacy Policy changed. Please take a look and agree to keep using StressCare."
           : "StressCare keeps your tasks, schedule and check-in results, so you should know how they're used and who can see them. Your check-ins are never shown to other people."}
       </p>
+      <div className="legal-gate__pledge">
+        <ShieldCheck size={20} aria-hidden="true" />
+        <div className="legal-gate__pledge-text">
+          <p className="legal-gate__pledge-title">Honest answers <Chip>New</Chip></p>
+          <p>Check-ins only help if the answers are honest, and they are not a diagnosis. Agreeing below includes this pledge.</p>
+        </div>
+      </div>
       <ul className="legal-gate__links">
         <li><Link to="/terms-of-service" state={{ from }}>Terms of Service</Link></li>
         <li><Link to="/privacy-policy" state={{ from }}>Privacy Policy</Link></li>
       </ul>
-      <label className="legal-gate__check">
-        <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
-        <span>I've read and agree to the Terms of Service and Privacy Policy.</span>
-      </label>
+      <CheckRow checked={agreed} disabled={busy} onChange={(e) => setAgreed(e.target.checked)}>
+        I've read and agree to the Terms of Service and Privacy Policy, including the honest-answers pledge.
+      </CheckRow>
     </Modal>
   );
 }

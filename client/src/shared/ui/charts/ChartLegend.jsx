@@ -1,7 +1,8 @@
 import "./charts.css";
 
 // What each mark means, in words, under a chart. items: [{ label, mark }] where mark is one of
-// bar | bar-so-far | circle | square | gap (the same marks the charts draw), and tone is accent or good.
+// bar | bar-so-far | circle | square | gap | hidden (the same marks the charts draw), and tone is accent,
+// accent-low (the lightest heatmap step), good, same or watch.
 export default function ChartLegend({ items }) {
   return (
     <ul className="chart-legend">

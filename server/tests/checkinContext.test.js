@@ -24,8 +24,8 @@ const signUp = async (overrides = {}) => {
     return agent;
 };
 
-const submitPSS = (agent) => agent.post('/api/surveys/pss').send({ responses: Array(10).fill(2) });
-const submitWHO = (agent) => agent.post('/api/surveys/who').send({ responses: Array(5).fill(3) });
+const submitPSS = (agent) => agent.post('/api/surveys/pss').send({ acknowledged: true, responses: Array(10).fill(2) });
+const submitWHO = (agent) => agent.post('/api/surveys/who').send({ acknowledged: true, responses: Array(5).fill(3) });
 const tag = (agent, kind, id, context) => agent.patch(`/api/surveys/${kind}/${id}/context`).send({ context });
 const userData = async (agent) => (await agent.get('/api/user/data')).body.userData;
 

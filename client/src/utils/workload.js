@@ -50,6 +50,9 @@ export const BANDS = [
 // These match the "due again" timing on the dashboard.
 export const PSS_VALID_DAYS = 30;
 export const WHO_VALID_DAYS = 14;
+// The same check-in can't be taken again within this many days. The server enforces it with its own copy
+// (server/utils/checkinTiming.js) and a test keeps the two equal.
+export const CHECKIN_RETAKE_DAYS = 7;
 
 // What a student sees. The internal names above stay as they are, since isStrained, the tests and
 // the thesis all use them.

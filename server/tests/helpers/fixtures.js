@@ -4,5 +4,6 @@ export const validRegisterPayload = (overrides = {}) => ({
     email: 'test.student@student.fatima.edu.ph',
     password: 'Password123',
     acceptedTerms: true,
+    acceptedPledge: true,
     ...overrides,
 });

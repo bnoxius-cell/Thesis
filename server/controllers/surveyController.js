@@ -3,9 +3,27 @@ import userModel from '../models/userModel.js';
 import { scorePSS, scoreWHO } from '../utils/surveyScoring.js';
 import { isCheckinContext } from '../utils/checkinContext.js';
 import { isId, serverError } from '../utils/httpErrors.js';
+import { CHECKIN_ACK_VERSION } from '../utils/honesty.js';
+import { retakeRefusal } from '../utils/checkinTiming.js';
+
+// A check-in counts only after the student ticked the honesty notes, which the app sends as
+// acknowledged: true (a real boolean; the string 'true' is refused). Nothing is saved without it.
+const isAcknowledged = (req) => req.body?.acknowledged === true;
+const NEEDS_ACK = { success: false, code: 'needs_ack', message: 'Please confirm the note before you start.' };
+const acknowledgedNow = () => ({ acknowledgedAt: new Date(), ackVersion: CHECKIN_ACK_VERSION });
+
+// Answers 409 and says true when this check-in was taken too recently to take again.
+const refusedAsRetake = async (req, res, name, lastField) => {
+    const user = await userModel.findById(req.userId).select(lastField).lean();
+    const message = retakeRefusal(name, user?.[lastField]);
+    if (message) res.status(409).json({ success: false, code: 'retake_blocked', message });
+    return Boolean(message);
+};
 
 export const submitPSS = async (req, res) => {
     try {
+        if (!isAcknowledged(req)) return res.status(400).json(NEEDS_ACK);
+        if (await refusedAsRetake(req, res, 'PSS-10', 'lastPSSSubmission')) return;
         const userId = req.userId;
         const { responses } = req.body;
 
@@ -15,7 +33,7 @@ export const submitPSS = async (req, res) => {
             return res.status(400).json({ success: false, message: 'Please answer all 10 questions.' });
         }
 
-        const newResponse = new PSSResponse({ user: userId, score, responses });
+        const newResponse = new PSSResponse({ user: userId, score, responses, ...acknowledgedNow() });
         await newResponse.save();
 
         await userModel.findByIdAndUpdate(userId, {
@@ -31,6 +49,8 @@ export const submitPSS = async (req, res) => {
 
 export const submitWHO = async (req, res) => {
     try {
+        if (!isAcknowledged(req)) return res.status(400).json(NEEDS_ACK);
+        if (await refusedAsRetake(req, res, 'WHO-5', 'lastWHOSubmission')) return;
         const userId = req.userId;
         const { responses } = req.body;
 
@@ -39,7 +59,7 @@ export const submitWHO = async (req, res) => {
             return res.status(400).json({ success: false, message: 'Please answer all 5 questions.' });
         }
 
-        const newResponse = new WHOResponse({ user: userId, score, responses });
+        const newResponse = new WHOResponse({ user: userId, score, responses, ...acknowledgedNow() });
         await newResponse.save();
 
         await userModel.findByIdAndUpdate(userId, {

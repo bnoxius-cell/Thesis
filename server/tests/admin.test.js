@@ -372,6 +372,99 @@ describe('workload and effectiveness', () => {
     });
 });
 
+describe('activity heatmap', () => {
+    // An hour of last week's Monday, Manila time (Monday is row 0).
+    const lastMonday = (hour) => new Date(manilaStart(addDaysIso(manilaWeek(), -7)).getTime() + hour * 60 * 60 * 1000);
+    const heatmapOf = async (admin) => (await getOverview(admin)).body.heatmap;
+
+    test('counts different people per weekday and part of the day, finished weeks only', async () => {
+        const admin = await makeAdmin();
+        const students = await Promise.all([makeUser(), makeUser(), makeUser()]);
+        await Promise.all([
+            // Three people on Monday morning; one of them twice, in two places, still counts once.
+            ...students.map((student) => checkIn(PSSResponse, student, 20, lastMonday(9))),
+            taskModel.create({ title: 'Lab', dueDate: new Date(), owner: students[0]._id, createdAt: lastMonday(10) }),
+            // 2am in Manila is Sunday 18:00 UTC: Monday night.
+            ...students.map((student) => checkIn(WHOResponse, student, 60, lastMonday(2))),
+            // The week in progress is left out.
+            ...students.map((student) => checkIn(WHOResponse, student, 60)),
+        ]);
+
+        const heatmap = await heatmapOf(admin);
+        expect(heatmap.weeks).toBe(11);
+        expect(heatmap.people).toHaveLength(7);
+        expect(heatmap.people[0]).toEqual([3, 0, 0, 3]);
+        expect(heatmap.people.flat().reduce((sum, count) => sum + count, 0)).toBe(6);
+    });
+
+    test('hides a cell under MIN_GROUP people, without admins or unverified accounts', async () => {
+        const admin = await makeAdmin();
+        const [one, two, unverified] = await Promise.all([makeUser(), makeUser(), makeUser({ isAccountVerified: false })]);
+        await Promise.all([admin, one, two, unverified].map((user) => checkIn(PSSResponse, user, 20, lastMonday(14))));
+
+        expect((await heatmapOf(admin)).people[0]).toEqual([0, null, 0, 0]);
+    });
+
+    test('a finished task counts when it was finished', async () => {
+        const admin = await makeAdmin();
+        const students = await Promise.all([makeUser(), makeUser(), makeUser()]);
+        await Promise.all(students.map(async (student) => {
+            const task = await taskModel.create({ title: 'Essay', dueDate: new Date(), owner: student._id });
+            await taskModel.collection.updateOne({ _id: task._id }, { $set: { createdAt: new Date(), completedAt: lastMonday(19) } });
+        }));
+
+        expect((await heatmapOf(admin)).people[0]).toEqual([0, 0, 3, 0]);
+    });
+});
+
+describe('admin CSV', () => {
+    const getCsv = (user, query = '') => {
+        const req = request(app).get(`/api/admin/overview/csv${query}`);
+        return user ? req.set('Cookie', cookieOf(user)) : req;
+    };
+
+    test('only admins get it: 404 for a student, nothing signed out, 400 for a bad range', async () => {
+        expect((await getCsv(await makeUser())).status).toBe(404);
+        expect((await getCsv(null)).body.success).toBe(false);
+        expect((await getCsv(await makeAdmin(), '?range=bogus')).status).toBe(400);
+    });
+
+    test('is a file of the weekly rows, never cached', async () => {
+        const res = await getCsv(await makeAdmin(), '?range=26w');
+        expect(res.status).toBe(200);
+        expect(res.headers['content-type']).toMatch(/^text\/csv/);
+        expect(res.headers['content-disposition']).toMatch(/^attachment; filename="stresscare-weekly-26w-\d{4}-\d{2}-\d{2}\.csv"$/);
+        expect(res.headers['cache-control']).toBe('no-store');
+        const lines = res.text.trimEnd().split('\r\n');
+        expect(lines).toHaveLength(27);
+        expect(lines[0]).toMatch(/^Week of \(Monday\),Sign-ups,Active people,PSS-10 check-ins,/);
+        expect(lines[0]).toContain('Tasks added');
+        expect(lines.at(-1).startsWith(`${manilaWeek()},`)).toBe(true);
+    });
+
+    test('keeps the same suppression as the overview and never holds an id, a name or an email', async () => {
+        const admin = await makeAdmin();
+        const students = await Promise.all([makeUser(), makeUser(), makeUser(), makeUser()]);
+        // Last week: three people (average shown). This week: average never shown.
+        await Promise.all([
+            ...students.slice(0, 3).map((student, i) => checkIn(PSSResponse, student, 10 + i, LAST_WEEK)),
+            ...students.slice(0, 2).map((student) => checkIn(WHOResponse, student, 60, LAST_WEEK)),
+            ...students.map((student) => checkIn(PSSResponse, student, 30)),
+        ]);
+
+        const { text } = await getCsv(admin);
+        const [lastWeek, thisWeek] = text.trimEnd().split('\r\n').slice(-2).map((line) => line.split(','));
+        // Week, sign-ups, active, then PSS count, people, average, then WHO-5 count, people, average.
+        expect(lastWeek.slice(3, 9)).toEqual(['3', '3', '11', '2', '2', '']);
+        expect(thisWeek.slice(3, 6)).toEqual(['4', '4', '']);
+        for (const user of [admin, ...students]) {
+            expect(text).not.toContain(String(user._id));
+            expect(text).not.toContain(user.email);
+            expect(text).not.toContain(user.name);
+        }
+    });
+});
+
 describe('counting visits and sign-ins', () => {
     const today = () => activityStatModel.findOne({ period: 'day', key: manilaDay() }).lean();
     const withPassword = async (overrides) => makeUser({ password: await bcrypt.hash('Password123', 4), passwordSet: true, ...overrides });
@@ -393,7 +486,8 @@ describe('counting visits and sign-ins', () => {
         expect(await today()).toBeNull();
 
         verifyGoogleIdToken.mockResolvedValueOnce(googleTicket('new.student@x.com'));
-        expect((await request(app).post('/api/auth/google').send({ token: 'student-token' })).body.success).toBe(true);
+        const signUp = { token: 'student-token', acceptedTerms: true, acceptedPledge: true };
+        expect((await request(app).post('/api/auth/google').send(signUp)).body.success).toBe(true);
         expect((await today()).signIns).toBe(1);
     });
 

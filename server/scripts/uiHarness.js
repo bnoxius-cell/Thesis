@@ -43,12 +43,14 @@ const { default: reviewerModel } = await import('../models/reviewerModel.js');
 const { default: flashcardModel } = await import('../models/flashcardModel.js');
 const { default: notificationModel } = await import('../models/notificationModel.js');
 const { LEGAL_VERSION } = await import('../utils/legal.js');
+const { pledgeAccepted } = await import('../utils/honesty.js');
 
 app.listen(PORT, () => console.log(`UI harness API on ${base}`));
 
 const hash = await bcrypt.hash('Password123', 8);
 const makeUser = (name, email, extra = {}) => userModel.create({
-    name, email, password: hash, isAccountVerified: true, termsVersion: LEGAL_VERSION, termsAcceptedAt: new Date(), ...extra,
+    name, email, password: hash, isAccountVerified: true, termsVersion: LEGAL_VERSION, termsAcceptedAt: new Date(),
+    ...pledgeAccepted(), ...extra,
 });
 
 const maria = await makeUser('Maria Santos', 'maria@student.fatima.edu.ph', {

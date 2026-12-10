@@ -1,30 +1,13 @@
-import { useLocation } from "react-router-dom";
-import { CalendarClock, ClipboardCheck, Lightbulb, Moon } from "lucide-react";
+import { CalendarClock, Lightbulb, Moon } from "lucide-react";
 import { Button, Card } from "@/shared/ui";
 import { ideaTitle } from "@/utils/suggestions";
 import { nextStepFor } from "./nextStep";
 
-const CHECKIN_NAME = { pss: "stress", who: "well-being" };
-const ICON = { checkin: ClipboardCheck, sleep: Moon, move: CalendarClock, tip: Lightbulb, empty: Lightbulb };
+const ICON = { sleep: Moon, move: CalendarClock, tip: Lightbulb, empty: Lightbulb };
 
 // What to say for each kind of next step: a title, a line under it, and the buttons.
-function useContent(step, { moves, onLater, isNewUser, now }) {
-  const { pathname, search, hash } = useLocation();
-
+function contentFor(step, { moves, isNewUser, now }) {
   switch (step.kind) {
-    case "checkin": {
-      const { kind, canLater } = step.prompt;
-      return {
-        title: `Time for your ${CHECKIN_NAME[kind]} check-in`,
-        detail: "It takes about 2 minutes and helps your plan fit you. It isn't a test.",
-        actions: (
-          <>
-            <Button to={`/wellbeing/check-in/${kind}`} state={{ from: pathname + search + hash }}>Check in</Button>
-            {canLater && <Button variant="ghost" onClick={onLater}>Later</Button>}
-          </>
-        ),
-      };
-    }
     case "sleep":
       return { title: "Aim for an earlier night", detail: step.sleep.text };
     case "move": {
@@ -54,9 +37,9 @@ function useContent(step, { moves, onLater, isNewUser, now }) {
 }
 
 // Next step (Figma 16:109): one suggestion, never a list.
-export default function NextStepCard({ prompt, onLater, moves, work, now }) {
-  const step = nextStepFor({ prompt, work, moves, now });
-  const content = useContent(step, { moves, onLater, isNewUser: work.insights.isNewUser, now });
+export default function NextStepCard({ moves, work, now }) {
+  const step = nextStepFor({ work, moves, now });
+  const content = contentFor(step, { moves, isNewUser: work.insights.isNewUser, now });
   const Icon = ICON[step.kind];
 
   return (

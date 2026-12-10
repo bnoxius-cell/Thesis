@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { dailyPoints, hasAverage, tiles, usageRows, weeklyPoints } from '@/features/admin/adminChartData.js';
+import { dailyPoints, hasAverage, hasHeatmap, heatmapRows, outcomes, tiles, usageRows, weeklyPoints } from '@/features/admin/adminChartData.js';
 
 const week = (key, pss = {}, who = {}) => ({
     week: key,
@@ -51,6 +51,53 @@ describe('tiles', () => {
     test('an empty week and an empty app say so in words, and never divide by zero', () => {
         const empty = tiles({ people: 0, verified: 0, activeToday: 0, activeThisWeek: 0, signUpsThisWeek: 0, checkinsThisWeek: 0 });
         expect(empty.map((t) => t.hint)).toEqual(['None new this week', 'of 0 people', 'Nobody yet', 'Nobody yet', 'None yet']);
+    });
+});
+
+describe('outcomes', () => {
+    const hidden = (n) => ({ n, meanChange: null, better: null, same: null, worse: null });
+
+    test('splits each measure into better, about the same and worse, or hides the split', () => {
+        const [pss, who, load] = outcomes({
+            pss: { n: 34, meanChange: -2.1, better: 18, same: 9, worse: 7 },
+            who: hidden(2),
+            load: hidden(0),
+        });
+        expect(pss).toMatchObject({ key: 'pss', title: 'Stress (PSS-10)', n: 34 });
+        expect(pss.parts).toEqual([
+            { label: '18 better', value: 18, tone: 'good' },
+            { label: '9 about the same', value: 9, tone: 'same' },
+            { label: '7 worse', value: 7, tone: 'watch' },
+        ]);
+        expect(who).toMatchObject({ title: 'Wellbeing (WHO-5)', n: 2, parts: null });
+        expect(load).toMatchObject({ title: 'Workload', n: 0, parts: null });
+    });
+});
+
+describe('heatmapRows', () => {
+    const empty = () => Array.from({ length: 7 }, () => [0, 0, 0, 0]);
+
+    test('shades each cell against the busiest one in four steps; 0 stays 0 and hidden stays null', () => {
+        const people = empty();
+        people[0] = [8, 3, null, 0];
+        people[6] = [1, 2, 4, 6];
+        const rows = heatmapRows(people, 3);
+        expect(rows.map((row) => row.label)).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+        expect(rows[0].cells.map((cell) => cell.level)).toEqual([4, 2, null, 0]);
+        expect(rows[6].cells.map((cell) => cell.level)).toEqual([1, 1, 2, 3]);
+        expect(rows[0].cells.map((cell) => cell.text)).toEqual([
+            'Mon morning: 8 people', 'Mon afternoon: 3 people', 'Mon evening: fewer than 3 people', 'Mon night: 0 people',
+        ]);
+        expect(rows[6].cells[0].text).toBe('Sun morning: 1 person');
+    });
+
+    test('hasHeatmap is false until some cell has people in it', () => {
+        expect(hasHeatmap(empty())).toBe(false);
+        const hiddenOnly = empty();
+        hiddenOnly[2][1] = null;
+        expect(hasHeatmap(hiddenOnly)).toBe(false);
+        hiddenOnly[3][3] = 5;
+        expect(hasHeatmap(hiddenOnly)).toBe(true);
     });
 });
 

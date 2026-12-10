@@ -10,6 +10,7 @@ import { Link } from 'react-router-dom';
 import { useTheme } from '../../context/ThemeContext';
 import BusySpinner from "@/shared/ui/BusySpinner";
 import AuthShowcase, { AuthBackdrop } from "../../components/auth/AuthShowcase";
+import SignUpConsentDialog from "@/features/legal/SignUpConsentDialog";
 import Logo from '../../assets/logo.png';
 
 const RESEND_COOLDOWN_SECONDS = 180;
@@ -27,6 +28,17 @@ const IconField = ({ Icon, label, className = '', trailing, children }) => (
     </div>
   </label>
 );
+
+// The address inside a Google ID token, only to name it in the consent dialog (the server verifies the
+// token itself). Undefined when the token can't be read.
+const googleEmail = (credential) => {
+  try {
+    const payload = credential.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(payload)).email;
+  } catch {
+    return undefined;
+  }
+};
 
 // Navigation to /home is left to the route guard in App.jsx: it redirects as soon as
 // isLoggedin flips, and an extra navigate() here competed with it.
@@ -48,6 +60,9 @@ const AuthPage = () => {
   const [rememberMe, setRememberMe] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [busy, setBusy] = useState(false);
+  // The sign-up consent dialog: null, { google: false } for the form, or { google: true, credential, email }.
+  // The Google credential only lives here, in memory, until the student agrees or cancels.
+  const [consent, setConsent] = useState(null);
 
   const [otp, setOtp] = useState(Array(OTP_LENGTH).fill(''));
   const inputRefs = useRef([]);
@@ -250,7 +265,28 @@ const AuthPage = () => {
       toast.error('Google Login Failed');
       return;
     }
-    await googleLogin(credentialResponse.credential);
+    const { needsConsent } = await googleLogin(credentialResponse.credential);
+    if (needsConsent) {
+      setConsent({ google: true, credential: credentialResponse.credential, email: googleEmail(credentialResponse.credential) });
+    }
+  };
+
+  // The account is only made here, after the consent dialog. Either way the dialog closes: a refused
+  // sign-up toasts why and leaves the form as it was, and the Google credential is dropped.
+  const createAccount = async () => {
+    setBusy(true);
+    try {
+      if (consent.google) {
+        await googleLogin(consent.credential, { acceptedTerms: true, acceptedPledge: true });
+        setConsent(null);
+        return;
+      }
+      const result = await register(name.trim(), email.trim().toLowerCase(), password, acceptedTerms, true);
+      setConsent(null);
+      if (result.success && result.needsVerification) startVerifyStep(result.otpSent);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const onSubmitHandler = async (e) => {
@@ -260,12 +296,13 @@ const AuthPage = () => {
       toast.error('Please agree to the Terms of Service and Privacy Policy to create an account.');
       return;
     }
+    if (authMode === 'register') {
+      setConsent({ google: false });
+      return;
+    }
     setBusy(true);
     try {
-      const result = authMode === 'login'
-        ? await login(normalizedEmail, password, rememberMe)
-        : await register(name.trim(), normalizedEmail, password, acceptedTerms);
-
+      const result = await login(normalizedEmail, password, rememberMe);
       if (result.success && result.needsVerification) {
         startVerifyStep(result.otpSent);
       }
@@ -514,9 +551,9 @@ const AuthPage = () => {
             </div>
             {(authMode === 'login' || authMode === 'register') && (
               <p className="auth-legal-note">
-                New to StressCare? Signing in with Google means you agree to our{' '}
-                <Link to="/terms-of-service">Terms</Link> and <Link to="/privacy-policy">Privacy Policy</Link>.
-                We'll ask you to confirm once you're in.
+                New to StressCare? With Google, we'll ask you to agree to our{' '}
+                <Link to="/terms-of-service">Terms</Link> and <Link to="/privacy-policy">Privacy Policy</Link>{' '}
+                before your account is made.
               </p>
             )}
             <p className="auth-support-note">
@@ -526,6 +563,15 @@ const AuthPage = () => {
 
           <AuthShowcase />
         </div>
+        {consent && (
+          <SignUpConsentDialog
+            google={consent.google}
+            email={consent.email}
+            busy={busy}
+            onAgree={createAccount}
+            onCancel={() => setConsent(null)}
+          />
+        )}
     </AuthFrame>
   );
 };

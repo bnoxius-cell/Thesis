@@ -2,6 +2,22 @@
 
 Main session: read this first after a `/clear` (state and rules), then `roadmap.md` (the ordered open work) and `next-prompt.md` (the single next task, if it exists). Subagents skip all three unless the brief says otherwise. Rules are in `CLAUDE.md`, feature notes in `.claude/docs/`. History: `.claude/docs/archive/2026-11-13/handout.md` and `.claude/docs/archive/2026-11-14/handout.md` (the long per-day log).
 
+## SHIPPED (2026-12-10): honesty gate, account deletion, admin extras, check-in timing
+- `feature/final-legal` merged to `main` and pushed to `production`. Owner skipped the code review (honesty H2, account deletion client, admin heatmap/CSV, T1 not reviewed) and no browser checks were run.
+- Tests 2373/2374; the one failure (`storedFiles.test.js`, longer-than-recorded bytes, got `daily_limit`) is flaky, 47/47 alone. Build passed.
+- Still open: unverified-account takeover (HIGH, pre-existing); `ADMIN_EMAILS` on Render; real phone face test; worktree `..\thesis-admin` can be removed.
+
+## NEXT (2026-12-10 end): everything built, nothing tested; merge waits on testing, see `next-prompt.md`
+- `feature/final-legal` holds it all: honesty gate (H1 reviewed, H2 not), account deletion screen, admin heatmap/CSV/effectiveness, T1 check-in timing, legal text (LEGAL_VERSION `2026-12-10c`), What's new items added to `2026-12-10.js`. 2374 server tests, build. No browser checks. NOT on `main`.
+- Owner dropped DASS-21, PSS-4 and the other X batches; rename N1 not done (text says StressCare).
+- Owner decisions open: T1 removed the Home "Next step" check-in prompt and its Later button, card sits below Plan for you; unverified-account takeover (pre-existing HIGH).
+
+## NEXT (2026-12-10, before /clear): test and review the two built batches, see `next-prompt.md`
+- SHIPPED: R2 progress graphs, `production` = `main` = 3f78743 (Privacy line, LEGAL_VERSION `2026-12-10b`, note `2026-12-10.js`).
+- BUILT, NOT tested/reviewed/merged: H1+H2 honesty gate on `feature/honesty-gate-ui` (H1 977a65c + ce20635, reviewed and fixed; H2 + account deletion screen 3ea9c41, 2350 tests). Admin heatmap, CSV, "Is it helping?" card on `feature/admin-heatmap-csv` (bcacc62, 2352 tests) in the worktree `..\thesis-admin` (own node_modules).
+- No `production` push after H2 merges until the account deletion Privacy/Terms lines (plan 41 AD2 item 5), LEGAL_VERSION bump and a What's new note are in.
+- Open for owner: pre-existing HIGH, an unverified sign-up gets a 12 h session before verifying, so a stranger who pre-registered an address keeps access if the real owner claims it with Google (fix: session version checked in `userAuth`; recommended as a small batch). Admin Feature use card counts actions, frame says people.
+
 ## NEXT (2026-12-10 end of session): R5, then T1, then X, see `next-prompt.md`
 - R2 progress UI (plan 42 P2) is MERGED to `main` and pushed, NOT on `production` (tester pass; range-label wrap and workload wording fixed after, not retested in a browser). Left small: no "Progress" entry on the phone bottom bar (reachable by "See every week" or the Monday card, owner may decide), card height shifts a little on 7 days, printed report is 2 A4 pages (frame shows 1), a `labelId` console warning on Wellbeing, no mood chart yet (comes with X). Needs a What's new item before a push.
 

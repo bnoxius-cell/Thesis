@@ -1,4 +1,4 @@
-import { get, post, put } from "./http";
+import { get, post, put, request } from "./http";
 
 // The guide endpoints answer { success: true, ... }. Anything else (the signed-out 200 with
 // success: false, a proxy page) counts as a failure, so callers only handle { data } or { error }.
@@ -24,3 +24,8 @@ export const saveGuide = async (action) => succeeded(await post("/api/user/guide
 // Which Get started steps the student has done. Answers { data: { steps: { classes, task, checkin,
 // reviewer }, done } } or { error }.
 export const fetchSetup = async () => succeeded(await get("/api/user/setup"));
+
+// Deletes the signed-in student's account for good. `proof` is { password } for an account with its own
+// password, or { googleCredential } for a Google-only one. Answers { data } or { error, status, code }
+// (code "wrong_password" or "wrong_google" when the proof doesn't match).
+export const deleteAccount = (proof) => request("delete", "/api/user/account", proof);

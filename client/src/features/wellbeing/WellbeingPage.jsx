@@ -73,9 +73,9 @@ export default function WellbeingPage() {
   useAddHere({ onAdded: data.reload });
   useHashScroll(ready);
 
-  // The header button goes to whichever check-in is due (a Later on Home doesn't hide it here); with
+  // The header button goes to whichever check-in is due; with
   // none due it scrolls down to the cards instead.
-  const due = useMemo(() => nextDueSurvey(userData, () => null, now), [userData, now]);
+  const due = useMemo(() => nextDueSurvey(userData, now), [userData, now]);
   const checkIn = due ? (
     <Button variant="secondary" to={`/wellbeing/check-in/${due.kind}`} state={{ from: pathname + search + hash }}>
       Check in
