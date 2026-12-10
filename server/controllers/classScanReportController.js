@@ -24,6 +24,7 @@ const TOKEN_PATTERN = /^[0-9a-f]{64}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SCAN_EXPIRED = 'This scan expired or was already saved. Scan the class again.';
 const CHOICE_CHANGED = "Someone's choice changed. Scan again.";
+const NOBODY_MATCHED = "Nobody in this photo is in the class scans, so there's nothing to save.";
 
 const scanAgain = (res, message) => res.status(409).json({ success: false, code: 'scan_again', message });
 
@@ -98,15 +99,27 @@ export const saveScan = async (req, res) => {
             token: fields.token, faculty: req.faculty._id, class: found._id, usedAt: null, expiresAt: { $gt: now },
         }).lean();
         if (!match) return scanAgain(res, SCAN_EXPIRED);
+        const forgetToken = () => scanMatchModel.deleteOne({ _id: match._id });
+        if (match.choiceChanged) {
+            await forgetToken();
+            return scanAgain(res, CHOICE_CHANGED);
+        }
+        // Nobody to keep the photo for, and no withdrawal could ever delete it.
+        if (!match.matches.length) {
+            await forgetToken();
+            return fail(res, 400, NOBODY_MATCHED);
+        }
         const checked = scanResultsFrom(fields.results, match.matches);
         if (checked.error) return fail(res, checked.status, checked.error);
 
-        const forgetToken = () => scanMatchModel.deleteOne({ _id: match._id });
         if (!(await everyoneStillIn(found._id, match.matches))) {
             await forgetToken();
             return scanAgain(res, CHOICE_CHANGED);
         }
-        claimed = await scanMatchModel.findOneAndUpdate({ _id: match._id, usedAt: null }, { $set: { usedAt: now } });
+        claimed = await scanMatchModel.findOneAndUpdate(
+            { _id: match._id, usedAt: null, choiceChanged: { $ne: true } },
+            { $set: { usedAt: now } },
+        );
         if (!claimed) return scanAgain(res, SCAN_EXPIRED);
 
         const scan = await storeScan({

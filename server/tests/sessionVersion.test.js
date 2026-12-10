@@ -158,6 +158,22 @@ describe('session version', () => {
         expect((await request(app).get('/api/tasks').set('Cookie', `token=${oldToken}`)).body.success).toBe(true);
     });
 
+    test('an account saved before session versions (no field) survives a password reset', async () => {
+        const user = await verifiedUser();
+        await userModel.collection.updateOne({ _id: user._id }, { $unset: { sessionVersion: '' } });
+        const laptop = await signIn();
+        const oldToken = jwt.sign({ id: String(user._id) }, process.env.JWT_SECRET, { expiresIn: '1d' });
+
+        await resetPassword(request.agent(app));
+
+        expect((await userModel.collection.findOne({ _id: user._id })).sessionVersion).toBe(1);
+        expect(await signedIn(laptop)).toBe(false);
+        expect((await request(app).get('/api/tasks').set('Cookie', `token=${oldToken}`)).body).toEqual(UNAUTHORIZED);
+        const fresh = request.agent(app);
+        expect((await fresh.post('/api/auth/login').send({ email: EMAIL, password: 'NewPassword456' })).body.success).toBe(true);
+        expect(await signedIn(fresh)).toBe(true);
+    });
+
     test('a deleted account\'s cookie is unauthorized', async () => {
         await verifiedUser();
         const agent = await signIn();

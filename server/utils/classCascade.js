@@ -34,13 +34,17 @@ export const deleteScans = async (filter) => {
     return deletedCount;
 };
 
-// What the class scans hold about a student, in one class or (without classId) in all of them: match
-// tokens naming them (so a photo with them clear can't be saved from one), every photo they're clear in
+// What the class scans hold about a student, in one class or (without classId) in all of them: their
+// place in match tokens (each such token is marked, so a photo with them clear can't be saved from it and
+// the teacher hears that someone's choice changed), every photo they're clear in
 // (the whole photo), their result rows, and their id in the scans' access log rows. Other students' rows
 // stay, and so do face check reports they sent (those follow the class memberships, not the scans).
 export const forgetStudentInScans = async (studentId, { classId } = {}) => {
     const inClass = classId ? { class: classId } : {};
-    await scanMatchModel.deleteMany({ 'matches.student': studentId, ...inClass });
+    await scanMatchModel.updateMany(
+        { 'matches.student': studentId, ...inClass },
+        { $pull: { matches: { student: studentId } }, $set: { choiceChanged: true } },
+    );
     const scanIds = await classScanResultModel.distinct('scan', { student: studentId, ...inClass });
     await deleteScanPhotos({ _id: { $in: scanIds } });
     await classScanResultModel.deleteMany({ student: studentId, ...inClass });

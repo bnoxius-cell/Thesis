@@ -2,10 +2,9 @@ import faceReadingModel from '../models/faceReadingModel.js';
 import classMemberModel from '../models/classMemberModel.js';
 import sharedReportModel from '../models/sharedReportModel.js';
 import accessLogModel from '../models/accessLogModel.js';
-import notificationModel from '../models/notificationModel.js';
 import { PSSResponse, WHOResponse } from '../models/Survey.js';
 import { REPORT_DAYS, USUAL_LOOKBACK, buildFaceReport } from '../utils/faceReport.js';
-import { REPORT_VISIBLE_DAYS, sharesClass } from '../utils/sharedReports.js';
+import { REPORT_VISIBLE_DAYS, deleteReportNotices, reportLink, sharesClass } from '../utils/sharedReports.js';
 import { notify } from '../utils/notify.js';
 import { hit } from '../utils/rateLimit.js';
 import { isId, serverError } from '../utils/httpErrors.js';
@@ -63,8 +62,6 @@ const recipientsOf = async (studentId) => {
     });
     return [...byTeacher.values()].map(({ classNames, ...teacher }) => ({ ...teacher, className: classNames.join(', ') }));
 };
-
-const reportLink = (reportId) => `/teaching/reports/${reportId}`;
 
 const sentRow = (report, teacherName) => ({
     id: String(report._id),
@@ -162,7 +159,7 @@ export const takeBack = async (req, res) => {
     try {
         const report = await sharedReportModel.findOneAndDelete({ _id: req.params.id, student: req.userId }).select('faculty').lean();
         if (!report) return fail(res, 404, NO_REPORT);
-        await notificationModel.deleteMany({ recipient: report.faculty, type: 'face_report', link: reportLink(report._id) });
+        await deleteReportNotices(report.faculty, [report._id]);
         res.json({ success: true });
     } catch (error) {
         serverError(res, 'Taking back a report failed', error);
