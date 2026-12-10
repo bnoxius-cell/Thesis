@@ -4,6 +4,7 @@ import { PSS_VALID_DAYS, WHO_VALID_DAYS } from "@/utils/workload";
 // Everything that differs between the two check-ins: the wording, the answers, the citation and the
 // date window. The server scores them (utils/surveyScoring.js, including the reverse-scored PSS items),
 // so each answer carries only the value that gets sent.
+//   topic         what it is about, beside the name on Home
 //   cardSubtitle  the line under the name on the Wellbeing card
 //   scoreField, lastField  where the account keeps the latest score and when it was taken
 //   intro         what the gate says it measures (with its length) and the citation
@@ -13,6 +14,7 @@ export const QUESTIONNAIRES = {
     kind: "pss",
     name: "PSS-10",
     icon: ClipboardCheck,
+    topic: "stress",
     cardSubtitle: "Stress, past month",
     period: "this month",
     max: 40,
@@ -49,6 +51,7 @@ export const QUESTIONNAIRES = {
     kind: "who",
     name: "WHO-5",
     icon: HeartPulse,
+    topic: "wellbeing",
     cardSubtitle: "Wellbeing, past 2 weeks",
     period: "these two weeks",
     max: 100,

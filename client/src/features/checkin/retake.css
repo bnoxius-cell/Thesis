@@ -1,0 +1,29 @@
+/* The "you checked in recently" box (Figma 470:2431), used on Home and the check-in screen. */
+@layer pages {
+  .checkin-retake {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--surface-2);
+    color: var(--text-secondary);
+  }
+  .checkin-retake > svg {
+    flex: none;
+  }
+  .checkin-retake > div {
+    min-width: 0;
+  }
+  .checkin-retake__title,
+  .checkin-retake__text {
+    margin: 0;
+    font: 400 var(--text-sm) / 20px var(--font-ui);
+    overflow-wrap: anywhere;
+  }
+  .checkin-retake__title {
+    margin-bottom: 2px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+}

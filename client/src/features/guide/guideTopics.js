@@ -2,7 +2,7 @@
 // relative imports only, so a server test can load it (server/tests/searchIndex.guide.test.js). Every
 // number and button name comes from the code that owns it; step text never types them by hand.
 import { ADD_OPTIONS } from "../../app/shell/add/addOptions.js";
-import { BAND_LABEL, PSS_VALID_DAYS, WHO_VALID_DAYS } from "../../utils/workload.js";
+import { BAND_LABEL, CHECKIN_RETAKE_DAYS, PSS_VALID_DAYS, WHO_VALID_DAYS } from "../../utils/workload.js";
 import { WORKLOAD_NOTE } from "../../utils/weekReading.js";
 import { LEAD_TIMES } from "../settings/leadTimes.js";
 import { MAX_SOURCES, SOURCE_TYPES_TEXT } from "../study/reviewerForm.js";
@@ -49,7 +49,7 @@ export const GUIDE_TOPICS = [
     steps: [
       "Open Wellbeing and find the PSS-10 and WHO-5 cards.",
       "Tap Check in on a card and answer the questions. PSS-10 looks at stress over the past month, WHO-5 at well-being over the past 2 weeks.",
-      `A stress check-in counts for ${PSS_VALID_DAYS} days and a well-being check-in for ${WHO_VALID_DAYS} days. After that the card says Due now.`,
+      `A stress check-in counts for ${PSS_VALID_DAYS} days and a well-being check-in for ${WHO_VALID_DAYS} days. After that the card says Due now. You can't retake the same one within ${CHECKIN_RETAKE_DAYS} days.`,
       "Your scores help StressCare adjust your plan. They aren't a diagnosis.",
     ],
     goTo: { to: "/wellbeing#feeling", label: "Go to Check-ins" },

@@ -22,7 +22,7 @@ import ThisWeekCard from "./ThisWeekCard";
 import NextStepCard from "./NextStepCard";
 import PlanForYou from "./PlanForYou";
 import QuietLine from "./QuietLine";
-import useCheckInPrompt from "./useCheckInPrompt";
+import CheckInsCard from "./CheckInsCard";
 import "./home.css";
 
 // The greeting and the Today hero read the same clock (phaseFor in todayFocus.js).
@@ -40,8 +40,8 @@ function HomeSkeleton() {
   );
 }
 
-// Home (Figma 16:3): the Today hero, This week and Next step, then Plan for you and a quiet line.
-// On phones the order changes to Today, Plan for you, This week, Next step (home.css).
+// Home (Figma 16:3): the Today hero, This week and Next step, then Plan for you, Check-ins and a quiet
+// line. On phones the order changes to Today, Plan for you, This week, Next step, Check-ins (home.css).
 export default function HomePage() {
   const { userData } = useAuth();
   const now = useNow();
@@ -63,7 +63,6 @@ export default function HomePage() {
     onChanged: data.reload,
   });
   const openWeekDay = useOpenWeekDay({ detail, overview: data.overview, tasks: data.tasks, subjects, profile: work.profile, now });
-  const { prompt, later } = useCheckInPrompt(userData, now);
   const setup = useSetupSteps();
   const moves = useMoveSuggestions({
     userId: userData?._id,
@@ -115,7 +114,7 @@ export default function HomePage() {
             onOpenTask={detail.openTask}
           />
           <ThisWeekCard work={work} tasks={data.tasks} now={now} onOpenDay={openWeekDay} />
-          <NextStepCard prompt={prompt} onLater={later} moves={moves} work={work} now={now} />
+          <NextStepCard moves={moves} work={work} now={now} />
           <PlanForYou
             tasks={work.enrichedTasks}
             exam={work.nextExam}
@@ -124,6 +123,7 @@ export default function HomePage() {
             onOpenTask={detail.openTask}
             onOpenEntry={detail.openEntry}
           />
+          <CheckInsCard user={userData} now={now} />
           <QuietLine finished={finishedRecently(data.tasks, now)} />
         </div>
       )}

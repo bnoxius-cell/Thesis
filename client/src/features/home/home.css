@@ -1,5 +1,5 @@
 /* Home (Figma 16:3). One column on phones, two from 721px, the frame's 5 / 4 / 3 split from 1280px.
-   Plan for you and the quiet line always take a full row. */
+   Plan for you, Check-ins and the quiet line always take a full row. */
 @layer pages {
   .home-grid {
     display: grid;
@@ -20,6 +20,7 @@
   }
 
   .home-plan,
+  .home-checkins,
   .home-quiet {
     grid-column: 1 / -1;
   }
@@ -29,7 +30,8 @@
     .home-plan { order: 1; }
     .home-week { order: 2; }
     .home-next { order: 3; }
-    .home-quiet { order: 4; }
+    .home-checkins { order: 4; }
+    .home-quiet { order: 5; }
   }
   /* In two columns Next step would sit alone in its row, so it takes the full width. */
   @media (min-width: 721px) and (max-width: 1279px) {
@@ -277,6 +279,72 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
+  }
+
+  /* ---- Check-ins ---- */
+  /* One quiet card at the frame's width, not stretched across the row. */
+  .home-checkins {
+    width: 100%;
+    max-width: 560px;
+    gap: var(--space-4);
+    padding: 20px;
+  }
+  .home-checkins__rows {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .home-checkins__row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .home-checkins__row + .home-checkins__row {
+    margin-top: var(--space-4);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border);
+  }
+  .home-checkins__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-md);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .home-checkins__text {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: 2px;
+    min-width: 0;
+  }
+  .home-checkins__every,
+  .home-checkins__quiet {
+    font: 400 var(--text-xs) / 18px var(--font-ui);
+  }
+  .home-checkins__every {
+    color: var(--text-secondary);
+  }
+  .home-checkins__quiet {
+    margin: 0;
+    color: var(--text-muted);
+  }
+  .home-checkins__when {
+    flex: none;
+    font: 400 var(--text-sm) / 20px var(--font-ui);
+    color: var(--text-secondary);
+  }
+  /* The button is full width on phones, as drawn, and only as wide as its words from there up. */
+  @media (min-width: 561px) {
+    .home-checkins > .ui-btn {
+      align-self: flex-start;
+    }
   }
 
   /* ---- Plan for you ---- */

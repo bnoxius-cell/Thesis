@@ -5,7 +5,7 @@ import { nextDueSurvey } from "@/features/checkin/surveyDue";
 // the answer onto a Button or Link.
 export default function useCheckInTarget(user, now) {
   const { pathname, search, hash } = useLocation();
-  const due = nextDueSurvey(user, () => null, now);
+  const due = nextDueSurvey(user, now);
   return due
     ? { to: `/wellbeing/check-in/${due.kind}`, state: { from: pathname + search + hash } }
     : { to: "/wellbeing#feeling" };
