@@ -7,7 +7,7 @@ import sharedReportModel from '../models/sharedReportModel.js';
 import accessLogModel from '../models/accessLogModel.js';
 import notificationModel from '../models/notificationModel.js';
 import { PSSResponse, WHOResponse } from '../models/Survey.js';
-import { REPORT_VISIBLE_DAYS } from '../utils/sharedReports.js';
+import { REPORT_VISIBLE_DAYS, forgetOrphanReportNotices } from '../utils/sharedReports.js';
 import { deleteAccount } from '../utils/accountDeletion.js';
 import { resetRateLimits } from '../utils/rateLimit.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
@@ -237,6 +237,19 @@ describe('the teacher reading a report', () => {
         expect((await sent(student)).body.sent).toEqual([]);
     });
 
+    test("the hourly sweep clears the notifications of reports that expired, and only those", async () => {
+        const { teacher, student } = await setup();
+        const expired = await sendReport(student, teacher);
+        const kept = await sendReport(student, teacher);
+        // What the TTL index does once expiresAt passes.
+        await sharedReportModel.deleteOne({ _id: expired });
+
+        expect(await forgetOrphanReportNotices()).toBe(1);
+        const notes = await notificationModel.find({ type: 'face_report' }).lean();
+        expect(notes.map(({ link }) => link)).toEqual([`/teaching/reports/${kept}`]);
+        expect(await forgetOrphanReportNotices()).toBe(0);
+    });
+
     test('the admin access log names the report', async () => {
         const { teacher, student } = await setup();
         const id = await sendReport(student, teacher);
@@ -267,7 +280,9 @@ describe('taking a report back', () => {
 });
 
 describe('when the student and teacher stop sharing a class', () => {
-    test('leaving the class takes back reports to its teacher, unless another of their classes is shared', async () => {
+    const faceReportNotices = (teacher) => notificationModel.countDocuments({ recipient: teacher._id, type: 'face_report' });
+
+    test('leaving the class takes back reports and their notifications to its teacher, unless another of their classes is shared', async () => {
         const { teacher, cls, student } = await setup();
         const second = await makeClass(teacher, 'IT 302');
         await join(student, second);
@@ -275,8 +290,10 @@ describe('when the student and teacher stop sharing a class', () => {
 
         await as(student, request(app).delete(`/api/classes/mine/${cls.id}`));
         expect(await sharedReportModel.countDocuments()).toBe(1);
+        expect(await faceReportNotices(teacher)).toBe(1);
         await as(student, request(app).delete(`/api/classes/mine/${second.id}`));
         expect(await sharedReportModel.countDocuments()).toBe(0);
+        expect(await faceReportNotices(teacher)).toBe(0);
     });
 
     test('the teacher removing the student takes them back', async () => {
@@ -291,6 +308,8 @@ describe('when the student and teacher stop sharing a class', () => {
         expect(res.status).toBe(200);
         const left = await sharedReportModel.find().lean();
         expect(left.map(({ student: id }) => String(id))).toEqual([String(otherStudent._id)]);
+        const notes = await notificationModel.find({ recipient: teacher._id, type: 'face_report' }).lean();
+        expect(notes.map(({ link }) => link)).toEqual([`/teaching/reports/${left[0]._id}`]);
     });
 
     test('deleting the class takes them back', async () => {
@@ -298,6 +317,7 @@ describe('when the student and teacher stop sharing a class', () => {
         await sendReport(student, teacher);
         expect((await as(teacher, request(app).delete(`/api/classes/teaching/${cls.id}`))).status).toBe(200);
         expect(await sharedReportModel.countDocuments()).toBe(0);
+        expect(await faceReportNotices(teacher)).toBe(0);
     });
 });
 

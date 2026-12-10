@@ -270,6 +270,16 @@ describe('matching a class photo', () => {
         expect((await match(teacher, cls.id, full)).status).toBe(200);
     });
 
+    test('a photo that matches nobody gets no token', async () => {
+        const teacher = await makeTeacher();
+        const cls = await makeClass(teacher);
+        await readyStudent(cls, 1);
+        const res = await match(teacher, cls.id, [stranger(5, 0), stranger(6, 1)]);
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual({ success: true, matchToken: null, expiresAt: null, matches: [] });
+        expect(await scanMatchModel.countDocuments()).toBe(0);
+    });
+
     test('the 6th match in a minute is refused', async () => {
         const teacher = await makeTeacher();
         const cls = await makeClass(teacher);
@@ -292,8 +302,11 @@ describe('matching a class photo', () => {
 
 describe('withdrawing and deleting', () => {
     const matchedToken = async (teacher, cls, seed) => (await match(teacher, cls.id, [photoOf(seed, 0)])).body.matchToken;
+    // Tokens an upload could still use: a withdrawal takes the student out of a token and marks it.
+    const usableTokens = async () => (await scanMatchModel.find({ choiceChanged: { $ne: true } }).lean()).map(({ token }) => token);
+    const tokensNaming = (student) => scanMatchModel.countDocuments({ 'matches.student': student._id });
 
-    test('un-enrolling deletes the template, every opt-in and the tokens naming them', async () => {
+    test('un-enrolling deletes the template, every opt-in and their place in tokens', async () => {
         const teacher = await makeTeacher();
         const one = await makeClass(teacher);
         const two = await makeClass(teacher, 'IT 302');
@@ -309,7 +322,8 @@ describe('withdrawing and deleting', () => {
         expect(await faceTemplateModel.exists({ user: ana._id })).toBeNull();
         expect(await classMemberModel.countDocuments({ student: ana._id, scanOptInAt: { $ne: null } })).toBe(0);
         expect(await classMemberModel.countDocuments({ student: ana._id })).toBe(2);
-        expect((await scanMatchModel.find().lean()).map(({ token }) => token)).toEqual([bensToken]);
+        expect(await usableTokens()).toEqual([bensToken]);
+        expect(await tokensNaming(ana)).toBe(0);
         expect(await faceTemplateModel.exists({ user: ben._id })).not.toBeNull();
         expect((await match(teacher, one.id, [photoOf(1, 0)])).body.matches).toEqual([]);
         // Again is fine.
@@ -328,11 +342,12 @@ describe('withdrawing and deleting', () => {
 
         await optIn(ana, one.id, { optIn: false });
         expect(await faceTemplateModel.exists({ user: ana._id })).not.toBeNull();
-        expect((await scanMatchModel.find().lean()).map(({ token }) => token)).toEqual([kept]);
+        expect(await usableTokens()).toEqual([kept]);
+        expect(await scanMatchModel.countDocuments({ class: one.id, 'matches.student': ana._id })).toBe(0);
         expect((await match(teacher, one.id, [photoOf(1, 0)])).body.matches).toEqual([]);
     });
 
-    test('leaving or being removed takes their tokens in that class; deleting a class takes all of its tokens', async () => {
+    test('leaving or being removed takes them out of tokens in that class; deleting a class takes all of its tokens', async () => {
         const teacher = await makeTeacher();
         const cls = await makeClass(teacher);
         const ana = await readyStudent(cls, 1);
@@ -341,14 +356,17 @@ describe('withdrawing and deleting', () => {
         const bensToken = await matchedToken(teacher, cls, 2);
 
         await leave(ana, cls.id);
-        expect((await scanMatchModel.find().lean()).map(({ token }) => token)).toEqual([bensToken]);
+        expect(await usableTokens()).toEqual([bensToken]);
+        expect(await tokensNaming(ana)).toBe(0);
         await as(teacher, request(app).delete(`/api/classes/teaching/${cls.id}/members/${ben._id}`));
-        expect(await scanMatchModel.countDocuments()).toBe(0);
+        expect(await usableTokens()).toEqual([]);
+        expect(await tokensNaming(ben)).toBe(0);
 
         const other = await makeClass(teacher, 'IT 302');
-        await match(teacher, other.id, [stranger(5, 0)]);
+        await readyStudent(other, 3);
+        await matchedToken(teacher, other, 3);
         await removeClass(teacher, other.id);
-        expect(await scanMatchModel.countDocuments()).toBe(0);
+        expect(await scanMatchModel.countDocuments({ class: other.id })).toBe(0);
     });
 
     test("deleting a student's account removes their template and tokens naming them; a teacher's, their tokens", async () => {
@@ -357,14 +375,16 @@ describe('withdrawing and deleting', () => {
         const ana = await readyStudent(cls, 1);
         await matchedToken(teacher, cls, 1);
         const otherTeacher = await makeTeacher();
-        await match(otherTeacher, (await makeClass(otherTeacher)).id, [stranger(5, 0)]);
+        const otherClass = await makeClass(otherTeacher);
+        await readyStudent(otherClass, 5);
+        await matchedToken(otherTeacher, otherClass, 5);
 
         await deleteAccount(ana._id);
-        expect(await faceTemplateModel.countDocuments()).toBe(0);
+        expect(await faceTemplateModel.exists({ user: ana._id })).toBeNull();
         expect(await scanMatchModel.countDocuments({ 'matches.student': ana._id })).toBe(0);
         expect(await scanMatchModel.countDocuments({ faculty: otherTeacher._id })).toBe(1);
 
         await deleteAccount(otherTeacher._id);
-        expect(await scanMatchModel.countDocuments()).toBe(0);
+        expect(await scanMatchModel.countDocuments({ faculty: otherTeacher._id })).toBe(0);
     });
 });

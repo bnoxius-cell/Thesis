@@ -151,7 +151,7 @@ const matchableStudents = async (classId, key) => {
 
 // POST /api/classes/teaching/:id/scans/match { faces: [{ face, descriptor }] }: which faces are which
 // opted-in students. Faces that match nobody are dropped here and never stored. The token lets the scan
-// upload store only these faces clear.
+// upload store only these faces clear; with nobody matched there's no token.
 export const matchClassFaces = async (req, res) => {
     const key = templateKey();
     if (!key) return notSetUp(res);
@@ -164,6 +164,8 @@ export const matchClassFaces = async (req, res) => {
         const found = await ownClass(req, req.params.id);
         if (!found) return fail(res, 404, NO_CLASS);
         const matches = matchFaces(faces, await matchableStudents(found._id, key));
+        // No token: a scan with nobody matched can't be saved.
+        if (!matches.length) return res.json({ success: true, matchToken: null, expiresAt: null, matches: [] });
         const expiresAt = new Date(Date.now() + MATCH_TOKEN_MINUTES * 60 * 1000);
         const { token } = await scanMatchModel.create({
             token: crypto.randomBytes(TOKEN_BYTES).toString('hex'),

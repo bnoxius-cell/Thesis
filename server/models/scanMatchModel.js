@@ -16,6 +16,8 @@ const scanMatchSchema = new mongoose.Schema({
         student: { type: mongoose.Schema.Types.ObjectId, ref: 'user', required: true },
     }],
     usedAt: { type: Date, default: null },
+    // Set when a student it named withdrew (and was taken out of `matches`), so the upload can say why.
+    choiceChanged: Boolean,
     expiresAt: { type: Date, required: true },
 });
 

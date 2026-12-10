@@ -18,7 +18,8 @@ export const newClassCode = (classId) => patch(classPath(classId), { newCode: tr
 export const fetchMembers = (classId) => get(`${classPath(classId)}/members`);
 export const removeMember = (classId, studentId) => del(`${classPath(classId)}/members/${encodeURIComponent(studentId)}`);
 
-// Face descriptors only (engine matchRequest), never pixels. { matchToken, expiresAt, matches: [{ face, studentId, name }] }
+// Face descriptors only (engine matchRequest), never pixels. { matchToken, expiresAt, matches: [{ face, studentId, name }] },
+// with matchToken and expiresAt null when nobody matched.
 export const matchScanFaces = (classId, body, { signal } = {}) => post(`${classPath(classId)}/scans/match`, body, { signal });
 // multipart: photo (the review JPEG), matchToken, moment, note, results. { report, photoSaved, message? }
 export const saveScan = (classId, form) => post(`${classPath(classId)}/scans`, form);

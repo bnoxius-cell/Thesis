@@ -185,7 +185,8 @@ describe('saving a scan', () => {
         const { teacher, cls, token, results } = await matchedClass();
         const otherTeacher = await makeTeacher();
         const otherClass = await makeClass(otherTeacher, 'IT 302');
-        const othersToken = (await match(otherTeacher, otherClass.id, [stranger(5, 0)])).body.matchToken;
+        await readyStudent(otherClass, 5);
+        const othersToken = (await match(otherTeacher, otherClass.id, [photoOf(5, 0)])).body.matchToken;
         const expiredToken = (await match(teacher, cls.id, [photoOf(1, 0)])).body.matchToken;
         await scanMatchModel.updateOne({ token: expiredToken }, { expiresAt: new Date(Date.now() - 1000) });
         // Slips under the length check, so multer stops it.
@@ -241,12 +242,27 @@ describe('saving a scan', () => {
         expect((await upload(teacher, cls.id, {})).status).toBe(429);
     });
 
-    test('a student who withdraws between match and upload: 409, nothing stored', async () => {
+    test('a student who withdraws between match and upload: 409 saying why, nothing stored', async () => {
         const { teacher, cls, token, results, students } = await matchedClass();
         await optIn(students[1], cls.id, false);
         const res = await upload(teacher, cls.id, { matchToken: token, results });
         expect(res.status).toBe(409);
-        expect(res.body.code).toBe('scan_again');
+        expect(res.body).toMatchObject({ code: 'scan_again', message: "Someone's choice changed. Scan again." });
+        expect(await scanMatchModel.countDocuments()).toBe(0);
+        await expectNothingSaved();
+    });
+
+    test('a token that matched nobody is refused and nothing is stored', async () => {
+        const { teacher, cls } = await matchedClass();
+        // The match route no longer issues these; an older one could still be in the collection.
+        const { token } = await scanMatchModel.create({
+            token: 'b'.repeat(64), faculty: teacher._id, class: cls.id, faceCount: 1, matches: [],
+            expiresAt: new Date(Date.now() + 60 * 1000),
+        });
+        const res = await upload(teacher, cls.id, { matchToken: token, results: [] });
+        expect(res.status).toBe(400);
+        expect(res.body.success).toBe(false);
+        expect(await scanMatchModel.exists({ token })).toBeNull();
         await expectNothingSaved();
     });
 

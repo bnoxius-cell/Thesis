@@ -102,17 +102,6 @@
   }
 
   /* ---- Utilities that pages and the shell share ---- */
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-  }
   .skip-link {
     position: absolute;
     left: var(--space-3);
@@ -159,5 +148,22 @@
     animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Visually hidden but still read by screen readers. In the last layer so it beats the legacy
+   input rules (width: 100%, min-height), which otherwise stretch a hidden file input past the
+   page edge and cause sideways scroll. */
+@layer utilities {
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
 }
