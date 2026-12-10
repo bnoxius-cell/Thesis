@@ -28,9 +28,14 @@ import facultyClassModel from '../models/facultyClassModel.js';
 import classMemberModel from '../models/classMemberModel.js';
 import faceTemplateModel from '../models/faceTemplateModel.js';
 import scanMatchModel from '../models/scanMatchModel.js';
+import classScanModel from '../models/classScanModel.js';
+import classScanResultModel from '../models/classScanResultModel.js';
+import accessLogModel from '../models/accessLogModel.js';
 import { PSSResponse, WHOResponse } from '../models/Survey.js';
 import { removeFiles } from './storedFiles.js';
-import { deleteClasses, removeMemberships, unenrolStudent } from './classCascade.js';
+import {
+    deleteClasses, deleteScans, forgetStudentInScans, removeMemberships, unenrolStudent,
+} from './classCascade.js';
 
 // Every place a student's id is stored. `field` is the path to the id inside the model
 // (`collaborators.user` is inside an array of sub-documents).
@@ -76,6 +81,10 @@ export const USER_DATA = [
     // naming them would let a photo with them clear be saved).
     { model: scanMatchModel, field: 'faculty', how: 'delete' },
     { model: scanMatchModel, field: 'matches.student', how: 'delete' },
+    // Their rows in class scans, as if they withdrew (every photo they're clear in goes too); the scans
+    // they took as a teacher, with results and photos.
+    { model: classScanResultModel, field: 'student', how: 'delete', cleanup: ({ student }) => forgetStudentInScans(student) },
+    { model: classScanModel, field: 'faculty', how: 'delete', cleanup: (filter) => deleteScans(filter) },
     // A member's own choices over a shared timetable (follow, hide, customize).
     { model: classChoiceModel, field: 'user', how: 'delete' },
     // Their own proposals to change a shared class.
@@ -90,6 +99,9 @@ export const USER_DATA = [
     // Admin access they gave or took from someone else: the record stays, without them.
     { model: adminChangeModel, field: 'actor', how: 'clear' },
     { model: facultyChangeModel, field: 'actor', how: 'clear' },
+    // Class scan access log rows stay, without the reader or the students they name.
+    { model: accessLogModel, field: 'actor', how: 'clear' },
+    { model: accessLogModel, field: 'subjects', how: 'clear' },
     // The template stays so groupmates can still add the task from an old message.
     { model: taskShareModel, field: 'createdBy', how: 'clear' },
     // Messages stay for the group, without a sender.

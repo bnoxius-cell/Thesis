@@ -23,7 +23,7 @@ export const fail = (res, status, message) => res.status(status).json({ success:
 
 // A trimmed string field from the body: { value } when it fits, { error } when it doesn't, {} when it was
 // left out and isn't required.
-const textFrom = (value, { label, max, required, allowEmpty = false }) => {
+export const textFrom = (value, { label, max, required, allowEmpty = false }) => {
     if (value === undefined && !required) return {};
     if (typeof value !== 'string') return { error: `Enter a ${label}.` };
     const text = value.trim();
@@ -71,6 +71,12 @@ const studentClass = (row, membership) => ({
 // Enough of the teacher to name them and to hide the class from students once they aren't faculty.
 export const TEACHER_FIELDS = 'name isAccountVerified isFaculty';
 export const visibleToStudents = (row) => isFacultyUser(row?.faculty);
+
+// The student's own membership of a class, with the class's teacher (TEACHER_FIELDS) populated, or null.
+// `classId` must be a valid id.
+export const ownMembership = (studentId, classId) => classMemberModel.findOne({ class: classId, student: studentId })
+    .populate({ path: 'class', select: 'faculty', populate: { path: 'faculty', select: TEACHER_FIELDS } })
+    .lean();
 
 // Joining a class and enrolling a face need a verified account. Answers the refusal, or null.
 export const studentRefusal = async (userId) => {
