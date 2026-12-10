@@ -111,7 +111,7 @@ export const TERMS = {
       id: "ending",
       title: "Ending things",
       blocks: [
-        { p: "You can stop using StressCare whenever you like. To have your account and its data deleted, email us (details below) from the address on the account." },
+        { p: "You can stop using StressCare whenever you like. You can delete your account yourself any time in Settings, under Account. That deletes your account and the data tied to it straight away." },
         { p: "We may suspend or close accounts that break these terms, or the whole service if the project ends." },
       ],
     },
@@ -160,6 +160,7 @@ export const PRIVACY = {
           "Flashcards: the decks and cards you make, and when you last reviewed each card.",
           "Notifications: your inbox and your notification preferences. If you turn on phone or computer alerts, we keep the address your browser gives us for sending them.",
           "Feedback you send: what you write, the kind you picked, the page you were on, whether you're on a phone or computer, and whether we may email you about it.",
+          "Your agreements: when you accepted these terms, when you promised to answer check-ins honestly and understand they are not a diagnosis (at sign-up and before each check-in), and which wording you saw.",
           "Light usage counts: the last day and week you opened the app (we keep no history of when you used it), and a daily count of how many people used it. The team only sees combined numbers, never one person's answers, and small groups are hidden.",
           "Your progress: one workload number for each day you open Home or Wellbeing, kept so you can see how it changes over time. The team only sees combined numbers, never one person's.",
           "Face check, only if you turn it on: the camera is read on your device while you do the check and no picture, video or face data leaves it. We keep only a few numbers per check (how tense your face looked, how often you blinked, how clear the view was, which version of the tool read it) and the date, and the check-in it belongs to if you add one. It is an estimate, not a diagnosis, and it never changes your check-in scores or workload score. You can turn it off or delete your readings any time in Settings, and turning it off deletes them.",
@@ -214,14 +215,15 @@ export const PRIVACY = {
       title: "Cookies and storage",
       blocks: [
         { p: "StressCare uses one login cookie. It's kept for a day, or up to 30 days if you tick Remember me. It stays out of reach of page scripts (httpOnly) and it's what keeps you signed in." },
-        { p: "Your browser also stores a few settings so the app feels right: your light or dark choice, when you snoozed a check-in reminder, and whether alerts are on for this device. We don't use advertising or tracking cookies." },
+        { p: "Your browser also stores a few settings so the app feels right: your light or dark choice, and whether alerts are on for this device. We don't use advertising or tracking cookies." },
       ],
     },
     {
       id: "keep",
       title: "How long we keep it",
       blocks: [
-        { p: "We keep your information while your account exists. When you ask us to delete your account, we delete your account and the data tied to it. Copies in backups may take a little longer to disappear." },
+        { p: "We keep your information while your account exists. When you delete your account (Settings, then Account), we delete it and the data tied to it straight away. Copies in backups may take a little longer to disappear." },
+        { p: "A few things stay for the people you shared them with. Messages you sent in a group stay, without your name. Copies others saved of things you shared stay theirs. Groups you made pass to another member, or are deleted if you were the only one in them. Timetables you made for yourself are deleted for everyone you shared them with." },
         { p: "Feedback you send is deleted with your account." },
         { p: "Deleting a reviewer deletes its text, its questions and your scores on it straight away." },
       ],
@@ -239,7 +241,7 @@ export const PRIVACY = {
           "have it blocked, removed or deleted;",
           "make a complaint to the National Privacy Commission (privacy.gov.ph) if you think your data was mishandled.",
         ] },
-        { p: "You can edit most of your details yourself on your Profile and Settings pages. For anything else, write to us." },
+        { p: "You can edit most of your details yourself on your Profile and Settings pages, and delete your account in Settings. For anything else, write to us." },
       ],
     },
     {
@@ -259,7 +261,7 @@ export const PRIVACY = {
     {
       id: "contact",
       title: "Contact",
-      blocks: [{ mail: "To ask about your data, or to have your account deleted, write to" }],
+      blocks: [{ mail: "To ask about your data, write to" }],
     },
   ],
 };
