@@ -24,9 +24,10 @@ export const UNKNOWN_CHECKIN = "We couldn't find that check-in.";
 const READING_FIELDS = new Set([...Object.keys(READING_RANGES), 'modelVersion', 'checkIn']);
 const CHECKIN_FIELDS = ['kind', 'id'];
 
-const isPlainObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
+export const isPlainObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const inRange = (value, { min, max, whole }) => (
+// A finite number inside a READING_RANGES-style range ({ min, max, whole }).
+export const inRange = (value, { min, max, whole }) => (
     typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max && (!whole || Number.isInteger(value))
 );
 

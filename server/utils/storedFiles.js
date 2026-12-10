@@ -93,7 +93,8 @@ export const discard = async (row) => {
 };
 
 // file: { buffer, name, ext, mimeType, width, height }, already checked by the upload helper.
-// thumb: { buffer, mimeType } or null. refs: { group, message } for chat, { subject } or { folder } for the library.
+// thumb: { buffer, mimeType } or null. refs: { group, message } for chat, { subject } or { folder } for the
+// library, { scan } for a class scan.
 export const storeFile = async ({ ownerId, scope, refs = {}, file, thumb = null, now = new Date() }) => {
     const store = activeStore();
     const bytes = file.buffer.length + (thumb?.buffer.length ?? 0);
@@ -108,6 +109,7 @@ export const storeFile = async ({ ownerId, scope, refs = {}, file, thumb = null,
             message: refs.message ?? null,
             subject: refs.subject ?? null,
             folder: refs.folder ?? null,
+            scan: refs.scan ?? null,
             name: file.name,
             ext: file.ext,
             mimeType: file.mimeType,

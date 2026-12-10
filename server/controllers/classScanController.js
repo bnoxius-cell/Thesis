@@ -8,10 +8,11 @@ import {
 } from '../utils/classScan.js';
 import { templateKey, sealDescriptor, openDescriptor, descriptorFromBase64 } from '../utils/faceTemplates.js';
 import { optOutOfClassScans, unenrolStudent } from '../utils/classCascade.js';
+import { OPTED_IN, enrolmentFilter } from '../utils/classScanConsent.js';
 import { hit } from '../utils/rateLimit.js';
 import { isId, serverError } from '../utils/httpErrors.js';
 import {
-    NO_CLASS, TEACHER_FIELDS, fail, ownClass, studentRefusal, visibleToStudents,
+    NO_CLASS, fail, ownClass, ownMembership, studentRefusal, visibleToStudents,
 } from './classController.js';
 
 // Class face scans (plan 44, batch C2): a student enrols their face and chooses, class by class, to be in
@@ -42,8 +43,6 @@ const photoFaces = (list) => {
     const valid = faces.every(({ face, descriptor }) => descriptor && Number.isInteger(face) && face >= 0 && face < MAX_FACES);
     return valid && indexes.size === faces.length ? faces : null;
 };
-
-const enrolmentFilter = (userId) => ({ user: userId, consentVersion: CLASS_SCAN_CONSENT_VERSION });
 
 // GET /api/classes/enrol: whether the student's face is enrolled under the current consent text.
 export const getEnrolment = async (req, res) => {
@@ -115,9 +114,7 @@ export const setClassScans = async (req, res) => {
     }
     if (!isId(req.params.id)) return fail(res, 404, NO_CLASS);
     try {
-        const membership = await classMemberModel.findOne({ class: req.params.id, student: req.userId })
-            .populate({ path: 'class', select: 'faculty', populate: { path: 'faculty', select: TEACHER_FIELDS } })
-            .lean();
+        const membership = await ownMembership(req.userId, req.params.id);
         if (!membership) return fail(res, 404, NO_CLASS);
         if (!optIn) {
             await optOutOfClassScans(req.userId, req.params.id);
@@ -140,13 +137,10 @@ export const setClassScans = async (req, res) => {
 // The class's students who may be matched: opted in and enrolled, both under the current consent text,
 // with their templates opened. Only matching ever reads descriptors.
 const matchableStudents = async (classId, key) => {
-    const members = await classMemberModel
-        .find({ class: classId, scanOptInAt: { $ne: null }, scanOptInVersion: CLASS_SCAN_CONSENT_VERSION })
-        .select('student')
-        .lean();
+    const members = await classMemberModel.find({ class: classId, ...OPTED_IN }).select('student').lean();
     if (!members.length) return [];
     const templates = await faceTemplateModel
-        .find({ user: { $in: members.map(({ student }) => student) }, consentVersion: CLASS_SCAN_CONSENT_VERSION })
+        .find(enrolmentFilter({ $in: members.map(({ student }) => student) }))
         .select('user +descriptors')
         .lean();
     return templates.map(({ user, descriptors }) => ({

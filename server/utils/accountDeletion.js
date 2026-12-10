@@ -8,6 +8,7 @@ import classProposalModel, { closeProposals } from '../models/classProposalModel
 import taskShareModel from '../models/taskShareModel.js';
 import adminChangeModel from '../models/adminChangeModel.js';
 import facultyChangeModel from '../models/facultyChangeModel.js';
+import accessLogModel from '../models/accessLogModel.js';
 import { pullUserReactions } from './chatCascade.js';
 import { removeGroupData } from './groupCascade.js';
 import { syncGroupTimetable } from './groupPlan.js';
@@ -144,6 +145,8 @@ const clearOtherTraces = async (id) => {
         userModel.updateMany({ friends: id }, { $pull: { friends: id } }),
         adminChangeModel.updateMany({ actor: id }, { $set: { actor: null } }),
         facultyChangeModel.updateMany({ actor: id }, { $set: { actor: null } }),
+        accessLogModel.updateMany({ actor: id }, { $set: { actor: null } }),
+        accessLogModel.updateMany({ subjects: id }, { $pull: { subjects: id } }),
     ]);
 };
 

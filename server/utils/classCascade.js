@@ -2,19 +2,52 @@ import facultyClassModel from '../models/facultyClassModel.js';
 import classMemberModel from '../models/classMemberModel.js';
 import faceTemplateModel from '../models/faceTemplateModel.js';
 import scanMatchModel from '../models/scanMatchModel.js';
+import classScanModel from '../models/classScanModel.js';
+import classScanResultModel from '../models/classScanResultModel.js';
+import accessLogModel from '../models/accessLogModel.js';
+import { removeFiles } from './storedFiles.js';
 
 // Everything that goes with a class membership, a class or a face enrolment (plan 44, section 4). One
 // place, so the class scan batches add their data here and every way out (opting out, un-enrolling,
 // leaving, being removed, deleting a class or an account) deletes it.
 
+// The review photos of the scans matching `filter`. The file goes first, so it stops handing out links
+// at once (removeFiles leaves any object it can't delete yet to the sweeper); then the scan forgets it.
+// Answers how many photos went.
+export const deleteScanPhotos = async (filter, now = new Date()) => {
+    const scans = await classScanModel.find({ ...filter, photo: { $ne: null } }).select('photo').lean();
+    for (const { _id, photo } of scans) {
+        await removeFiles({ _id: photo });
+        await classScanModel.updateOne({ _id, photo }, { $set: { photo: null, photoDeletedAt: now } });
+    }
+    return scans.length;
+};
+
+// Scans matching `filter` with their photos and results. Access log rows stay.
+export const deleteScans = async (filter) => {
+    const ids = (await classScanModel.find(filter).select('_id').lean()).map(({ _id }) => _id);
+    if (!ids.length) return 0;
+    await deleteScanPhotos({ _id: { $in: ids } });
+    await classScanResultModel.deleteMany({ scan: { $in: ids } });
+    const { deletedCount } = await classScanModel.deleteMany({ _id: { $in: ids } });
+    return deletedCount;
+};
+
 // What the class scans hold about a student, in one class or (without classId) in all of them: match
-// tokens naming them, so a photo with them clear can't be saved from one.
+// tokens naming them (so a photo with them clear can't be saved from one), every photo they're clear in
+// (the whole photo), their result rows, and their id in the access log. Other students' rows stay.
 export const forgetStudentInScans = async (studentId, { classId } = {}) => {
-    await scanMatchModel.deleteMany({ 'matches.student': studentId, ...(classId && { class: classId }) });
+    const inClass = classId ? { class: classId } : {};
+    await scanMatchModel.deleteMany({ 'matches.student': studentId, ...inClass });
+    const scanIds = await classScanResultModel.distinct('scan', { student: studentId, ...inClass });
+    await deleteScanPhotos({ _id: { $in: scanIds } });
+    await classScanResultModel.deleteMany({ student: studentId, ...inClass });
+    await accessLogModel.updateMany({ subjects: studentId, ...inClass }, { $pull: { subjects: studentId } });
 };
 
 const forgetClassScans = async (classIds) => {
     await scanMatchModel.deleteMany({ class: { $in: classIds } });
+    await deleteScans({ class: { $in: classIds } });
 };
 
 // The student stops taking part in one class's scans. The choice goes first, so matching stops at once.

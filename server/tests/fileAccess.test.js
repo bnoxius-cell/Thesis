@@ -4,6 +4,8 @@ import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import userModel from '../models/userModel.js';
 import groupModel from '../models/groupMode.js';
 import groupMessageModel from '../models/groupMessageModel.js';
+import facultyClassModel from '../models/facultyClassModel.js';
+import classScanModel from '../models/classScanModel.js';
 import { canRead } from '../utils/fileAccess.js';
 
 beforeAll(connectTestDB);
@@ -49,6 +51,28 @@ describe('canRead', () => {
         const file = { scope: 'library', owner: owner._id, subject: new mongoose.Types.ObjectId() };
         expect(await canRead(owner._id, file)).toBe(true);
         expect(await canRead(member._id, file)).toBe(false);
+    });
+
+    test("classScan: the class's teacher while still faculty, or an admin; only while the scan holds the photo", async () => {
+        const teacher = await userModel.create({ name: 't', email: 't@x.com', isAccountVerified: true, isFaculty: true });
+        const otherTeacher = await userModel.create({ name: 'o', email: 'o@x.com', isAccountVerified: true, isFaculty: true });
+        const admin = await userModel.create({ name: 'd', email: 'd@x.com', isAccountVerified: true, isAdmin: true });
+        const cls = await facultyClassModel.create({ faculty: teacher._id, name: 'IT 301', joinCode: 'ABCDEF' });
+        const photoId = new mongoose.Types.ObjectId();
+        const scan = await classScanModel.create({ class: cls._id, faculty: teacher._id, moment: 'other', facesMatched: 0, photo: photoId });
+        const file = { _id: photoId, scope: 'classScan', owner: teacher._id, scan: scan._id };
+
+        expect(await canRead(teacher._id, file)).toBe(true);
+        expect(await canRead(admin._id, file)).toBe(true);
+        expect(await canRead(otherTeacher._id, file)).toBe(false);
+        expect(await canRead(owner._id, file)).toBe(false);
+        expect(await canRead(teacher._id, { ...file, scan: null })).toBe(false);
+        expect(await canRead(teacher._id, { ...file, _id: new mongoose.Types.ObjectId() })).toBe(false);
+
+        await userModel.updateOne({ _id: teacher._id }, { isFaculty: false });
+        expect(await canRead(teacher._id, file)).toBe(false);
+        await classScanModel.updateOne({ _id: scan._id }, { photo: null });
+        expect(await canRead(admin._id, file)).toBe(false);
     });
 
     test('anything else is a no', async () => {

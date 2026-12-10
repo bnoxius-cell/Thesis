@@ -4,7 +4,10 @@ import { listAdmins, setAdmin } from '../utils/adminRoles.js';
 import { listFaculty, setFaculty } from '../utils/facultyRoles.js';
 import { validateEmail } from '../utils/validators.js';
 import { hit } from '../utils/rateLimit.js';
-import { serverError } from '../utils/httpErrors.js';
+import { isId, serverError } from '../utils/httpErrors.js';
+import classScanModel from '../models/classScanModel.js';
+import accessLogModel from '../models/accessLogModel.js';
+import { scanSummaries, sendScanPhotoLink, sendScanReport } from '../utils/classScanReports.js';
 
 const rangeOf = ({ range = '12w' }) => (typeof range === 'string' && Object.hasOwn(RANGES, range) ? range : null);
 const pickRange = (res) => res.status(400).json({ success: false, message: 'Pick a range.' });
@@ -105,3 +108,82 @@ export const removeFaculty = roleChange({
     key: 'faculty',
     failed: 'Removing faculty access failed',
 });
+
+// How many rows a list answers: ?limit= from 1 to MAX_LIST, else DEFAULT_LIST.
+const DEFAULT_LIST = 50;
+const MAX_LIST = 200;
+const limitOf = ({ limit }) => {
+    const value = Number(limit);
+    return Number.isInteger(value) && value >= 1 ? Math.min(value, MAX_LIST) : DEFAULT_LIST;
+};
+
+// GET /api/admin/class-scans?limit=: every teacher's scans, newest first, with the class and teacher.
+export const getClassScans = async (req, res) => {
+    try {
+        const scans = await classScanModel.find()
+            .sort({ createdAt: -1 })
+            .limit(limitOf(req.query))
+            .populate('class', 'name section')
+            .populate('faculty', 'name')
+            .lean();
+        const summaries = await scanSummaries(scans);
+        res.json({
+            success: true,
+            scans: summaries.map((summary, index) => ({
+                ...summary,
+                className: scans[index].class?.name ?? '',
+                classSection: scans[index].class?.section ?? '',
+                teacherName: scans[index].faculty?.name ?? '',
+            })),
+        });
+    } catch (error) {
+        serverError(res, 'Loading class scans failed', error);
+    }
+};
+
+// A route on one scan by id: `handler(req, res, scan)`, or 404.
+const onScan = (handler) => async (req, res) => {
+    try {
+        const scan = isId(req.params.scanId) ? await classScanModel.findById(req.params.scanId).lean() : null;
+        if (!scan) return res.status(404).json({ success: false, message: 'Scan not found.' });
+        await handler(req, res, scan);
+    } catch (error) {
+        serverError(res, 'Loading a class scan failed', error);
+    }
+};
+
+const asAdmin = (req) => ({ actor: req.userId, actorRole: 'admin' });
+
+// GET /api/admin/class-scans/:scanId and POST /api/admin/class-scans/:scanId/photo-link: as the teacher
+// sees them, logged as an admin read.
+export const getClassScan = onScan((req, res, scan) => sendScanReport(res, scan, asAdmin(req)));
+export const getClassScanPhotoLink = onScan((req, res, scan) => sendScanPhotoLink(res, scan, asAdmin(req)));
+
+const personOf = (user) => (user ? { id: String(user._id), name: user.name } : null);
+
+// GET /api/admin/access-log?limit=: who opened which class scan or photo, newest first.
+export const getAccessLog = async (req, res) => {
+    try {
+        const rows = await accessLogModel.find()
+            .sort({ at: -1 })
+            .limit(limitOf(req.query))
+            .populate('actor', 'name')
+            .populate('subjects', 'name')
+            .lean();
+        res.json({
+            success: true,
+            entries: rows.map((row) => ({
+                id: String(row._id),
+                at: row.at,
+                actor: personOf(row.actor),
+                actorRole: row.actorRole,
+                action: row.action,
+                classId: String(row.class),
+                scanId: String(row.scan),
+                subjects: row.subjects.filter(Boolean).map(personOf),
+            })),
+        });
+    } catch (error) {
+        serverError(res, 'Loading the access log failed', error);
+    }
+};
