@@ -4,7 +4,7 @@ import { LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import Logo from "@/assets/logo.png";
 import { useAuth } from "@/pages/authentication/AuthContext";
 import { Badge } from "@/shared/ui";
-import { ALL_ITEMS, NAV_GROUPS, SETTINGS_ITEM } from "./navItems";
+import { ALL_ITEMS, FACULTY_GROUP, NAV_GROUPS, SETTINGS_ITEM } from "./navItems";
 import { useUnread } from "./unreadContext";
 import useNavPill from "./useNavPill";
 import "./sidebar.css";
@@ -34,7 +34,8 @@ function NavLink({ item, active, count, collapsed }) {
 // bottom. Collapse turns it into a 72px icon rail (labels stay for screen readers, a badge becomes
 // a dot). The links and groups carry data-tour-target (their key) for the welcome tour's highlight. Shown from 1024px; below that the phone bars (F5) take over.
 export default function Sidebar({ collapsed, onToggle }) {
-  const { logout } = useAuth();
+  const { logout, userData } = useAuth();
+  const groups = userData?.isFaculty ? [...NAV_GROUPS, FACULTY_GROUP] : NAV_GROUPS;
   const unread = useUnread();
   const location = useLocation();
   const body = useRef(null);
@@ -62,7 +63,7 @@ export default function Sidebar({ collapsed, onToggle }) {
           aria-hidden="true"
         />
         <nav aria-label="Main" id="shell-sidebar-nav">
-          {NAV_GROUPS.map((group) => (
+          {groups.map((group) => (
             <div key={group.key} className="shell-nav__group" data-tour-target={group.key}>
               {group.label && (
                 <p className="shell-nav__eyebrow" id={`nav-${group.key}`}>{group.label}</p>

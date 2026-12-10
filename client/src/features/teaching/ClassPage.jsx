@@ -1,0 +1,194 @@
+import { useId, useState } from "react";
+import { useParams } from "react-router-dom";
+import { toast } from "react-toastify";
+import { Button, Card, ConfirmDialog } from "@/shared/ui";
+import Page from "@/app/shell/Page";
+import NotFound from "@/app/NotFound";
+import { newClassCode, removeMember } from "@/shared/api/classes";
+import { scanMeta, scanTitle } from "./copy";
+import { LoadError, TeachingSkeleton } from "./TeachingStates";
+import { useMembers, useScans, useTeachingClass } from "./useTeaching";
+import "./teaching.css";
+
+const BACK = { to: "/teaching", label: "Back to Teaching" };
+
+function ScansCard({ classId, scans }) {
+  const id = useId();
+  return (
+    <Card as="section" className="teach-card" aria-labelledby={id}>
+      <div className="teach-row">
+        <h2 id={id} className="teach-title">Scans</h2>
+        <Button to={`/teaching/${classId}/scan`}>Scan class</Button>
+      </div>
+      {scans.status === "loading" && <p className="teach-text" role="status">Loading...</p>}
+      {scans.status === "failed" && <LoadError message={scans.error} onRetry={scans.reload} />}
+      {scans.data?.scans.length === 0 && <p className="teach-text">No scans yet. One photo of the class starts it.</p>}
+      {scans.data?.scans.length > 0 && (
+        <ul className="teach-list">
+          {scans.data.scans.map((scan) => (
+            <li key={scan.id} className="teach-item">
+              <div className="teach-item__main">
+                <p className="teach-item__title">{scanTitle(scan)}</p>
+                <p className="teach-meta">{scanMeta(scan)}</p>
+              </div>
+              <Button variant="secondary" to={`/teaching/${classId}/scans/${scan.id}`} aria-label={`Open ${scanTitle(scan)}, ${scanMeta(scan)}`}>
+                Open
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+// The join code with Copy and New code. A new code is confirmed first: the old one stops working at once.
+function JoinCodeCard({ row, onChanged }) {
+  const id = useId();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(row.joinCode);
+      toast.success("Join code copied.");
+    } catch {
+      toast.error("Couldn't copy that. Select the code and copy it by hand.");
+    }
+  };
+
+  const close = () => {
+    setAsking(false);
+    setError("");
+  };
+
+  const makeNew = async () => {
+    setBusy(true);
+    setError("");
+    const { data, error: failure } = await newClassCode(row.id);
+    setBusy(false);
+    if (failure) return setError(failure);
+    onChanged(data.class);
+    close();
+    toast.success("New join code made.");
+  };
+
+  return (
+    <Card as="section" className="teach-card teach-code" aria-labelledby={id}>
+      <h2 id={id} className="teach-code__label">Join code</h2>
+      <p className="teach-code__value">{row.joinCode}</p>
+      <p className="teach-meta">Students join with this code themselves.</p>
+      <div className="teach-actions">
+        <Button variant="secondary" onClick={copy}>Copy</Button>
+        <Button variant="ghost" onClick={() => setAsking(true)}>New code</Button>
+      </div>
+      <ConfirmDialog
+        open={asking}
+        sheet
+        title="Make a new join code?"
+        confirmLabel="Make new code"
+        busy={busy}
+        onConfirm={makeNew}
+        onCancel={close}
+      >
+        {row.joinCode} stops working. Students already in the class stay.
+        {error && <span className="teach-dialog-error" role="alert"> {error}</span>}
+      </ConfirmDialog>
+    </Card>
+  );
+}
+
+// Names only (never who enrolled or opted in), each with Remove.
+function MembersCard({ classId, members, onRemoved }) {
+  const id = useId();
+  const [target, setTarget] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const rows = members.data?.members;
+
+  const close = () => {
+    setTarget(null);
+    setError("");
+  };
+
+  const remove = async () => {
+    setBusy(true);
+    setError("");
+    const { error: failure } = await removeMember(classId, target.id);
+    setBusy(false);
+    if (failure) return setError(failure);
+    toast.success("Student removed.");
+    close();
+    onRemoved();
+  };
+
+  return (
+    <Card as="section" className="teach-card teach-members" aria-labelledby={id}>
+      <h2 id={id} className="teach-title">{rows ? `Members · ${rows.length}` : "Members"}</h2>
+      {members.status === "loading" && <p className="teach-text" role="status">Loading...</p>}
+      {members.status === "failed" && <LoadError message={members.error} onRetry={members.reload} />}
+      {rows?.length === 0 && <p className="teach-text">Nobody has joined yet.</p>}
+      {rows?.length > 0 && (
+        <ul className="teach-names">
+          {rows.map((member) => (
+            <li key={member.id} className="teach-item">
+              <p className="teach-item__main teach-item__title">{member.name}</p>
+              <Button variant="ghost" onClick={() => setTarget(member)} aria-label={`Remove ${member.name}`}>Remove</Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="teach-meta">You see names only, never who agreed to scans.</p>
+      <ConfirmDialog
+        open={Boolean(target)}
+        sheet
+        tone="danger"
+        title={`Remove ${target?.name} from this class?`}
+        confirmLabel="Remove"
+        busy={busy}
+        onConfirm={remove}
+        onCancel={close}
+      >
+        Their scan results in this class, and any saved photo they appear in, are deleted. This can't be undone.
+        {error && <span className="teach-dialog-error" role="alert"> {error}</span>}
+      </ConfirmDialog>
+    </Card>
+  );
+}
+
+// /teaching/:classId (Figma 44-TC-2 486:2850): scans on the left, join code and members on the right.
+export default function ClassPage() {
+  const { classId } = useParams();
+  const classes = useTeachingClass(classId);
+  const members = useMembers(classId);
+  const scans = useScans(classId);
+  const row = classes.found;
+
+  if (row === null) return <NotFound shell />;
+
+  // Removing someone also deletes the photos they appear in, so the scans are read again too.
+  const memberRemoved = () => {
+    members.reload();
+    scans.reload();
+  };
+  const codeChanged = (changed) => {
+    classes.update((data) => ({ ...data, classes: data.classes.map((c) => (c.id === changed.id ? changed : c)) }));
+  };
+
+  return (
+    <Page title={row?.name ?? "Class"} back={BACK}>
+      {classes.status === "loading" && <TeachingSkeleton />}
+      {classes.status === "failed" && <LoadError message={classes.error} onRetry={classes.reload} />}
+      {row && (
+        <div className="teach-columns">
+          <ScansCard classId={classId} scans={scans} />
+          <div className="teach-stack teach-stack--tight">
+            <JoinCodeCard row={row} onChanged={codeChanged} />
+            <MembersCard classId={classId} members={members} onRemoved={memberRemoved} />
+          </div>
+        </div>
+      )}
+    </Page>
+  );
+}

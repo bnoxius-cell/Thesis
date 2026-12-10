@@ -5,7 +5,8 @@ import "./field.css";
 // aria-describedby. By default the control is an <input> (or a <textarea> with `multiline`) and
 // the other props go to it. For another control (SelectButton, Segment), pass a function as the
 // child; it gets { id, labelId, "aria-describedby", "aria-invalid" } to spread on that control.
-export default function Field({ label, hint, error, multiline = false, className = "", children, id, ...control }) {
+// `hideLabel` keeps the label for screen readers only, where a frame draws just the placeholder.
+export default function Field({ label, hint, error, multiline = false, hideLabel = false, className = "", children, id, ...control }) {
   const autoId = useId();
   const controlId = id ?? autoId;
   const labelId = `${controlId}-label`;
@@ -16,7 +17,7 @@ export default function Field({ label, hint, error, multiline = false, className
   const Control = multiline ? "textarea" : "input";
   return (
     <div className={`ui-field ${className}`.trim()}>
-      <label id={labelId} htmlFor={controlId} className="ui-field__label">
+      <label id={labelId} htmlFor={controlId} className={hideLabel ? "sr-only" : "ui-field__label"}>
         {label}
       </label>
       {typeof children === "function" ? (

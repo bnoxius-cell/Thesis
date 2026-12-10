@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Segment } from "@/shared/ui";
 import Page from "@/app/shell/Page";
 import AdminsCard from "./AdminsCard";
+import FacultyCard from "./FacultyCard";
 import ActivityCard from "./ActivityCard";
 import AdminTiles from "./AdminTiles";
 import AverageScoresCard from "./AverageScoresCard";
@@ -52,6 +53,7 @@ export default function AdminPage() {
           </div>
         )}
         <AdminsCard />
+        <FacultyCard />
       </div>
     </Page>
   );

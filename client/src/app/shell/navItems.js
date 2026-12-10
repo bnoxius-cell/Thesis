@@ -4,6 +4,7 @@ import {
   ClipboardCheck,
   FileText,
   FolderOpen,
+  GraduationCap,
   HeartPulse,
   House,
   ListChecks,
@@ -98,6 +99,14 @@ export const NAV_GROUPS = [
   },
 ];
 
+// Faculty accounts only (plan 44, frame 486:2804): the sidebar adds this group under People. The phone's
+// bottom bar stays at five, so on a phone faculty reach it from the avatar menu.
+export const FACULTY_GROUP = {
+  key: "faculty",
+  label: "Faculty",
+  items: [{ key: "teaching", label: "Teaching", to: "/teaching", icon: GraduationCap, isActive: (loc) => under(loc.pathname, "/teaching") }],
+};
+
 // Pinned to the bottom. Log out is not a place, so it lives in Sidebar as a button.
 export const SETTINGS_ITEM = {
   key: "settings",
@@ -107,7 +116,7 @@ export const SETTINGS_ITEM = {
   isActive: (loc) => under(loc.pathname, "/settings") && Boolean(sectionFor(loc.pathname.split("/")[2])),
 };
 
-export const ALL_ITEMS = [...NAV_GROUPS.flatMap((group) => group.items), SETTINGS_ITEM];
+export const ALL_ITEMS = [...[...NAV_GROUPS, FACULTY_GROUP].flatMap((group) => group.items), SETTINGS_ITEM];
 
 // The phone's bottom bar: five places, each lit for its whole area (Tasks lights Plan, a friend's
 // profile lights People, Profile and Settings light none). `badge` reads the shared unread counts.
