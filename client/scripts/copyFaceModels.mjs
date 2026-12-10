@@ -5,7 +5,15 @@ import { copyFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const MODELS = ["tiny_face_detector_model", "face_landmark_68_model", "face_expression_model"];
+// The first three are the face check's; class scans add the SSD detector (small faces in a group photo)
+// and the recognition model (descriptors).
+const MODELS = [
+  "tiny_face_detector_model",
+  "face_landmark_68_model",
+  "face_expression_model",
+  "ssd_mobilenetv1_model",
+  "face_recognition_model",
+];
 
 const client = join(dirname(fileURLToPath(import.meta.url)), "..");
 const source = join(client, "node_modules", "@vladmandic", "face-api");
