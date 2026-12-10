@@ -1,9 +1,8 @@
 // The faculty pages' pure parts (plan 44, batch U1): the wording stays in step with the server, and a scan
 // run skips the match call when there is nothing to send and always drops the photo.
 import { describe, expect, it, vi } from 'vitest';
-import {
-    BANDS, FACULTY_AGREEMENT_VERSION, LIMITS, MOMENTS, UNSURE_NOTES, rowNote, scanTitle,
-} from '@/features/teaching/copy';
+import { FACULTY_AGREEMENT_VERSION, LIMITS, UNSURE_NOTES, rowNote } from '@/features/teaching/copy';
+import { BANDS, MOMENTS, scanTitle } from '@/shared/lib/classScanWords';
 import { runScan } from '@/features/teaching/scanRun';
 import { FACULTY_AGREEMENT_VERSION as SERVER_AGREEMENT_VERSION } from '../utils/facultyAccess.js';
 import { SCAN_BANDS, UNSURE_REASONS } from '../utils/classScan.js';

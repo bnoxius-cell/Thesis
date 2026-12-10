@@ -185,10 +185,10 @@ describe('compared with the usual', () => {
         const mine = await myResults(ana, cls.id);
         expect(mine.status).toBe(200);
         expect(mine.body.results).toHaveLength(4);
-        expect(mine.body.results[0]).toMatchObject({ scanId: latest, moment: 'before', band: 'tense', usual: { kind: 'more-tense' } });
+        expect(mine.body.results[0]).toMatchObject({ scanId: latest, moment: 'before', note: 'Quiz 2', band: 'tense', usual: { kind: 'more-tense' } });
         expect(mine.body.results[0].photoKeptUntil).toBeTruthy();
         expect(mine.body.results[3].usual).toBeNull();
-        expect(Object.keys(mine.body.results[0]).sort()).toEqual(['band', 'date', 'moment', 'photoKeptUntil', 'scanId', 'usual']);
+        expect(Object.keys(mine.body.results[0]).sort()).toEqual(['band', 'date', 'moment', 'note', 'photoKeptUntil', 'scanId', 'usual']);
         expect((await myResults(ben, cls.id)).body.results).toHaveLength(1);
     });
 

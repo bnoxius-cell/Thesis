@@ -1,0 +1,30 @@
+@layer components {
+  .load-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
+  }
+  .load-skeleton__card {
+    border-radius: var(--radius-lg);
+  }
+  .load-error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--danger-soft);
+    color: var(--text-primary);
+  }
+  .load-error svg {
+    flex: none;
+    color: var(--danger);
+  }
+  .load-error p {
+    flex: 1 1 200px;
+    margin: 0;
+    font: 400 var(--text-sm) / 20px var(--font-ui);
+  }
+}

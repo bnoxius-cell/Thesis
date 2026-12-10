@@ -19,12 +19,6 @@ export const AGREEMENT_POINTS = [
 // The server's limits (facultyClassModel.js, classScanModel.js).
 export const LIMITS = { className: 80, section: 40, note: 80 };
 
-export const MOMENTS = [
-  { value: "before", label: "Before a task" },
-  { value: "after", label: "After a task" },
-  { value: "other", label: "Other" },
-];
-
 export const SCAN_TIPS = [
   "Stand at the front with good light.",
   "Faces should look toward the camera.",
@@ -47,15 +41,6 @@ export const REPORT_NOTICE_TITLE = "How tense faces looked in this photo";
 export const REPORT_NOTICE =
   "An estimate from facial expression only. It can be wrong and is not a stress level or a diagnosis. Use it to decide whether to check in with the class, never to grade or single anyone out.";
 
-// The server's bands (utils/classScan.js SCAN_BANDS), in the order the report counts them.
-export const BANDS = [
-  { key: "relaxed", label: "Looked relaxed", tone: "good" },
-  { key: "neutral", label: "Looked neutral", tone: "neutral" },
-  { key: "tense", label: "Looked tense", tone: "watch" },
-  { key: "unsure", label: "Couldn't tell", tone: "neutral" },
-];
-export const bandOf = (key) => BANDS.find((band) => band.key === key) ?? BANDS[BANDS.length - 1];
-
 export const UNSURE_NOTES = {
   small_face: "Face too small to read",
   low_score: "Face not clear enough",
@@ -74,10 +59,6 @@ export const rowNote = ({ band, unsureReason, usual }) => {
   if (band === "unsure") return UNSURE_NOTES[unsureReason] ?? UNSURE_NOTES.low_score;
   return usual ? USUAL_NOTES[usual.kind] : "Not enough earlier scans to compare";
 };
-
-// "After a task · Quiz 2"
-export const scanTitle = ({ moment, note }) =>
-  [MOMENTS.find((m) => m.value === moment)?.label ?? "Class scan", note].filter(Boolean).join(" · ");
 
 // "Dec 11 · 12 matched · photo kept until Jan 10"
 export const scanMeta = ({ createdAt, facesMatched, photoKeptUntil }) =>

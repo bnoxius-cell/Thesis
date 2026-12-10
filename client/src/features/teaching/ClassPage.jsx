@@ -1,13 +1,14 @@
 import { useId, useState } from "react";
 import { useParams } from "react-router-dom";
 import { toast } from "react-toastify";
-import { Button, Card, ConfirmDialog } from "@/shared/ui";
+import { Button, Card, CardsSkeleton, ConfirmDialog, LoadError } from "@/shared/ui";
 import Page from "@/app/shell/Page";
 import NotFound from "@/app/NotFound";
 import { newClassCode, removeMember } from "@/shared/api/classes";
-import { scanMeta, scanTitle } from "./copy";
-import { LoadError, TeachingSkeleton } from "./TeachingStates";
+import { scanTitle } from "@/shared/lib/classScanWords";
+import { scanMeta } from "./copy";
 import { useMembers, useScans, useTeachingClass } from "./useTeaching";
+import "@/shared/ui/classroom.css";
 import "./teaching.css";
 
 const BACK = { to: "/teaching", label: "Back to Teaching" };
@@ -15,21 +16,21 @@ const BACK = { to: "/teaching", label: "Back to Teaching" };
 function ScansCard({ classId, scans }) {
   const id = useId();
   return (
-    <Card as="section" className="teach-card" aria-labelledby={id}>
-      <div className="teach-row">
-        <h2 id={id} className="teach-title">Scans</h2>
+    <Card as="section" className="classroom-card" aria-labelledby={id}>
+      <div className="classroom-row">
+        <h2 id={id} className="classroom-title">Scans</h2>
         <Button to={`/teaching/${classId}/scan`}>Scan class</Button>
       </div>
-      {scans.status === "loading" && <p className="teach-text" role="status">Loading...</p>}
+      {scans.status === "loading" && <p className="classroom-text" role="status">Loading...</p>}
       {scans.status === "failed" && <LoadError message={scans.error} onRetry={scans.reload} />}
-      {scans.data?.scans.length === 0 && <p className="teach-text">No scans yet. One photo of the class starts it.</p>}
+      {scans.data?.scans.length === 0 && <p className="classroom-text">No scans yet. One photo of the class starts it.</p>}
       {scans.data?.scans.length > 0 && (
-        <ul className="teach-list">
+        <ul className="classroom-list">
           {scans.data.scans.map((scan) => (
-            <li key={scan.id} className="teach-item">
-              <div className="teach-item__main">
-                <p className="teach-item__title">{scanTitle(scan)}</p>
-                <p className="teach-meta">{scanMeta(scan)}</p>
+            <li key={scan.id} className="classroom-item">
+              <div className="classroom-item__main">
+                <p className="classroom-item__title">{scanTitle(scan)}</p>
+                <p className="classroom-meta">{scanMeta(scan)}</p>
               </div>
               <Button variant="secondary" to={`/teaching/${classId}/scans/${scan.id}`} aria-label={`Open ${scanTitle(scan)}, ${scanMeta(scan)}`}>
                 Open
@@ -75,11 +76,11 @@ function JoinCodeCard({ row, onChanged }) {
   };
 
   return (
-    <Card as="section" className="teach-card teach-code" aria-labelledby={id}>
+    <Card as="section" className="classroom-card teach-code" aria-labelledby={id}>
       <h2 id={id} className="teach-code__label">Join code</h2>
       <p className="teach-code__value">{row.joinCode}</p>
-      <p className="teach-meta">Students join with this code themselves.</p>
-      <div className="teach-actions">
+      <p className="classroom-meta">Students join with this code themselves.</p>
+      <div className="classroom-actions">
         <Button variant="secondary" onClick={copy}>Copy</Button>
         <Button variant="ghost" onClick={() => setAsking(true)}>New code</Button>
       </div>
@@ -93,7 +94,7 @@ function JoinCodeCard({ row, onChanged }) {
         onCancel={close}
       >
         {row.joinCode} stops working. Students already in the class stay.
-        {error && <span className="teach-dialog-error" role="alert"> {error}</span>}
+        {error && <span className="classroom-dialog-error" role="alert"> {error}</span>}
       </ConfirmDialog>
     </Card>
   );
@@ -124,22 +125,22 @@ function MembersCard({ classId, members, onRemoved }) {
   };
 
   return (
-    <Card as="section" className="teach-card teach-members" aria-labelledby={id}>
-      <h2 id={id} className="teach-title">{rows ? `Members · ${rows.length}` : "Members"}</h2>
-      {members.status === "loading" && <p className="teach-text" role="status">Loading...</p>}
+    <Card as="section" className="classroom-card classroom-card--list" aria-labelledby={id}>
+      <h2 id={id} className="classroom-title">{rows ? `Members · ${rows.length}` : "Members"}</h2>
+      {members.status === "loading" && <p className="classroom-text" role="status">Loading...</p>}
       {members.status === "failed" && <LoadError message={members.error} onRetry={members.reload} />}
-      {rows?.length === 0 && <p className="teach-text">Nobody has joined yet.</p>}
+      {rows?.length === 0 && <p className="classroom-text">Nobody has joined yet.</p>}
       {rows?.length > 0 && (
-        <ul className="teach-names">
+        <ul className="classroom-names">
           {rows.map((member) => (
-            <li key={member.id} className="teach-item">
-              <p className="teach-item__main teach-item__title">{member.name}</p>
+            <li key={member.id} className="classroom-item">
+              <p className="classroom-item__main classroom-item__title">{member.name}</p>
               <Button variant="ghost" onClick={() => setTarget(member)} aria-label={`Remove ${member.name}`}>Remove</Button>
             </li>
           ))}
         </ul>
       )}
-      <p className="teach-meta">You see names only, never who agreed to scans.</p>
+      <p className="classroom-meta">You see names only, never who agreed to scans.</p>
       <ConfirmDialog
         open={Boolean(target)}
         sheet
@@ -151,7 +152,7 @@ function MembersCard({ classId, members, onRemoved }) {
         onCancel={close}
       >
         Their scan results in this class, and any saved photo they appear in, are deleted. This can't be undone.
-        {error && <span className="teach-dialog-error" role="alert"> {error}</span>}
+        {error && <span className="classroom-dialog-error" role="alert"> {error}</span>}
       </ConfirmDialog>
     </Card>
   );
@@ -178,12 +179,12 @@ export default function ClassPage() {
 
   return (
     <Page title={row?.name ?? "Class"} back={BACK}>
-      {classes.status === "loading" && <TeachingSkeleton />}
+      {classes.status === "loading" && <CardsSkeleton />}
       {classes.status === "failed" && <LoadError message={classes.error} onRetry={classes.reload} />}
       {row && (
         <div className="teach-columns">
           <ScansCard classId={classId} scans={scans} />
-          <div className="teach-stack teach-stack--tight">
+          <div className="classroom-stack classroom-stack--tight">
             <JoinCodeCard row={row} onChanged={codeChanged} />
             <MembersCard classId={classId} members={members} onRemoved={memberRemoved} />
           </div>

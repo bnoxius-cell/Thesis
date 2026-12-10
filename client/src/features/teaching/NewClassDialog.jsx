@@ -58,7 +58,7 @@ export default function NewClassDialog({ onClose, onCreated }) {
         maxLength={LIMITS.section}
         autoComplete="off"
       />
-      {error && <p className="teach-dialog-error" role="alert">{error}</p>}
+      {error && <p className="classroom-dialog-error" role="alert">{error}</p>}
     </Modal>
   );
 }
