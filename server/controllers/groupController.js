@@ -1,4 +1,3 @@
-import crypto from 'crypto';
 import mongoose from 'mongoose';
 import groupModel from '../models/groupMode.js';
 import groupMessageModel from '../models/groupMessageModel.js';
@@ -25,6 +24,7 @@ import { resolveItemSubject, subjectLabel } from '../utils/subjectMatch.js';
 import { shareBlocker, reviewerSnapshot, reviewerTexts, reviewerCopyFields } from '../utils/reviewerShare.js';
 import { subjectSnapshot, subjectTexts, saveSubject } from '../utils/subjectShare.js';
 import { deckSnapshot, deckTexts, saveDeck } from '../utils/deckShare.js';
+import { uniqueJoinCode } from '../utils/joinCodes.js';
 
 const MAX_MESSAGE_LENGTH = 1000;
 const INITIAL_MESSAGE_LIMIT = 50;
@@ -34,22 +34,6 @@ const MAX_CHANGES = 200;
 const CHANGES_OVERLAP_MS = 5000;
 const MAX_REACTION_KINDS = 20;
 const REACTION_RATE = { limit: 120, windowMs: 60 * 1000 };
-
-// No 0/O/1/I so codes are easy to read out or type from a screenshot.
-const JOIN_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-
-const generateJoinCode = () => Array.from(
-    crypto.randomBytes(6),
-    (byte) => JOIN_CODE_ALPHABET[byte % JOIN_CODE_ALPHABET.length]
-).join('');
-
-const createUniqueJoinCode = async () => {
-    for (let attempt = 0; attempt < 8; attempt += 1) {
-        const joinCode = generateJoinCode();
-        if (!(await groupModel.exists({ joinCode }))) return joinCode;
-    }
-    throw new Error('Unable to generate a unique join code.');
-};
 
 const MAX_NAME_LENGTH = 60;
 const MAX_DESCRIPTION_LENGTH = 140;
@@ -181,7 +165,7 @@ export const createGroup = async (req, res) => {
             description,
             icon,
             familyFriendly: req.body.familyFriendly === true,
-            joinCode: await createUniqueJoinCode(),
+            joinCode: await uniqueJoinCode(groupModel),
             admin: req.userId,
             members: [req.userId]
         });
@@ -199,7 +183,7 @@ export const getGroups = async (req, res) => {
 
         // Groups made before join codes existed get one the first time they're listed.
         await Promise.all(groups.filter((group) => !group.joinCode).map(async (group) => {
-            group.joinCode = await createUniqueJoinCode();
+            group.joinCode = await uniqueJoinCode(groupModel);
             await group.save();
         }));
 

@@ -29,6 +29,12 @@ const userSchema = new mongoose.Schema({
     // Admin access given in the app by another admin (utils/adminRoles.js). ADMIN_EMAILS admins don't
     // need it; utils/adminAccess.js is the one place that decides who is an admin.
     isAdmin: { type: Boolean, default: false },
+    // Faculty access, given and removed only by admins (utils/facultyRoles.js); utils/facultyAccess.js
+    // decides who is faculty. The agreement date and version say which Faculty agreement they accepted;
+    // faculty routes refuse until it is the current one.
+    isFaculty: { type: Boolean, default: false },
+    facultyAgreementAt: { type: Date, default: null },
+    facultyAgreementVersion: { type: String, default: null },
     resetPasswordOtp: { type: String, default: '' },
     resetPasswordOtpExpireAt: { type: Number, default: 0 },
     resetPasswordOtpAttempts: { type: Number, default: 0 },

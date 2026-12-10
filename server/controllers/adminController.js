@@ -1,6 +1,7 @@
 import { overview, RANGES } from '../utils/adminStats.js';
 import { overviewCsv } from '../utils/adminCsv.js';
 import { listAdmins, setAdmin } from '../utils/adminRoles.js';
+import { listFaculty, setFaculty } from '../utils/facultyRoles.js';
 import { validateEmail } from '../utils/validators.js';
 import { hit } from '../utils/rateLimit.js';
 import { serverError } from '../utils/httpErrors.js';
@@ -50,8 +51,9 @@ const emailFrom = (body) => {
     return email.length <= MAX_EMAIL_LENGTH && validateEmail(email) ? email : null;
 };
 
-// POST /api/admin/admins and DELETE /api/admin/admins, body { email }. Answers with the new admin list.
-const changeAdmin = (admin) => async (req, res) => {
+// One role change, body { email }: `change` gives or removes the role, `list` is the answer on success
+// (under `key`). Admin and faculty changes share one rate limit.
+const roleChange = ({ change, list, key, failed }) => async (req, res) => {
     // Counted before checking, so refused tries count too.
     if (!hit(`admin-roles:${req.userId}`, ADMIN_CHANGE_RATE).ok) {
         return res.status(429).json({ success: false, message: 'Too many changes. Wait a minute and try again.' });
@@ -59,13 +61,47 @@ const changeAdmin = (admin) => async (req, res) => {
     const email = emailFrom(req.body);
     if (!email) return res.status(400).json({ success: false, message: 'Enter a valid email address.' });
     try {
-        const refused = await setAdmin({ actorId: req.userId, email, admin });
+        const refused = await change({ actorId: req.userId, email });
         if (refused) return res.status(refused.status).json({ success: false, message: refused.message });
-        res.json({ success: true, admins: await listAdmins() });
+        res.json({ success: true, [key]: await list() });
     } catch (error) {
-        serverError(res, admin ? 'Giving admin access failed' : 'Removing admin access failed', error);
+        serverError(res, failed, error);
     }
 };
 
-export const addAdmin = changeAdmin(true);
-export const removeAdmin = changeAdmin(false);
+// POST /api/admin/admins and DELETE /api/admin/admins, body { email }. Answers with the new admin list.
+export const addAdmin = roleChange({
+    change: (input) => setAdmin({ ...input, admin: true }),
+    list: listAdmins,
+    key: 'admins',
+    failed: 'Giving admin access failed',
+});
+export const removeAdmin = roleChange({
+    change: (input) => setAdmin({ ...input, admin: false }),
+    list: listAdmins,
+    key: 'admins',
+    failed: 'Removing admin access failed',
+});
+
+// GET /api/admin/faculty
+export const getFaculty = async (req, res) => {
+    try {
+        res.json({ success: true, faculty: await listFaculty() });
+    } catch (error) {
+        serverError(res, 'Loading the faculty list failed', error);
+    }
+};
+
+// POST /api/admin/faculty and DELETE /api/admin/faculty, body { email }. Answers with the new faculty list.
+export const addFaculty = roleChange({
+    change: (input) => setFaculty({ ...input, faculty: true }),
+    list: listFaculty,
+    key: 'faculty',
+    failed: 'Giving faculty access failed',
+});
+export const removeFaculty = roleChange({
+    change: (input) => setFaculty({ ...input, faculty: false }),
+    list: listFaculty,
+    key: 'faculty',
+    failed: 'Removing faculty access failed',
+});

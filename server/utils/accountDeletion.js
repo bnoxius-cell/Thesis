@@ -7,6 +7,7 @@ import scheduleModel, { personalTimetables } from '../models/scheduleModel.js';
 import classProposalModel, { closeProposals } from '../models/classProposalModel.js';
 import taskShareModel from '../models/taskShareModel.js';
 import adminChangeModel from '../models/adminChangeModel.js';
+import facultyChangeModel from '../models/facultyChangeModel.js';
 import { pullUserReactions } from './chatCascade.js';
 import { removeGroupData } from './groupCascade.js';
 import { syncGroupTimetable } from './groupPlan.js';
@@ -142,6 +143,7 @@ const clearOtherTraces = async (id) => {
         taskShareModel.updateMany({ createdBy: id }, { $set: { createdBy: null } }),
         userModel.updateMany({ friends: id }, { $pull: { friends: id } }),
         adminChangeModel.updateMany({ actor: id }, { $set: { actor: null } }),
+        facultyChangeModel.updateMany({ actor: id }, { $set: { actor: null } }),
     ]);
 };
 

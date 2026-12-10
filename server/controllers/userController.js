@@ -11,6 +11,7 @@ import { isValidPicture } from '../utils/images.js';
 import { serverError } from '../utils/httpErrors.js';
 import { setupSteps } from '../utils/setupSteps.js';
 import { isAdminUser } from '../utils/adminAccess.js';
+import { isFacultyUser, facultyAgreementNeeded } from '../utils/facultyAccess.js';
 import { markActive } from '../utils/activity.js';
 import { hit } from '../utils/rateLimit.js';
 import { withUserLock } from '../utils/userLock.js';
@@ -86,6 +87,9 @@ export const getUserData = async (req, res) => {
                 hasPassword: Boolean(user.passwordSet),
                 // Only shows or hides the Admin page in the app: the server checks again on every admin route.
                 isAdmin,
+                // Same for the Teaching pages: faculty routes check again on every request.
+                isFaculty: isFacultyUser(user),
+                facultyAgreementNeeded: facultyAgreementNeeded(user),
             }
         });
     } catch (error) {

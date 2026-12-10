@@ -16,10 +16,11 @@ const NO_ACCOUNT = 'No verified account uses that email.';
 
 const refusal = (status, message) => ({ status, message });
 
-const findVerified = (email) => userModel
+// The verified account with this email (trimmed and lowercase; older accounts may have stored capitals).
+export const findVerified = (email, fields = ADMIN_FIELDS) => userModel
     .findOne({ email, isAccountVerified: true })
     .collation(ADMIN_EMAIL_COLLATION)
-    .select(ADMIN_FIELDS)
+    .select(fields)
     .lean();
 
 const promoteProblem = (target) => (adminSource(target)
@@ -76,10 +77,11 @@ export const withoutLosingLastAdmin = (userId, work) => withUserLock(ROLES_LOCK,
     return null;
 });
 
-// The newest grant row for each of these accounts, by account id.
-const latestGrants = async (ids) => {
-    const rows = await adminChangeModel
-        .find({ target: { $in: ids }, isAdmin: true })
+// The newest grant row in this audit trail (adminChangeModel, or another with the same shape and its own
+// `flag` field) for each of these accounts, by account id.
+export const latestGrants = async (changeModel, flag, ids) => {
+    const rows = await changeModel
+        .find({ target: { $in: ids }, [flag]: true })
         .sort({ createdAt: -1 })
         .populate('actor', 'name email')
         .lean();
@@ -99,7 +101,7 @@ export const listAdmins = async () => {
         .select(ADMIN_FIELDS)
         .sort({ email: 1 })
         .lean();
-    const grants = await latestGrants(users.map(({ _id }) => _id));
+    const grants = await latestGrants(adminChangeModel, 'isAdmin', users.map(({ _id }) => _id));
 
     const admins = users.map((user) => {
         const source = adminSource(user);
