@@ -47,12 +47,16 @@ const calendarDays = (from, to) => {
 const bandWord = (value) => BAND_LABEL[bandFor(Math.round(value))];
 const shortBand = (value) => bandWord(value).replace(/ week$/, "");
 
-function loadChange(before, after, { range, today }) {
+function loadChange(before, after, { range, today }, direction) {
   if (range === "7d") {
     const end = after.at === today ? "today" : weekdayName(after.at);
     return `${shortBand(before.value)} ${weekdayName(before.at)} to ${shortBand(after.value).toLowerCase()} ${end}`;
   }
-  if (bandWord(before.value) === bandWord(after.value)) return `${bandWord(after.value)} then and now`;
+  if (bandWord(before.value) === bandWord(after.value)) {
+    // A "Lighter" or "Heavier" chip next to "then and now" would contradict it, so show the numbers.
+    if (direction === "same") return `${bandWord(after.value)} then and now`;
+    return `${bandWord(after.value)}, ${Math.round(before.value)} to ${Math.round(after.value)}`;
+  }
   if (range === "all") return `${shortBand(before.value)} to ${shortBand(after.value).toLowerCase()}`;
   return `${bandWord(before.value)} to ${bandWord(after.value).toLowerCase()}`;
 }
@@ -88,7 +92,7 @@ export function summaryRow(measure, comparison, context) {
   }
 
   const { before, after, direction } = comparison;
-  const value = isLoad ? loadChange(before, after, context) : `${before.value} to ${after.value}`;
+  const value = isLoad ? loadChange(before, after, context, direction) : `${before.value} to ${after.value}`;
   if (direction === "tooClose") {
     const gap = calendarDays(before.at, after.at);
     return { ...base, value, note: gap ? `Only ${plural(gap, "day")} apart` : "Taken the same day", status: "Too soon to say" };

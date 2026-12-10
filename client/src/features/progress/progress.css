@@ -51,6 +51,10 @@
     width: auto;
     max-width: 100%;
   }
+  .progress-range .ui-segment__option {
+    padding-inline: var(--space-3);
+    white-space: nowrap;
+  }
 
   /* The previous range stays, a little quieter, until the new one arrives, so nothing jumps. */
   .progress-content {
