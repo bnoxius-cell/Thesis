@@ -393,7 +393,8 @@ describe('counting visits and sign-ins', () => {
         expect(await today()).toBeNull();
 
         verifyGoogleIdToken.mockResolvedValueOnce(googleTicket('new.student@x.com'));
-        expect((await request(app).post('/api/auth/google').send({ token: 'student-token' })).body.success).toBe(true);
+        const signUp = { token: 'student-token', acceptedTerms: true, acceptedPledge: true };
+        expect((await request(app).post('/api/auth/google').send(signUp)).body.success).toBe(true);
         expect((await today()).signIns).toBe(1);
     });
 

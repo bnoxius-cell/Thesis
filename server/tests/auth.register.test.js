@@ -3,6 +3,7 @@ import request from 'supertest';
 import app from '../app.js';
 import userModel from '../models/userModel.js';
 import { LEGAL_VERSION } from '../utils/legal.js';
+import { PLEDGE_VERSION } from '../utils/honesty.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import { validRegisterPayload } from './helpers/fixtures.js';
 
@@ -40,6 +41,24 @@ describe('POST /api/auth/register', () => {
         expect(res.body.success).toBe(false);
         expect(res.body.message).toMatch(/terms of service and privacy policy/i);
         expect(await userModel.countDocuments()).toBe(0);
+    });
+
+    test('requires a real acceptedPledge: true, and creates nothing without it', async () => {
+        for (const acceptedPledge of [undefined, false, 'true', 1]) {
+            const res = await request(app).post('/api/auth/register').send(validRegisterPayload({ acceptedPledge }));
+            expect(res.body.success, String(acceptedPledge)).toBe(false);
+            expect(res.body.message).toMatch(/honestly/i);
+            expect(res.headers['set-cookie']).toBeUndefined();
+        }
+        expect(await userModel.countDocuments()).toBe(0);
+    });
+
+    test('records which version of the pledge was accepted', async () => {
+        await request(app).post('/api/auth/register').send(validRegisterPayload());
+
+        const saved = await userModel.findOne({ email: 'test.student@student.fatima.edu.ph' });
+        expect(saved.pledgeVersion).toBe(PLEDGE_VERSION);
+        expect(saved.pledgeAcceptedAt).toBeInstanceOf(Date);
     });
 
     test('records which version of the terms was accepted', async () => {

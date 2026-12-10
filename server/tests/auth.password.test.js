@@ -39,7 +39,7 @@ const googleSignUp = async () => {
         getPayload: () => ({ name: 'Google Student', sub: 'google-id-1', picture: '', email_verified: true, email: GOOGLE_EMAIL }),
     });
     const agent = request.agent(app);
-    await agent.post('/api/auth/google').send({ token: 'valid-token' });
+    await agent.post('/api/auth/google').send({ token: 'valid-token', acceptedTerms: true, acceptedPledge: true });
     return agent;
 };
 

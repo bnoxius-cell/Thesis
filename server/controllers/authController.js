@@ -7,6 +7,7 @@ import { generateOtp } from '../utils/generateOtp.js';
 import { validateLoginFields, validateRegisterFields, validateResetPasswordFields, validateVerifyEmailFields } from '../utils/validators.js';
 import { verifyGoogleIdToken } from '../utils/googleAuth.js';
 import { LEGAL_VERSION } from '../utils/legal.js';
+import { pledgeAccepted } from '../utils/honesty.js';
 import { serverError } from '../utils/httpErrors.js';
 import { isAdminUser } from '../utils/adminAccess.js';
 import { countSignIn } from '../utils/activity.js';
@@ -94,7 +95,7 @@ const issueVerifyOtp = async (user) => {
 };
 
 export const register = async (req, res) => {
-    const { name, password, acceptedTerms } = req.body;
+    const { name, password, acceptedTerms, acceptedPledge } = req.body;
     const email = req.body.email ? normalizeEmail(req.body.email) : req.body.email;
 
     const validate = validateRegisterFields(name, email, password);
@@ -103,6 +104,9 @@ export const register = async (req, res) => {
     }
     if (acceptedTerms !== true) {
         return res.json({ success: false, message: "Please agree to the Terms of Service and Privacy Policy to create an account." });
+    }
+    if (acceptedPledge !== true) {
+        return res.json({ success: false, message: "Please agree to answer your check-ins honestly to create an account." });
     }
 
     try {
@@ -124,7 +128,8 @@ export const register = async (req, res) => {
             password: hashedPassword,
             passwordSet: true,
             termsVersion: LEGAL_VERSION,
-            termsAcceptedAt: new Date()
+            termsAcceptedAt: new Date(),
+            ...pledgeAccepted(),
         });
         await user.save();
 
@@ -210,7 +215,7 @@ export const login = async (req, res) => {
 };
 
 export const googleLogin = async (req, res) => {
-    const { token } = req.body;
+    const { token, acceptedTerms, acceptedPledge } = req.body;
 
     if (!token) {
         return res.json({ success: false, message: 'Missing Google Token' });
@@ -245,6 +250,11 @@ export const googleLogin = async (req, res) => {
             if (!user.avatar && picture) { user.avatar = picture; changed = true; }
             if (changed) await user.save();
         } else {
+            // A new account needs the Terms and the honesty pledge first. Without both, nothing is saved and
+            // no cookie is set: the app asks for them and sends the same Google token again.
+            if (acceptedTerms !== true || acceptedPledge !== true) {
+                return res.json({ success: false, needsConsent: true, message: 'Please agree to the Terms and the honesty pledge to create your account.' });
+            }
             // Create user. Generate a random password since Mongoose schema requires it.
             user = new userModel({
                 name,
@@ -253,7 +263,10 @@ export const googleLogin = async (req, res) => {
                 authProvider: 'google',
                 googleId,
                 avatar: picture,
-                isAccountVerified: true // Google accounts are implicitly verified
+                isAccountVerified: true, // Google accounts are implicitly verified
+                termsVersion: LEGAL_VERSION,
+                termsAcceptedAt: new Date(),
+                ...pledgeAccepted(),
             });
             await user.save();
         }

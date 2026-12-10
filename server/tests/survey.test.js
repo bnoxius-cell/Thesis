@@ -4,6 +4,7 @@ import app from '../app.js';
 import userModel from '../models/userModel.js';
 import { PSSResponse, WHOResponse } from '../models/Survey.js';
 import { scorePSS, scoreWHO } from '../utils/surveyScoring.js';
+import { CHECKIN_ACK_VERSION } from '../utils/honesty.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import { validRegisterPayload } from './helpers/fixtures.js';
 
@@ -56,7 +57,7 @@ describe('scoring', () => {
 describe('POST /api/surveys/pss', () => {
     test('saves the score the server works out and ignores the one the browser sent', async () => {
         const alice = await signUp();
-        const res = await alice.post('/api/surveys/pss').send({ score: 0, responses: [1, 2, 3, 1, 2, 3, 1, 2, 3, 1] });
+        const res = await alice.post('/api/surveys/pss').send({ acknowledged: true, score: 0, responses: [1, 2, 3, 1, 2, 3, 1, 2, 3, 1] });
         expect(res.status).toBe(200);
         // 1+2+3 + (4-1)+(4-2) + 3 + (4-1)+(4-2) + 3 + 1 = 6 + 5 + 3 + 5 + 3 + 1 = 23
         expect(res.body.score).toBe(23);
@@ -78,7 +79,7 @@ describe('POST /api/surveys/pss', () => {
             { score: 20, responses: 'nope' },
         ];
         for (const body of bad) {
-            const res = await alice.post('/api/surveys/pss').send(body);
+            const res = await alice.post('/api/surveys/pss').send({ acknowledged: true, ...body });
             expect(res.status, JSON.stringify(body)).toBe(400);
         }
         expect(await PSSResponse.countDocuments()).toBe(0);
@@ -87,7 +88,7 @@ describe('POST /api/surveys/pss', () => {
     });
 
     test('needs a signed-in user', async () => {
-        const res = await request(app).post('/api/surveys/pss').send({ responses: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] });
+        const res = await request(app).post('/api/surveys/pss').send({ acknowledged: true, responses: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] });
         expect(res.body.success).toBe(false);
         expect(await PSSResponse.countDocuments()).toBe(0);
     });
@@ -96,7 +97,7 @@ describe('POST /api/surveys/pss', () => {
 describe('POST /api/surveys/who', () => {
     test('saves the score the server works out', async () => {
         const alice = await signUp();
-        const res = await alice.post('/api/surveys/who').send({ score: 100, responses: [3, 2, 4, 1, 3] });
+        const res = await alice.post('/api/surveys/who').send({ acknowledged: true, score: 100, responses: [3, 2, 4, 1, 3] });
         expect(res.status).toBe(200);
         expect(res.body.score).toBe(52);
 
@@ -107,10 +108,51 @@ describe('POST /api/surveys/who', () => {
     test('rejects bad answers', async () => {
         const alice = await signUp();
         for (const responses of [undefined, [1, 2], [0, 0, 0, 0, 6], [0, 0, 0, 0, -1]]) {
-            const res = await alice.post('/api/surveys/who').send({ score: 50, responses });
+            const res = await alice.post('/api/surveys/who').send({ acknowledged: true, score: 50, responses });
             expect(res.status).toBe(400);
         }
         expect(await WHOResponse.countDocuments()).toBe(0);
+    });
+});
+
+describe('the honesty gate', () => {
+    const KINDS = [
+        { kind: 'pss', Model: PSSResponse, responses: Array(10).fill(2), latest: 'latestPSSScore' },
+        { kind: 'who', Model: WHOResponse, responses: Array(5).fill(3), latest: 'latestWHOScore' },
+    ];
+
+    test.each(KINDS)('$kind: refuses a check-in without a real acknowledged: true and saves nothing', async ({ kind, Model, responses, latest }) => {
+        const alice = await signUp();
+        const first = await alice.post(`/api/surveys/${kind}`).send({ acknowledged: true, responses });
+        const scoreBefore = (await userModel.findById(alice.id))[latest];
+
+        const other = kind === 'pss' ? Array(10).fill(4) : Array(5).fill(0);
+        for (const acknowledged of [undefined, false, 'true', 1, null, {}]) {
+            const res = await alice.post(`/api/surveys/${kind}`).send({ acknowledged, responses: other });
+            expect(res.status, String(acknowledged)).toBe(400);
+            expect(res.body).toMatchObject({ success: false, code: 'needs_ack' });
+        }
+
+        expect(await Model.countDocuments()).toBe(1);
+        expect((await Model.findOne())._id.toString()).toBe(first.body.id);
+        expect((await userModel.findById(alice.id))[latest]).toBe(scoreBefore);
+    });
+
+    test.each(KINDS)('$kind: an acknowledged check-in records when and which wording', async ({ kind, Model, responses }) => {
+        const alice = await signUp();
+        const res = await alice.post(`/api/surveys/${kind}`).send({ acknowledged: true, responses });
+        expect(res.status).toBe(200);
+
+        const saved = await Model.findById(res.body.id);
+        expect(saved.acknowledgedAt).toBeInstanceOf(Date);
+        expect(saved.ackVersion).toBe(CHECKIN_ACK_VERSION);
+    });
+
+    test('rows saved before the gate stay unacknowledged', async () => {
+        const alice = await signUp();
+        const old = await PSSResponse.create({ user: alice.id, score: 20, responses: Array(10).fill(2) });
+        expect(old.acknowledgedAt).toBeNull();
+        expect(old.ackVersion).toBeNull();
     });
 });
 

@@ -6,6 +6,7 @@ import groupModel from '../models/groupMode.js';
 import reviewerModel from '../models/reviewerModel.js';
 import flashcardModel from '../models/flashcardModel.js';
 import { LEGAL_VERSION } from '../utils/legal.js';
+import { pledgeAccepted } from '../utils/honesty.js';
 import { isValidPicture } from '../utils/images.js';
 import { serverError } from '../utils/httpErrors.js';
 import { setupSteps } from '../utils/setupSteps.js';
@@ -77,6 +78,7 @@ export const getUserData = async (req, res) => {
                 seenNotesVersion: user.seenNotesVersion,
                 guide: guideFlags(user),
                 termsAcceptedAt: user.termsAcceptedAt,
+                pledgeAcceptedAt: user.pledgeAcceptedAt,
                 faceConsentAt: user.faceConsentAt,
                 faceConsentVersion: user.faceConsentVersion,
                 // Only whether the user chose a password of their own: the hash never leaves the server.
@@ -266,12 +268,14 @@ export const getPublicProfile = async (req, res) => {
 };
 
 // POST /api/user/accept-terms
-// Records agreement to the current Terms of Service and Privacy Policy.
+// Records agreement to the current Terms of Service and Privacy Policy, and to the honesty pledge
+// when the body says acceptedPledge: true (a real boolean).
 export const acceptTerms = async (req, res) => {
     try {
+        const pledge = req.body?.acceptedPledge === true ? pledgeAccepted() : {};
         const user = await userModel.findByIdAndUpdate(
             req.userId,
-            { termsVersion: LEGAL_VERSION, termsAcceptedAt: new Date() },
+            { termsVersion: LEGAL_VERSION, termsAcceptedAt: new Date(), ...pledge },
             { returnDocument: 'after' }
         );
         if (!user) return res.status(404).json({ success: false, message: 'User not found.' });

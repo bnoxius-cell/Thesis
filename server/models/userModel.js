@@ -42,6 +42,10 @@ const userSchema = new mongoose.Schema({
     // Which version of the Terms and Privacy Policy this user agreed to, and when.
     termsVersion: { type: String, default: '' },
     termsAcceptedAt: { type: Date, default: null },
+    // When this user agreed to answer check-ins honestly, and which pledge text (utils/honesty.js).
+    // Null for accounts made before the pledge existed.
+    pledgeAcceptedAt: { type: Date, default: null },
+    pledgeVersion: { type: String, default: null },
     // The optional face check: when this user turned it on and which consent text they agreed to.
     // Null means off; turning it off deletes every reading (faceController).
     faceConsentAt: { type: Date, default: null },
