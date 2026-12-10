@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Button, ConfirmDialog } from "@/shared/ui";
 import { dayOf } from "@/shared/lib/dates";
-import { plural } from "@/shared/lib/plural";
 import useLoaded from "@/shared/hooks/useLoaded";
 import { fetchEnrolment, fetchMyClasses, unenrolFace } from "@/shared/api/classes";
 import { useAuth } from "@/pages/authentication/AuthContext";
@@ -12,7 +11,7 @@ const includedText = ({ status, data }) => {
   if (status === "loading") return "Checking your classes.";
   if (status === "failed") return null;
   const count = data.classes.filter((row) => row.scanOptIn).length;
-  return count ? `Included in ${plural(count, "class", "classes")}` : "Not included in any class yet.";
+  return count ? `Included in ${count} ${count === 1 ? "class" : "classes"}` : "Not included in any class yet.";
 };
 
 // Settings > Privacy > Class face scans (Figma 44-ST-4 486:3749). Setting up goes through the enrolment's
