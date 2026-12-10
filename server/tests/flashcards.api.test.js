@@ -9,6 +9,7 @@ import flashcardModel from '../models/flashcardModel.js';
 import { deleteUserData } from '../utils/userData.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import { validRegisterPayload } from './helpers/fixtures.js';
+import { registerVerified } from './helpers/signUp.js';
 
 vi.mock('../utils/emailService.js', () => ({
     sendWelcomeEmail: vi.fn().mockResolvedValue(undefined),
@@ -27,7 +28,7 @@ afterAll(closeTestDB);
 
 const signUp = async (email) => {
     const agent = request.agent(app);
-    await agent.post('/api/auth/register').send(validRegisterPayload({ email }));
+    await registerVerified(agent, validRegisterPayload({ email }));
     return { agent, id: (await userModel.findOne({ email }))._id };
 };
 const twoStudents = async () => ({

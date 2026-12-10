@@ -9,6 +9,7 @@ import { runTaskReminders } from '../utils/reminders.js';
 import { sendPushToUser } from '../utils/push.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import { validRegisterPayload } from './helpers/fixtures.js';
+import { registerVerified } from './helpers/signUp.js';
 import { friendsLink, groupLink, taskLink } from '../utils/appLinks.js';
 
 vi.mock('../utils/emailService.js', () => ({
@@ -35,7 +36,7 @@ afterAll(closeTestDB);
 const signUp = async (name) => {
     const email = `${name.toLowerCase()}@student.fatima.edu.ph`;
     const agent = request.agent(app);
-    await agent.post('/api/auth/register').send(validRegisterPayload({ email, name }));
+    await registerVerified(agent, validRegisterPayload({ email, name }));
     const user = await userModel.findOne({ email });
     return { agent, id: user._id.toString(), user };
 };

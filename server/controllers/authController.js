@@ -1,6 +1,5 @@
 import { randomBytes, timingSafeEqual } from 'crypto';
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
 import userModel from '../models/userModel.js';
 import { sendPasswordResetEmail, sendPasswordResetSuccessEmail, sendVerifyEmailOtp, sendWelcomeEmail } from '../utils/emailService.js';
 import { generateOtp } from '../utils/generateOtp.js';
@@ -11,6 +10,13 @@ import { pledgeAccepted } from '../utils/honesty.js';
 import { serverError } from '../utils/httpErrors.js';
 import { isAdminUser } from '../utils/adminAccess.js';
 import { countSignIn } from '../utils/activity.js';
+import { clearSessionCookie, decodeSession, isCurrentSession, issueSession, sessionTokenOf } from '../utils/session.js';
+
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+const SESSION_AFTER_SIGN_UP_MS = 12 * HOUR_MS;
+const SESSION_MS = DAY_MS;
+const REMEMBERED_SESSION_MS = 30 * DAY_MS;
 
 const OTP_LIFETIME_MS = 20 * 60 * 1000;
 const MAX_OTP_ATTEMPTS = 5;
@@ -77,6 +83,18 @@ const findUserByEmail = (email) => {
     return userModel.findOne({ email: new RegExp(`^${escaped}$`, 'i') });
 };
 
+// The request's session if it is a current one for this user, or null.
+const currentSessionOf = (req, user) => {
+    const token = sessionTokenOf(req);
+    if (!token) return null;
+    try {
+        const session = decodeSession(token);
+        return session.id === String(user._id) && isCurrentSession(session, user) ? session : null;
+    } catch {
+        return null;
+    }
+};
+
 // A hash of a password nobody knows, for accounts made or taken over through Google.
 const randomPasswordHash = () => bcrypt.hash(randomBytes(24).toString('hex'), 10);
 
@@ -137,14 +155,8 @@ export const register = async (req, res) => {
         });
         await user.save();
 
-        const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: '12h' });
-
-        res.cookie('token', token, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'strict',
-            maxAge: 12 * 60 * 60 * 1000
-        });
+        // Only the verify routes accept this session until the email is verified (middleware/userAuth.js).
+        issueSession(res, user, { maxAgeMs: SESSION_AFTER_SIGN_UP_MS });
 
         const otpSent = await issueVerifyOtp(user);
 
@@ -183,20 +195,7 @@ export const login = async (req, res) => {
             return res.json({ success: false, message: "Incorrect password. Please try again."})
         }
 
-        const jwtExpiry = rememberMe ? '30d' : '1d';
-        const cookieAge = rememberMe 
-            ? 30 * 24 * 60 * 60 * 1000 
-            : 1 * 24 * 60 * 60 * 1000;
-
-        // token and cookie distribution upon login
-        const token = jwt.sign({id: user._id}, process.env.JWT_SECRET, {expiresIn: jwtExpiry});
-
-        res.cookie('token', token, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'strict',
-            maxAge: cookieAge
-        })
+        issueSession(res, user, { maxAgeMs: rememberMe ? REMEMBERED_SESSION_MS : SESSION_MS });
 
         // The cookie is still needed here: verify-email and send-verify-otp identify the user by it.
         if (!user.isAccountVerified) {
@@ -252,6 +251,8 @@ export const googleLogin = async (req, res) => {
                 user.verifyEmailOtp = '';
                 user.verifyEmailOtpExpireAt = 0;
                 user.isAccountVerified = true;
+                // And sign out every session that stranger already holds.
+                user.$inc('sessionVersion', 1);
                 changed = true;
             }
             if (!user.googleId) { user.googleId = googleId; changed = true; }
@@ -276,15 +277,7 @@ export const googleLogin = async (req, res) => {
             await user.save();
         }
 
-        // Generate standard JWT token to mimic local login behavior
-        const jwtToken = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: '30d' });
-
-        res.cookie('token', jwtToken, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'strict',
-            maxAge: 30 * 24 * 60 * 60 * 1000
-        });
+        issueSession(res, user, { maxAgeMs: REMEMBERED_SESSION_MS });
 
         if (!isAdminUser(user)) await countSignIn();
         return res.json({ success: true, message: 'Google login successful' });
@@ -292,12 +285,6 @@ export const googleLogin = async (req, res) => {
         return res.json({ success: false, message: 'Google authentication failed. Please try again.' });
     }
 };
-
-export const clearSessionCookie = (res) => res.clearCookie('token', {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'strict'
-});
 
 export const logout = async (req, res) => {
     try {
@@ -431,12 +418,21 @@ export const resetPassword = async (req, res) => {
             return res.json({ success: false, message: otpError });
         }
 
+        // Settings uses this route too: a student changing their password there stays signed in on this
+        // device, while every other session of the account ends.
+        const keptSession = currentSessionOf(req, user);
+
         const salt = await bcrypt.genSalt(10);
         user.password = await bcrypt.hash(password, salt);
         // The emailed code proves the user holds this address, so from now on the password is theirs,
         // including the first one on an account made with Google.
         user.passwordSet = true;
+        user.$inc('sessionVersion', 1);
         await user.save();
+        if (keptSession) {
+            const maxAgeMs = keptSession.exp ? keptSession.exp * 1000 - Date.now() : SESSION_MS;
+            issueSession(res, user, { maxAgeMs });
+        }
 
         // The password is already changed, so a failed notice email shouldn't report an error.
         try {

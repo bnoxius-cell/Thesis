@@ -7,6 +7,7 @@ import { scorePSS, scoreWHO } from '../utils/surveyScoring.js';
 import { CHECKIN_ACK_VERSION } from '../utils/honesty.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import { validRegisterPayload } from './helpers/fixtures.js';
+import { registerVerified } from './helpers/signUp.js';
 
 vi.mock('../utils/emailService.js', () => ({
     sendWelcomeEmail: vi.fn().mockResolvedValue(undefined),
@@ -21,7 +22,7 @@ afterAll(closeTestDB);
 
 const signUp = async (overrides = {}) => {
     const agent = request.agent(app);
-    await agent.post('/api/auth/register').send(validRegisterPayload(overrides));
+    await registerVerified(agent, validRegisterPayload(overrides));
     const me = await agent.get('/api/user/data');
     agent.id = me.body.userData._id;
     return agent;

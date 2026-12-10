@@ -5,6 +5,7 @@ import userModel from '../models/userModel.js';
 import notificationModel from '../models/notificationModel.js';
 import { connectTestDB, closeTestDB } from './helpers/testDb.js';
 import { validRegisterPayload } from './helpers/fixtures.js';
+import { registerVerified } from './helpers/signUp.js';
 
 beforeAll(connectTestDB);
 afterAll(closeTestDB);
@@ -13,7 +14,7 @@ afterAll(closeTestDB);
 const bigJsonRoute = async () => {
     const agent = request.agent(app);
     const email = 'zed@student.fatima.edu.ph';
-    await agent.post('/api/auth/register').send(validRegisterPayload({ email, name: 'Zed' }));
+    await registerVerified(agent, validRegisterPayload({ email, name: 'Zed' }));
     const user = await userModel.findOne({ email });
     await notificationModel.insertMany(
         Array.from({ length: 20 }, (_, i) => ({ recipient: user._id, type: 'system', message: `Notification number ${i} with some padding text` })),

@@ -3,6 +3,7 @@ import request from 'supertest';
 import app from '../app.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import { validRegisterPayload } from './helpers/fixtures.js';
+import { registerVerified } from './helpers/signUp.js';
 import { containsProfanity } from '../utils/familyFilter.js';
 
 vi.mock('../utils/emailService.js', () => ({
@@ -21,7 +22,7 @@ const PICTURE = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////
 
 const signUp = async (email, name) => {
     const agent = request.agent(app);
-    await agent.post('/api/auth/register').send(validRegisterPayload({ email, name }));
+    await registerVerified(agent, validRegisterPayload({ email, name }));
     const me = await agent.get('/api/user/data');
     agent.id = me.body.userData._id;
     return agent;

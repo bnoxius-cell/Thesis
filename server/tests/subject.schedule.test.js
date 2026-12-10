@@ -8,6 +8,7 @@ import scheduleModel from '../models/scheduleModel.js';
 import subjectModel, { SUBJECT_LIMITS } from '../models/subjectModel.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import { validRegisterPayload } from './helpers/fixtures.js';
+import { registerVerified } from './helpers/signUp.js';
 import { removeClassTimes } from '../utils/subjectClassTimes.js';
 
 vi.mock('../utils/emailService.js', () => ({
@@ -25,7 +26,7 @@ afterAll(closeTestDB);
 const monday = '2099-03-02';
 const signUp = async (email, name) => {
     const agent = request.agent(app);
-    await agent.post('/api/auth/register').send(validRegisterPayload({ email, name }));
+    await registerVerified(agent, validRegisterPayload({ email, name }));
     return agent;
 };
 const idOf = async (email) => (await userModel.findOne({ email }))._id.toString();

@@ -6,6 +6,7 @@ import { LEGAL_VERSION } from '../utils/legal.js';
 import { PLEDGE_VERSION } from '../utils/honesty.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import { validRegisterPayload } from './helpers/fixtures.js';
+import { registerVerified } from './helpers/signUp.js';
 
 vi.mock('../utils/emailService.js', () => ({
     sendWelcomeEmail: vi.fn().mockResolvedValue(undefined),
@@ -21,7 +22,7 @@ afterAll(closeTestDB);
 describe('accepting the terms after signing in', () => {
     test('a user with no accepted version is flagged, and accepting clears it', async () => {
         const agent = request.agent(app);
-        await agent.post('/api/auth/register').send(validRegisterPayload());
+        await registerVerified(agent, validRegisterPayload());
         // Simulates an account made before the terms existed (or via Google sign-in).
         await userModel.updateOne({}, { termsVersion: '', termsAcceptedAt: null });
 
@@ -39,7 +40,7 @@ describe('accepting the terms after signing in', () => {
 
     test('acceptedPledge: true also records the pledge; without it (or as a string) the pledge is untouched', async () => {
         const agent = request.agent(app);
-        await agent.post('/api/auth/register').send(validRegisterPayload());
+        await registerVerified(agent, validRegisterPayload());
         await userModel.updateOne({}, { pledgeAcceptedAt: null, pledgeVersion: null });
 
         for (const body of [{}, { acceptedPledge: 'true' }, { acceptedPledge: false }]) {

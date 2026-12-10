@@ -177,11 +177,13 @@ describe('giving and removing faculty access', () => {
 
 describe('faculty routes and the agreement', () => {
     test('a student, an unverified account with the flag and signed-out requests get no faculty data', async () => {
-        for (const user of [await makeUser(), await makeUser({ isFaculty: true, isAccountVerified: false })]) {
-            for (const res of [await teaching(user), await accept(user)]) {
-                expect(res.status).toBe(404);
-                expect(res.body).toEqual(NOT_FOUND);
-            }
+        for (const res of [await teaching(await makeUser()), await accept(await makeUser())]) {
+            expect(res.status).toBe(404);
+            expect(res.body).toEqual(NOT_FOUND);
+        }
+        const unverified = await makeUser({ isFaculty: true, isAccountVerified: false });
+        for (const res of [await teaching(unverified), await accept(unverified)]) {
+            expect(res.body).toEqual({ success: false, code: 'unverified', message: 'Please verify your email first.' });
         }
         expect((await teaching(null)).body).toMatchObject({ success: false });
         expect((await teaching(null)).body).not.toHaveProperty('classes');

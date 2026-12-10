@@ -5,6 +5,7 @@ import app from '../app.js';
 import userModel from '../models/userModel.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import { validRegisterPayload } from './helpers/fixtures.js';
+import { registerVerified } from './helpers/signUp.js';
 
 vi.mock('../utils/emailService.js', () => ({
     sendWelcomeEmail: vi.fn().mockResolvedValue(undefined),
@@ -20,7 +21,7 @@ afterAll(closeTestDB);
 
 async function signedInAgent() {
     const agent = request.agent(app);
-    await agent.post('/api/auth/register').send(validRegisterPayload());
+    await registerVerified(agent, validRegisterPayload());
     return agent;
 }
 
@@ -44,7 +45,7 @@ describe('GET /api/user/data for the Me page', () => {
     });
 
     test('hasPassword is false for a Google account, even though it stores a random hash', async () => {
-        const user = await userModel.create({ name: 'Google Student', email: 'g@student.fatima.edu.ph', password: '$2a$10$randomhashforgoogleaccount', authProvider: 'google' });
+        const user = await userModel.create({ name: 'Google Student', email: 'g@student.fatima.edu.ph', password: '$2a$10$randomhashforgoogleaccount', authProvider: 'google', isAccountVerified: true });
         const res = await request(app).get('/api/user/data').set('Cookie', cookieOf(user));
         expect(res.body.userData.hasPassword).toBe(false);
     });

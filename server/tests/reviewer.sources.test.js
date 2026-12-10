@@ -26,6 +26,7 @@ import { removeFiles, storeFile } from '../utils/storedFiles.js';
 import { resetRateLimits } from '../utils/rateLimit.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import { validRegisterPayload } from './helpers/fixtures.js';
+import { registerVerified } from './helpers/signUp.js';
 import { makeDocx, makeJpeg, makeOffice, makePng, makePptx, makeWebp, makeZip } from './helpers/fileFixtures.js';
 import { STUDY_LINES, makeImageOnlyPdf, makePagedPdf, makePdf } from './helpers/pdf.js';
 
@@ -103,7 +104,7 @@ const signUp = async () => {
     userCount += 1;
     const email = `student${userCount}@student.fatima.edu.ph`;
     const agent = request.agent(app);
-    await agent.post('/api/auth/register').send(validRegisterPayload({ email, name: `Student ${userCount}` }));
+    await registerVerified(agent, validRegisterPayload({ email, name: `Student ${userCount}` }));
     const user = await userModel.findOne({ email });
     return { agent, user };
 };

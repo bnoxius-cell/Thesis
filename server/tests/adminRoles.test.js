@@ -56,8 +56,9 @@ describe('who is an admin', () => {
         expect((await request(app).get('/api/user/data').set('Cookie', cookieOf(granted))).body.userData.isAdmin).toBe(true);
     });
 
-    test('an unverified account with the flag gets a 404', async () => {
-        expect((await getOverview(await makeUser({ isAdmin: true, isAccountVerified: false }))).status).toBe(404);
+    test('an unverified account with the flag is turned away', async () => {
+        expect((await getOverview(await makeUser({ isAdmin: true, isAccountVerified: false }))).body)
+            .toEqual({ success: false, code: 'unverified', message: 'Please verify your email first.' });
     });
 });
 

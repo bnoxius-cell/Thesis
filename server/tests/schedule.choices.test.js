@@ -10,6 +10,7 @@ import groupModel from '../models/groupMode.js';
 import { syncGroupTimetable } from '../utils/groupPlan.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import { validRegisterPayload } from './helpers/fixtures.js';
+import { registerVerified } from './helpers/signUp.js';
 import { resetRateLimits } from '../utils/rateLimit.js';
 
 vi.mock('../utils/emailService.js', () => ({
@@ -31,7 +32,7 @@ const MONDAY = '2026-11-16';
 
 const signUp = async (email, name) => {
     const agent = request.agent(app);
-    await agent.post('/api/auth/register').send(validRegisterPayload({ email, name }));
+    await registerVerified(agent, validRegisterPayload({ email, name }));
     const me = await agent.get('/api/user/data');
     agent.id = me.body.userData._id;
     return agent;

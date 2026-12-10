@@ -149,8 +149,7 @@ describe('enrolling a face', () => {
 
     test('an unverified account cannot enrol', async () => {
         const res = await enrol(await makeUser({ isAccountVerified: false }), enrolBody(1));
-        expect(res.status).toBe(403);
-        expect(res.body.message).toBe('Verify your email first.');
+        expect(res.body).toEqual({ success: false, code: 'unverified', message: 'Please verify your email first.' });
         expect(await faceTemplateModel.countDocuments()).toBe(0);
     });
 

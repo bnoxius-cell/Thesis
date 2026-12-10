@@ -50,6 +50,7 @@ import { createMemoryStore } from '../utils/fileStores/memoryStore.js';
 import { resetRateLimits } from '../utils/rateLimit.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import { validRegisterPayload } from './helpers/fixtures.js';
+import { registerVerified } from './helpers/signUp.js';
 
 const PASSWORD = validRegisterPayload().password;
 const THUMBS_UP = '\u{1F44D}';
@@ -72,7 +73,7 @@ afterAll(async () => {
 
 const signUp = async (handle, name) => {
     const agent = request.agent(app);
-    await agent.post('/api/auth/register').send(validRegisterPayload({ email: `${handle}@student.fatima.edu.ph`, name }));
+    await registerVerified(agent, validRegisterPayload({ email: `${handle}@student.fatima.edu.ph`, name }));
     agent.id = (await agent.get('/api/user/data')).body.userData._id;
     return agent;
 };
@@ -231,7 +232,7 @@ describe('DELETE /api/user/account', () => {
 
 describe('Google-only accounts', () => {
     const googleUser = () => userModel.create({
-        name: 'Gabi', email: 'gabi@gmail.com', password: '$2a$10$randomhashforgoogleaccount', passwordSet: false, googleId: 'g-1', authProvider: 'google',
+        name: 'Gabi', email: 'gabi@gmail.com', password: '$2a$10$randomhashforgoogleaccount', passwordSet: false, googleId: 'g-1', authProvider: 'google', isAccountVerified: true,
     });
     const nowSeconds = () => Math.floor(Date.now() / 1000);
     const asGoogle = (sub, iat = nowSeconds()) => verifyGoogleIdToken.mockResolvedValue({ getPayload: () => ({ sub, iat }) });
@@ -296,7 +297,7 @@ describe('Google-only accounts', () => {
     });
 
     test('8b. an account with neither a password nor Google is told to set a password', async () => {
-        const user = await userModel.create({ name: 'Nora', email: 'nora@gmail.com', password: '$2a$10$randomhash', passwordSet: false });
+        const user = await userModel.create({ name: 'Nora', email: 'nora@gmail.com', password: '$2a$10$randomhash', passwordSet: false, isAccountVerified: true });
         const res = await removeAs(user, { googleCredential: 'google-id-token' });
         expect(res.status).toBe(400);
         expect(res.body.message).toBe('Set a password first, then delete your account.');
@@ -592,15 +593,14 @@ describe('retries', () => {
         await expect(deleteAccount(maria.id)).resolves.toBeUndefined();
     });
 
-    test('19. the old cookie replayed after deleting answers 404', async () => {
+    test('19. the old cookie replayed after deleting is unauthorized and cleared', async () => {
         const maria = await signUp('maria', 'Maria');
         const cookie = cookieOf(maria.id);
         expect((await removeAccount(maria, { password: PASSWORD })).status).toBe(200);
         const users = await userModel.countDocuments();
 
         const res = await request(app).delete('/api/user/account').set('Cookie', cookie).send({ password: PASSWORD });
-        expect(res.status).toBe(404);
-        expect(res.body).toEqual({ success: false, message: 'This account no longer exists.' });
+        expect(res.body).toEqual({ success: false, message: 'Unauthorized' });
         expect(res.headers['set-cookie'].some((line) => line.startsWith('token=;'))).toBe(true);
         expect(await userModel.countDocuments()).toBe(users);
     });
@@ -640,7 +640,8 @@ describe('admins', () => {
 
     test('20b. an ADMIN_EMAILS email with no verified account does not count as another admin', async () => {
         const maria = await signUpAdmin('maria');
-        await signUp('owner', 'Owner');
+        const owner = await signUp('owner', 'Owner');
+        await userModel.updateOne({ _id: owner.id }, { isAccountVerified: false });
 
         expect((await removeAccount(maria, { password: PASSWORD })).status).toBe(409);
     });

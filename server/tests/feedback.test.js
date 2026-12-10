@@ -7,6 +7,7 @@ import { deleteUserData } from '../utils/userData.js';
 import { resetRateLimits } from '../utils/rateLimit.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import { validRegisterPayload } from './helpers/fixtures.js';
+import { registerVerified } from './helpers/signUp.js';
 
 // Keep the real feedbackEmailHtml and escapeHtml; only the sender must never touch the network.
 vi.mock('../utils/emailService.js', async (importOriginal) => ({
@@ -61,8 +62,7 @@ describe('POST /api/feedback', () => {
 
         const res = await agent.post('/api/feedback').send(valid());
 
-        expect(res.status).toBe(403);
-        expect(res.body.message).toBe('Verify your email first.');
+        expect(res.body).toEqual({ success: false, code: 'unverified', message: 'Please verify your email first.' });
         expect(await feedbackModel.countDocuments()).toBe(0);
     });
 
@@ -214,7 +214,7 @@ describe('POST /api/feedback', () => {
         const first = await signUp();
         await first.post('/api/feedback').send(valid());
         const second = request.agent(app);
-        await second.post('/api/auth/register').send(validRegisterPayload({ email: 'other@example.com', name: 'Other' }));
+        await registerVerified(second, validRegisterPayload({ email: 'other@example.com', name: 'Other' }));
         const { body } = await second.get('/api/user/data');
         await userModel.updateOne({ _id: body.userData._id }, { isAccountVerified: true });
 

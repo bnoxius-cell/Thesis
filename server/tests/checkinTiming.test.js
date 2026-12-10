@@ -8,6 +8,7 @@ import { CHECKIN_RETAKE_DAYS as CLIENT_RETAKE_DAYS } from '../../client/src/util
 import { surveyDue, nextDueSurvey } from '../../client/src/features/checkin/surveyDue.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import { validRegisterPayload } from './helpers/fixtures.js';
+import { registerVerified } from './helpers/signUp.js';
 
 vi.mock('../utils/emailService.js', () => ({
     sendWelcomeEmail: vi.fn().mockResolvedValue(undefined),
@@ -22,7 +23,7 @@ afterAll(closeTestDB);
 
 const signUp = async () => {
     const agent = request.agent(app);
-    await agent.post('/api/auth/register').send(validRegisterPayload());
+    await registerVerified(agent, validRegisterPayload());
     agent.id = (await agent.get('/api/user/data')).body.userData._id;
     return agent;
 };

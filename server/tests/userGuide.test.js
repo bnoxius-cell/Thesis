@@ -14,7 +14,7 @@ afterEach(() => vi.restoreAllMocks());
 afterAll(closeTestDB);
 
 const cookieOf = (user) => `token=${jwt.sign({ id: String(user._id) }, process.env.JWT_SECRET)}`;
-const makeUser = (n = 1) => userModel.create({ name: `Student ${n}`, email: `s${n}@student.fatima.edu.ph`, password: 'hash' });
+const makeUser = (n = 1) => userModel.create({ name: `Student ${n}`, email: `s${n}@student.fatima.edu.ph`, password: 'hash', isAccountVerified: true });
 const as = (user) => ({
     get: (url) => request(app).get(url).set('Cookie', cookieOf(user)),
     post: (url, body) => request(app).post(url).set('Cookie', cookieOf(user)).send(body),

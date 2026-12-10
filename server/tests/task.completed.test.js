@@ -3,6 +3,7 @@ import request from 'supertest';
 import app from '../app.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import { validRegisterPayload } from './helpers/fixtures.js';
+import { registerVerified } from './helpers/signUp.js';
 
 vi.mock('../utils/emailService.js', () => ({
     sendWelcomeEmail: vi.fn().mockResolvedValue(undefined),
@@ -18,7 +19,7 @@ afterAll(closeTestDB);
 describe('task completedAt', () => {
     test('is set when a task is finished and cleared when it is reopened', async () => {
         const alice = request.agent(app);
-        await alice.post('/api/auth/register').send(validRegisterPayload());
+        await registerVerified(alice, validRegisterPayload());
         const created = await alice.post('/api/tasks').send({ title: 'Report', course: 'CS 101', dueDate: '2026-11-01', hours: 2 });
         const id = created.body.task._id;
         expect(created.body.task.completedAt ?? null).toBeNull();
