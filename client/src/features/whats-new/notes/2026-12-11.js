@@ -1,0 +1,9 @@
+export default {
+  title: "Classes and face scans",
+  items: [
+    { tag: "new", text: "You can join a class with your teacher's code, and if you're 18 or older you can choose to be in its face scans." },
+    { tag: "new", text: "Teachers can scan a class photo to see an estimate of how tense faces looked. It is not a diagnosis." },
+    { tag: "new", text: "You can send your face check report to a teacher of your class and take it back any time." },
+    { tag: "improved", text: "Our Privacy Policy and Terms now explain class scans and sent reports. You'll be asked to accept them." },
+  ],
+};
