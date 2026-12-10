@@ -80,7 +80,7 @@ export default function FaceCheckGroup({ agreedOn }) {
           <p className="settings-row__hint">The camera picture is read on your device. It is never uploaded or saved.</p>
           <p className="settings-row__hint">We keep only a tension number, a blink rate, a quality number and the time.</p>
           <p className="settings-row__hint">It's an estimate, not a diagnosis, and it can be wrong. It never changes your PSS-10, WHO-5 or workload score.</p>
-          <p className="settings-row__hint">Only you can see your readings. Turn it off and they are deleted.</p>
+          <p className="settings-row__hint">Only you can see your readings, unless you send a report to a teacher. Turning face check off deletes your readings.</p>
         </div>
       </div>
 
@@ -94,7 +94,7 @@ export default function FaceCheckGroup({ agreedOn }) {
         onConfirm={turnOff}
         onCancel={() => setDialog(null)}
       >
-        <p>This also deletes every face reading you have saved. You can turn it back on any time.</p>
+        <p>This also deletes every face reading you have saved. Reports you already sent to a teacher stay until you take them back. You can turn face check back on any time.</p>
         {error && <p role="alert">{error}</p>}
       </ConfirmDialog>
       <ConfirmDialog

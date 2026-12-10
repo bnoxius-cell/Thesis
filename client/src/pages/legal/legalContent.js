@@ -21,7 +21,7 @@ export const TERMS = {
       title: "Agreeing to these terms",
       blocks: [
         { p: "By creating an account or signing in to StressCare, you agree to these Terms of Service and to our Privacy Policy. If you don't agree, please don't use the app." },
-        { p: "StressCare is meant for college students. If you're under 18, check with a parent or guardian before you sign up." },
+        { p: "StressCare is meant for college students. If you're under 18, check with a parent or guardian before you sign up. Class face scans and sending a face check report to a teacher are only for people 18 or older." },
       ],
     },
     {
@@ -42,6 +42,22 @@ export const TERMS = {
           "Keep your password to yourself. What happens under your account is on you, so tell us quickly if you think someone else got in.",
           "One person, one account. Please don't sign up on behalf of somebody else.",
         ] },
+      ],
+    },
+    {
+      id: "faculty",
+      title: "Faculty accounts",
+      blocks: [
+        { p: "A StressCare admin can give faculty access to a verified account. Faculty can create classes, photograph a class to get an estimate of how tense faces looked, and receive face check reports that students choose to send. If you're faculty, you agree to the following:" },
+        { ul: [
+          "Use class scans only for your own classes.",
+          "Treat every result as an estimate from one facial expression. It can be wrong, and it isn't a stress level or a diagnosis.",
+          "Never use results for grades or discipline, or to single anyone out.",
+          "Don't keep or share your own copies of class photos or of anything a student sent you. If your phone saved a copy of a class photo, delete it.",
+          "Students may say no to scans and to sending reports, and that must change nothing for them.",
+          "Every time you open a scan's results, its photo or a sent report, it's logged.",
+        ] },
+        { p: "An admin can remove faculty access at any time." },
       ],
     },
     {
@@ -141,6 +157,7 @@ export const PRIVACY = {
       title: "Who's responsible",
       blocks: [
         { p: "StressCare is run by the student team behind this thesis project. We handle your personal information in line with the Data Privacy Act of 2012 (Republic Act No. 10173) of the Philippines." },
+        { p: "Data Protection Officer: not named yet. Until one is, send data questions to the address at the bottom of this page." },
       ],
     },
     {
@@ -160,10 +177,12 @@ export const PRIVACY = {
           "Flashcards: the decks and cards you make, and when you last reviewed each card.",
           "Notifications: your inbox and your notification preferences. If you turn on phone or computer alerts, we keep the address your browser gives us for sending them.",
           "Feedback you send: what you write, the kind you picked, the page you were on, whether you're on a phone or computer, and whether we may email you about it.",
-          "Your agreements: when you accepted these terms, when you promised to answer check-ins honestly and understand they are not a diagnosis (at sign-up and before each check-in), and which wording you saw.",
+          "Your agreements: when you accepted these terms, when you promised to answer check-ins honestly and understand they are not a diagnosis (at sign-up and before each check-in), when you agreed to class face scans and said you're 18 or older, when a teacher accepted the faculty agreement, and which wording you saw.",
+          "Classes: the classes you create or join, and which of them you let scan your face. A teacher sees the names and pictures of the people in their class. The class list doesn't show who set up class scans.",
           "Light usage counts: the last day and week you opened the app (we keep no history of when you used it), and a daily count of how many people used it. The team only sees combined numbers, never one person's answers, and small groups are hidden.",
           "Your progress: one workload number for each day you open Home or Wellbeing, kept so you can see how it changes over time. The team only sees combined numbers, never one person's.",
-          "Face check, only if you turn it on: the camera is read on your device while you do the check and no picture, video or face data leaves it. We keep only a few numbers per check (how tense your face looked, how often you blinked, how clear the view was, which version of the tool read it) and the date, and the check-in it belongs to if you add one. It is an estimate, not a diagnosis, and it never changes your check-in scores or workload score. You can turn it off or delete your readings any time in Settings, and turning it off deletes them.",
+          "Face check, only if you turn it on: the camera is read on your device while you do the check and no picture or video leaves it. We keep only a few numbers per check (how tense your face looked, how often you blinked, how clear the view was, which version of the tool read it) and the date, and the check-in it belongs to if you add one. It is an estimate, not a diagnosis, and it never changes your check-in scores or workload score. You can turn it off or delete your readings any time in Settings, and turning it off deletes them. You can also send a teacher a report made from them (see Reports you send to a teacher).",
+          "Class face scans and reports sent to teachers, only if you choose them (see the two sections below).",
           "Technical basics: a login cookie, plus a few settings saved in your browser (see Cookies and storage).",
         ] },
       ],
@@ -172,8 +191,45 @@ export const PRIVACY = {
       id: "sensitive",
       title: "Check-ins are sensitive",
       blocks: [
-        { p: "Your stress and well-being answers say something about your health, so we treat them as sensitive personal information. They are used to show you your own results and to shape your own workload score and tips. They are not shown to your friends, group members or anyone else using the app." },
+        { p: "Your stress and well-being answers say something about your health, so we treat them as sensitive personal information. They are used to show you your own results and to shape your own workload score and tips. They are not shown to your friends, group members or anyone else using the app, unless you choose to include your latest scores in a report you send to a teacher." },
+        { p: "Class scan results and face check reports are sensitive too, because they say something about your health. We only process face scans and send reports with your consent, given for that purpose before it happens (Republic Act No. 10173, Section 13(a))." },
         { p: "The team that runs StressCare can technically access the database, and we keep that to what's needed to run and fix the app." },
+      ],
+    },
+    {
+      id: "class-scans",
+      title: "Class face scans",
+      blocks: [
+        { p: "A teacher can take one photo of their class and get an estimate, from facial expression, of how tense each included student's face looked. The aim is to help a teacher decide whether to check in with the class. Teachers agree never to use it for grades or discipline, or to single anyone out." },
+        { p: "It's off unless you turn it on. You choose twice: first you set up your face (18 or older only), then you switch it on for each class. Saying no changes nothing about your classes, your grades or your account." },
+        { ul: [
+          "Setting up: your camera takes three frames. Your device turns them into numbers that describe your face and sends only those numbers. We store them encrypted. No picture of you is sent or saved at this step.",
+          "Matching: the teacher's device finds the faces in the photo and sends face numbers, not pictures, for every face large enough to match, including people who never set this up. The server compares them with the students who switched scans on for that class. Numbers that match nobody are dropped and not saved.",
+          "Blurring: only after matching, the app on the teacher's device pixelates everything except the matched faces, then sends that picture. The original photo isn't uploaded. The server can't check the pixels itself.",
+          "Reading: expressions are read only for matched faces. We save a tension number, a result (looked relaxed, neutral, tense, or couldn't tell), a few quality numbers such as face size and light, and the date.",
+          "Who sees it: the class's teacher sees the pixelated photo and the names and results of matched students (including how each compares with their earlier scans in that class), so being listed there shows you switched scans on. StressCare admins can see these results and photos too.",
+          "What you see: your class page shows your own results with the date, and the moment and note the teacher added to the scan. You don't see the photo, because it can show other students.",
+          "Logging: each time a teacher or admin opens a scan's results or photo, we record who, when and which students it showed. We keep that record for a year.",
+          "How long: the photo is deleted 30 days after the scan (it can take a few hours longer). Results stay until the teacher deletes the scan or the class, you leave or are removed from it, you switch scans off, or your account or the teacher's is deleted.",
+          "Stopping: switch scans off for a class on its page, or for every class in Settings under Privacy. This deletes your results there and every saved photo that shows you clearly. Switching them off for every class also deletes your face numbers.",
+        ] },
+        { p: "The matching and the reading are done by software, and both can be wrong. A wrong match could show another person's face clearly under your name. Facial expression isn't a reliable sign of how someone feels, and tools like this can work worse for some skin tones, ages and genders. We haven't validated its accuracy. If a result looks wrong, tell your teacher or write to us, or switch scans off for that class to delete it." },
+        { p: "Outside the Philippines, the European Union's AI law bans AI that reads emotions in schools. That law doesn't govern StressCare, but it's why this is optional, shown only as an estimate, and never meant for grading." },
+      ],
+    },
+    {
+      id: "sent-reports",
+      title: "Reports you send to a teacher",
+      blocks: [
+        { p: "From your face check report you can send the last 30 days of readings to a teacher of a class you're in. It's your choice each time, you must be 18 or older, and nothing is sent on its own." },
+        { ul: [
+          "The teacher sees your name, the date and tension number of each check, how each compared with your usual, and a summary (count, latest, median, average blink rate and trend). Your latest PSS-10 and WHO-5 scores are added only if you tick that box.",
+          "The teacher can see it for 30 days. Then it's deleted.",
+          "You can take it back any time in Settings, under Privacy.",
+          "Turning off face check or deleting your readings does not delete reports you already sent. Take them back to remove them.",
+          "A report is also deleted if you leave or are removed from that teacher's class, unless you're still in another of their classes, or if you or the teacher delete your account.",
+          "Each time the teacher opens it, we record it.",
+        ] },
       ],
     },
     {
@@ -195,13 +251,13 @@ export const PRIVACY = {
       id: "share",
       title: "Who else sees it",
       blocks: [
-        { p: "Other people: friends can see your name, email, avatar and profile tag. Group members see your name and avatar and what you post in the group. People you share a schedule with can see it, and editors can change it." },
+        { p: "Other people: friends can see your name, email, avatar and profile tag. Group members see your name and avatar and what you post in the group. People you share a schedule with can see it, and editors can change it. Teachers and StressCare admins see class scans and sent reports only as described in the sections above." },
         { p: "Services that help run the app. They only handle data to do their job:" },
         { ul: [
           "MongoDB Atlas stores the database.",
           "Render runs the server, and Vercel hosts the website and passes requests to the server.",
           "Brevo sends our emails.",
-          "Cloudflare R2 stores the files you upload.",
+          "Cloudflare R2 stores the files you upload and the pixelated class photos.",
           "Google handles Google sign-in, and serves the fonts the site uses, which means Google sees your IP address when the page loads.",
           "Nager.Date provides public holidays. It only receives a country and a year.",
           "Google's Gemini API writes your reviewers. It receives the text of the files and notes you use, the pictures if you use photos or scanned pages, plus the title and course you give them, and nothing else about you. We use Gemini's free tier, so Google may keep that text for a while, use it to improve its products, and have people review it. Don't upload anything private.",
@@ -223,7 +279,7 @@ export const PRIVACY = {
       title: "How long we keep it",
       blocks: [
         { p: "We keep your information while your account exists. When you delete your account (Settings, then Account), we delete it and the data tied to it straight away. Copies in backups may take a little longer to disappear." },
-        { p: "A few things stay for the people you shared them with. Messages you sent in a group stay, without your name. Copies others saved of things you shared stay theirs. Groups you made pass to another member, or are deleted if you were the only one in them. Timetables you made for yourself are deleted for everyone you shared them with." },
+        { p: "A few things stay for the people you shared them with. Messages you sent in a group stay, without your name. Copies others saved of things you shared stay theirs. Groups you made pass to another member, or are deleted if you were the only one in them. If you teach classes, they're deleted with their scans and photos. Timetables you made for yourself are deleted for everyone you shared them with." },
         { p: "Feedback you send is deleted with your account." },
         { p: "Deleting a reviewer deletes its text, its questions and your scores on it straight away." },
       ],
@@ -248,7 +304,7 @@ export const PRIVACY = {
       id: "security",
       title: "Keeping it safe",
       blocks: [
-        { p: "Passwords are stored hashed, never as plain text. Connections to the site use HTTPS. No system is perfectly safe, so if we learn of a breach that affects you, we'll tell you and the authorities as the law requires." },
+        { p: "Passwords are stored hashed, never as plain text. Face numbers are stored encrypted. Connections to the site use HTTPS. No system is perfectly safe, so if we learn of a breach that affects you, we'll tell you and the authorities as the law requires." },
       ],
     },
     {

@@ -5,7 +5,7 @@ import { BusySpinner, Button, Card, CardsSkeleton, Field, FocusHeading, LoadErro
 import NotFound from "@/app/NotFound";
 import usePageTitle from "@/app/usePageTitle";
 import { MOMENTS } from "@/shared/lib/classScanWords";
-import { LIMITS, SCAN_FAILURES, SCAN_PRIVACY, SCAN_TIPS } from "./copy";
+import { LIMITS, NOTE_HINT, SCAN_FAILURES, SCAN_PRIVACY, SCAN_TIPS } from "./copy";
 import useClassScan from "./useClassScan";
 import { useTeachingClass } from "./useTeaching";
 import "@/shared/ui/classroom.css";
@@ -101,6 +101,7 @@ function Review({ review, saving, saveError, onSave, onRetake }) {
         label="Note (optional)"
         hideLabel
         placeholder="Note, for example Quiz 2"
+        hint={NOTE_HINT}
         value={note}
         onChange={(event) => setNote(event.target.value)}
         maxLength={LIMITS.note}

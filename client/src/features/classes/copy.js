@@ -6,18 +6,18 @@ import { dayOf } from "../../shared/lib/dates.js";
 
 // The consent text for enrolling and for each class's opt-in. Keep the version equal to the server's
 // CLASS_SCAN_CONSENT_VERSION (a test checks it) and bump both when that text changes.
-export const CLASS_SCAN_CONSENT_VERSION = "2026-12-10";
+export const CLASS_SCAN_CONSENT_VERSION = "2026-12-10b";
 
 export const CONSENT_TITLE = "Let teachers include you in class scans";
 export const CONSENT_POINTS = [
   "Your camera takes three frames. Only numbers describing your face are saved, encrypted. No picture of you is saved here.",
-  "Teachers of classes you choose can match your face in a class photo and see how tense it looked. The photo is kept for 30 days.",
+  "Teachers of classes you choose can match your face in a class photo and see an estimate of how tense it looked. StressCare admins can see those results and photos too, and each time they're opened it is logged. The photo is kept for 30 days.",
   "Saying no changes nothing: not your grades, not your account.",
-  "You can turn this off any time. That deletes your face numbers, your results and every photo you are in.",
+  "You can turn this off any time. That deletes your face numbers, your results and every saved photo that shows you clearly.",
 ];
 export const ADULT_TICK = "I'm 18 or older";
 export const AGREE_TICK =
-  "I agree that teachers of classes I choose can match my face in class photos and see an estimate of how tense it looked";
+  "I agree that teachers of classes I choose can match my face in class photos and see an estimate of how tense it looked, and that StressCare admins can see those results and photos";
 
 export const CAPTURE_TITLE = "Look at the camera";
 // While the camera screen is up, before a frame has been read.
@@ -61,7 +61,7 @@ export const DONE_TEXT =
 export const CODE_PLACEHOLDER = "6-character code from your teacher";
 export const OPT_IN_TITLE = "Include me in this class's scans";
 export const optInText = (teacherName) =>
-  `${teacherName || "Your teacher"} can match your face in class photos and see how tense it looked.`;
+  `${teacherName || "Your teacher"} can match your face in class photos and see an estimate of how tense it looked. StressCare admins can see it too.`;
 export const RESULTS_NOTE = "An estimate from facial expression. Not a stress level or a diagnosis.";
 
 // "Dec 11 · a photo with you in it is kept until Jan 10"
@@ -70,8 +70,8 @@ export const resultMeta = ({ date, photoKeptUntil }) =>
 
 // What each way out deletes, said before it happens.
 export const OPT_OUT_EFFECT =
-  "Your results in this class are deleted, and so is every saved photo of this class that you're in. This can't be undone.";
+  "Your results in this class are deleted, and so is every saved photo of this class that shows you clearly. This can't be undone.";
 export const LEAVE_EFFECT =
-  "Any results you have in this class are deleted, and so is every saved photo of this class that you're in. This can't be undone. You can join again with the code.";
+  "Any results you have in this class are deleted, and so is every saved photo of this class that shows you clearly. This can't be undone. You can join again with the code.";
 export const UNENROL_EFFECT =
-  "Your face numbers are deleted and you're taken out of every class's scans. Your results and every saved photo you're in are deleted too. You stay in your classes. This can't be undone.";
+  "Your face numbers are deleted and you're taken out of every class's scans. Your results and every saved photo that shows you clearly are deleted too. You stay in your classes. This can't be undone.";

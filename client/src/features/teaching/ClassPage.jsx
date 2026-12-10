@@ -151,7 +151,7 @@ function MembersCard({ classId, members, onRemoved }) {
         onConfirm={remove}
         onCancel={close}
       >
-        Their scan results in this class, and any saved photo they appear in, are deleted. This can't be undone.
+        Their scan results in this class, and any saved photo that shows them clearly, are deleted. This can't be undone.
         {error && <span className="classroom-dialog-error" role="alert"> {error}</span>}
       </ConfirmDialog>
     </Card>

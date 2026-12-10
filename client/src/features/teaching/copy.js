@@ -24,7 +24,8 @@ export const SCAN_TIPS = [
   "Faces should look toward the camera.",
   "For a big room, take it in two halves.",
 ];
-export const SCAN_PRIVACY = "The photo is checked on this device. Face numbers are sent to find who agreed, and everyone else is pixelated before the photo is sent.";
+export const SCAN_PRIVACY = "The photo is checked on this device. Face numbers, not pictures, are sent for the faces in it to find who agreed, and numbers that match nobody are dropped. Everyone else is pixelated before the photo is sent.";
+export const NOTE_HINT = "Students see this note on their class page.";
 
 // Why a scan stopped: [title, body]. `server` and `stale` take the server's own message as the body.
 export const SCAN_FAILURES = {
