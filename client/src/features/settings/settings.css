@@ -189,6 +189,23 @@
     color: var(--text-secondary);
     font: 400 var(--text-sm) / var(--text-sm-lh) var(--font-ui);
   }
+  /* Delete account (291:2956): the groups note is a caption under the field. */
+  .account-dialog__text--note {
+    color: var(--text-muted);
+    font: 400 var(--text-xs) / 18px var(--font-ui);
+  }
+  /* A Google-only account confirms where the Password field would be. The slot keeps the Google
+     button's height before its iframe loads and after the chip replaces it, so the sheet doesn't jump. */
+  .account-google {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .account-google__slot {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
   .account-dialog__error {
     margin: 0;
     color: var(--danger);

@@ -1,4 +1,4 @@
-/* Check-in flow (Figma 54:536 intro, 54:581 question, 54:619 result). A focus screen with no shell:
+/* Check-in flow (Figma 467:1631 gate, 54:581 question, 54:619 result). A focus screen with no shell:
    Exit and the check-in's name on top, one 640px column in the middle. Phones use the same column
    with smaller type and the gutters of the rest of the app. */
 @layer pages {
@@ -163,6 +163,33 @@
     margin: 0;
     font: 400 var(--text-xs) / 18px var(--font-ui);
     color: var(--text-muted);
+  }
+
+  /* ---- The honesty gate (Figma 467:1631): a 560px column, two tick rows, an amber notice ---- */
+  .checkin-column--gate {
+    max-width: 560px;
+  }
+  .checkin-ticks {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .checkin-notice {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--watch-soft);
+    font: 400 var(--text-sm) / 20px var(--font-ui);
+    color: var(--text-primary);
+    animation: page-in var(--dur-2) var(--ease-out) backwards;
+  }
+  .checkin-notice svg {
+    flex: none;
+    color: var(--watch);
   }
   .checkin-encouragement {
     margin: 0;

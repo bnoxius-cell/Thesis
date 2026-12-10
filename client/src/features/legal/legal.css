@@ -44,40 +44,109 @@
     font-size: var(--text-sm);
   }
 
-  /* TermsGate: the checkbox row. A bare <label> is a column flex in the legacy CSS, so say it all. */
-  .legal-gate__links {
+  /* TermsGate (Figma 468:2103): the honest-answers note, the two links stacked, then the tick row. */
+  .legal-gate.ui-modal {
+    max-width: 520px;
+  }
+  .legal-gate .ui-modal__body {
+    gap: var(--space-4);
+  }
+  .legal-gate__pledge {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--accent-soft);
+  }
+  .legal-gate__pledge > svg {
+    flex: none;
+    color: var(--accent);
+  }
+  .legal-gate__pledge-text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+  .legal-gate__pledge-text p {
+    margin: 0;
+    font: 400 var(--text-sm) / 20px var(--font-ui);
+    color: var(--text-secondary);
+  }
+  .legal-gate__pledge-text .legal-gate__pledge-title {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2) var(--space-4);
-    margin: var(--space-3) 0;
+    align-items: center;
+    gap: var(--space-2);
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .legal-gate__links {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    margin: 0;
     padding: 0;
     list-style: none;
   }
   .legal-gate__links a {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
+    min-height: 44px; /* tap target; the frame's 8px gap is tighter */
     color: var(--accent);
-    font-weight: 600;
+    font: 600 var(--text-sm) / 20px var(--font-ui);
   }
-  .legal-gate__check {
+
+  /* The sign-up consent dialog (Figma 468:1711): a 480px card, an icon chip beside the title. */
+  .consent-dialog.ui-modal {
+    max-width: 480px;
+  }
+  .consent-dialog .ui-modal__body {
+    gap: var(--space-4);
+  }
+  .consent-dialog__head {
     display: flex;
     flex-direction: row;
-    align-items: center;
+    align-items: flex-start;
     gap: var(--space-3);
-    box-sizing: border-box;
-    width: 100%;
-    min-height: 44px;
-    margin: 0;
-    color: var(--text-primary);
-    font: 500 var(--text-sm) / 1.4 var(--font-ui);
-    cursor: pointer;
   }
-  .legal-gate__check input {
+  .consent-dialog__icon {
+    display: inline-flex;
     flex: none;
-    width: 20px;
-    height: 20px;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-md);
+    background: var(--good-soft);
+    color: var(--good);
+  }
+  .consent-dialog__titles {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+  .consent-dialog__subtitle {
     margin: 0;
-    accent-color: var(--accent);
+    font: 400 var(--text-sm) / 20px var(--font-ui);
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+  }
+  .consent-dialog__text {
+    margin: 0;
+    font: 400 var(--text-md) / 24px var(--font-ui);
+    color: var(--text-secondary);
+  }
+  .consent-dialog__ticks {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .consent-dialog__ticks a {
+    color: var(--accent);
+    font-weight: 600;
   }
 }

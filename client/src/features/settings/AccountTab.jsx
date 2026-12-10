@@ -6,6 +6,7 @@ import { sendVerifyCode } from "@/shared/api/auth";
 import SettingsRow, { SettingsGroup } from "./SettingsRow";
 import PasswordDialog from "./PasswordDialog";
 import VerifyEmailDialog from "./VerifyEmailDialog";
+import DeleteAccountDialog from "./DeleteAccountDialog";
 
 // How this student signs in. Google accounts may also hold a password (hasPassword).
 const signInMethod = ({ authProvider, hasPassword }) => {
@@ -14,10 +15,11 @@ const signInMethod = ({ authProvider, hasPassword }) => {
 };
 
 // Account (Figma 287:124 verified, 288:199 not verified, 291:3101 Google-only, phone 290:15488): the email
-// with its verified state, a pointer to Profile, the password and how the student signs in.
+// with its verified state, a pointer to Profile, the password, how the student signs in, and deleting the
+// account (card 288:293, dialog 291:2956, phone sheet 298:19359).
 export default function AccountTab() {
   const { userData, getUserData } = useAuth();
-  const [dialog, setDialog] = useState(null); // "verify" | "change" | "set"
+  const [dialog, setDialog] = useState(null); // "verify" | "change" | "set" | "delete"
   const [sendingVerify, setSendingVerify] = useState(false);
   const user = userData ?? {};
   const googleOnly = user.authProvider === "google" && !user.hasPassword;
@@ -60,10 +62,15 @@ export default function AccountTab() {
         </SettingsRow>
         <SettingsRow label="Signed in with" hint={signInMethod(user)} />
       </SettingsGroup>
-      {/* Delete account card (frames 288:293, 291:2956) goes here once the server can delete an account. */}
+      <SettingsGroup title="Delete account">
+        <SettingsRow label="Delete your account" hint="This removes your account and everything in it. You can't undo it.">
+          <Button variant="danger" onClick={() => setDialog("delete")}>Delete account</Button>
+        </SettingsRow>
+      </SettingsGroup>
 
       {dialog === "verify" && <VerifyEmailDialog onClose={() => setDialog(null)} />}
       {(dialog === "change" || dialog === "set") && <PasswordDialog mode={dialog} onClose={() => setDialog(null)} />}
+      {dialog === "delete" && <DeleteAccountDialog onClose={() => setDialog(null)} />}
     </>
   );
 }

@@ -6,6 +6,7 @@ import { PSS_VALID_DAYS, WHO_VALID_DAYS } from "@/utils/workload";
 // so each answer carries only the value that gets sent.
 //   cardSubtitle  the line under the name on the Wellbeing card
 //   scoreField, lastField  where the account keeps the latest score and when it was taken
+//   intro         what the gate says it measures (with its length) and the citation
 //   stem          the start of every question, so each item reads as one sentence
 export const QUESTIONNAIRES = {
   pss: {
@@ -20,9 +21,7 @@ export const QUESTIONNAIRES = {
     lastField: "lastPSSSubmission",
     validDays: PSS_VALID_DAYS,
     intro: {
-      title: "How stressed have you felt this past month?",
-      lead: "Ten short questions, about 2 minutes. Your answers help StressCare fit your plan to how you've really been.",
-      measures: "How overwhelming life has felt over the last month.",
+      measures: "How overwhelming life has felt over the last month. Ten short questions, about 2 minutes.",
       citation: "Based on the Perceived Stress Scale (Cohen, Kamarck & Mermelstein, 1983).",
     },
     stem: "In the last month, how often have you",
@@ -58,9 +57,7 @@ export const QUESTIONNAIRES = {
     lastField: "lastWHOSubmission",
     validDays: WHO_VALID_DAYS,
     intro: {
-      title: "How have you been feeling these past two weeks?",
-      lead: "Five short questions, about a minute. Your answers help StressCare fit your plan to how you've really been.",
-      measures: "How you've felt over the last two weeks: mood, calm, energy, rest and interest.",
+      measures: "How you have felt over the last two weeks. Five short questions, about a minute.",
       citation: "Based on the WHO-5 Well-Being Index (World Health Organization, 1998).",
     },
     stem: "Over the last two weeks,",

@@ -3,7 +3,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/shared/ui";
 import NotFound from "@/app/NotFound";
 import usePageTitle from "@/app/usePageTitle";
-import CheckInIntro from "./CheckInIntro";
+import CheckInGate from "./CheckInGate";
 import CheckInQuestion from "./CheckInQuestion";
 import CheckInResult from "./CheckInResult";
 import { isCheckInKind, QUESTIONNAIRES } from "./questionnaires";
@@ -40,7 +40,17 @@ function CheckInFlow({ questionnaire }) {
       </header>
       <div className="checkin-main">
         {saved && <CheckInResult questionnaire={questionnaire} score={score} savedId={savedId} />}
-        {!saved && step === -1 && <CheckInIntro questionnaire={questionnaire} onStart={flow.start} onExit={exit} />}
+        {!saved && step === -1 && (
+          <CheckInGate
+            questionnaire={questionnaire}
+            ticks={flow.ticks}
+            onTick={flow.tick}
+            acknowledged={flow.acknowledged}
+            notice={flow.gateNotice}
+            onStart={flow.start}
+            onExit={exit}
+          />
+        )}
         {!saved && step >= 0 && (
           <CheckInQuestion
             questionnaire={questionnaire}

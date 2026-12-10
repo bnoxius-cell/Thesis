@@ -95,10 +95,11 @@ export const AppContextProvider = (props) => {
   };
 
   // Standard email/password registration. The backend emails a verification code;
-  // the account isn't logged in until that code is entered.
-  const register = async (name, email, password, acceptedTerms) => {
+  // the account isn't logged in until that code is entered. Both the Terms and the honest-answers
+  // pledge must be agreed (SignUpConsentDialog), or the server creates nothing.
+  const register = async (name, email, password, acceptedTerms, acceptedPledge) => {
     try {
-      const { data } = await axios.post(backendUrl + '/api/auth/register', { name, email, password, acceptedTerms });
+      const { data } = await axios.post(backendUrl + '/api/auth/register', { name, email, password, acceptedTerms, acceptedPledge });
       if (!data.success) {
         toast.error(data.message);
         return { success: false };
@@ -112,22 +113,32 @@ export const AppContextProvider = (props) => {
     }
   };
 
-  // Google login
-  const googleLogin = async (credentialToken) => {
+  // Google login. A new address (or an unverified account) answers needsConsent with no account made:
+  // the caller asks for the Terms and the pledge, then sends the same credential again with both.
+  // Answers { success, needsConsent }.
+  const googleLogin = async (credentialToken, { acceptedTerms = false, acceptedPledge = false } = {}) => {
     try {
-      const { data } = await axios.post(backendUrl + '/api/auth/google', { token: credentialToken });
+      const { data } = await axios.post(backendUrl + '/api/auth/google', { token: credentialToken, acceptedTerms, acceptedPledge });
       if (data.success) {
         await getAuthState({ silent: true });
         toast.success("Google sign‑in successful");
-        return true;
-      } else {
-        toast.error(data.message);
-        return false;
+        return { success: true };
       }
+      if (data.needsConsent) return { success: false, needsConsent: true };
+      toast.error(data.message);
+      return { success: false };
     } catch (error) {
       toast.error(error.response?.data?.message || error.message);
-      return false;
+      return { success: false };
     }
+  };
+
+  // Forgets the session in this tab: file links and bytes, who is signed in, their data.
+  const endSession = () => {
+    forgetStudentFiles();
+    signedInId.current = null;
+    setIsLoggedin(false);
+    setUserData(null);
   };
 
   // Logout. Landing on the sign-in page is the confirmation, so there is no success toast.
@@ -137,10 +148,7 @@ export const AppContextProvider = (props) => {
       await detachPush(backendUrl);
       const { data } = await axios.post(backendUrl + '/api/auth/logout');
       if (data.success) {
-        forgetStudentFiles();
-        signedInId.current = null;
-        setIsLoggedin(false);
-        setUserData(null);
+        endSession();
       } else {
         toast.error(data.message);
       }
@@ -166,6 +174,7 @@ export const AppContextProvider = (props) => {
     register,
     googleLogin,
     logout,
+    endSession,
     loading,
   };
 
