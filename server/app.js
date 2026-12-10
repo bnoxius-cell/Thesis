@@ -25,11 +25,13 @@ import classRouter from './routes/classRoutes.js';
 // server.js so tests can import the app directly (via supertest) without booting
 // a real server or touching the real database. server.js is the actual entry point.
 const app = express();
-// Schedule entries can carry a small inline picture, which needs more headroom than
-// the 100kb default. Registered first so the body is parsed once, with this limit;
-// every other route keeps the default.
+// Schedule entries can carry a small inline picture, and a class scan match sends up
+// to 80 face descriptors (about 55 KB), so both need more headroom than the 100kb
+// default. Registered first so the body is parsed once, with this limit; every other
+// route keeps the default.
 app.use(compression());
 app.use('/api/schedules', express.json({ limit: '300kb' }));
+app.use('/api/classes', express.json({ limit: '200kb' }));
 app.use(express.json());
 
 // In dev, Vite auto-bumps to 5174/5175/... whenever something is already holding 5173

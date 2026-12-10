@@ -1,7 +1,8 @@
 import userModel from '../models/userModel.js';
 import facultyClassModel, { CLASS_NAME_MAX, CLASS_SECTION_MAX } from '../models/facultyClassModel.js';
 import classMemberModel from '../models/classMemberModel.js';
-import { FACULTY_AGREEMENT_VERSION } from '../utils/facultyAccess.js';
+import { FACULTY_AGREEMENT_VERSION, isFacultyUser } from '../utils/facultyAccess.js';
+import { CLASS_SCAN_CONSENT_VERSION } from '../utils/classScan.js';
 import { deleteClass, removeMemberships } from '../utils/classCascade.js';
 import { uniqueJoinCode, joinCodeFrom } from '../utils/joinCodes.js';
 import { sameId } from '../utils/groupRoles.js';
@@ -11,14 +12,14 @@ import { isId, serverError } from '../utils/httpErrors.js';
 // Faculty classes (plan 44). Teacher routes run behind requireFaculty (see classRoutes.js) and only ever
 // find classes by the teacher's own id, so someone else's class answers 404 like a missing one. Student
 // routes only touch the signed-in student's own memberships. A roster shows names and pictures only.
-const NO_CLASS = 'Class not found.';
+export const NO_CLASS = 'Class not found.';
 const NO_CODE = 'No class uses that code.';
 const NOT_MEMBER = "That student isn't in this class.";
 // Codes can't be guessed quickly: each try counts, found or not.
 const JOIN_RATE = { limit: 10, windowMs: 60 * 1000 };
 const DUPLICATE_KEY = 11000;
 
-const fail = (res, status, message) => res.status(status).json({ success: false, message });
+export const fail = (res, status, message) => res.status(status).json({ success: false, message });
 
 // A trimmed string field from the body: { value } when it fits, { error } when it doesn't, {} when it was
 // left out and isn't required.
@@ -53,15 +54,35 @@ const teacherClass = (row, memberCount) => ({
     createdAt: row.createdAt,
 });
 
-const studentClass = (row) => ({
+// Whether a membership is in the class's scans under the current consent text.
+const inClassScans = (membership) => Boolean(
+    membership?.scanOptInAt && membership.scanOptInVersion === CLASS_SCAN_CONSENT_VERSION,
+);
+
+// `row` is the class with its teacher populated (TEACHER_FIELDS).
+const studentClass = (row, membership) => ({
     id: String(row._id),
     name: row.name,
     section: row.section,
     teacherName: row.faculty?.name ?? '',
+    scanOptIn: inClassScans(membership),
 });
 
+// Enough of the teacher to name them and to hide the class from students once they aren't faculty.
+export const TEACHER_FIELDS = 'name isAccountVerified isFaculty';
+export const visibleToStudents = (row) => isFacultyUser(row?.faculty);
+
+// Joining a class and enrolling a face need a verified account. Answers the refusal, or null.
+export const studentRefusal = async (userId) => {
+    const user = await userModel.findById(userId).select('isAccountVerified').lean();
+    // A session cookie can outlive its account.
+    if (!user) return { status: 404, message: 'User not found.' };
+    if (!user.isAccountVerified) return { status: 403, message: 'Verify your email first.' };
+    return null;
+};
+
 // The teacher's own class with this id, or null (also for a malformed id).
-const ownClass = (req, id) => (isId(id)
+export const ownClass = (req, id) => (isId(id)
     ? facultyClassModel.findOne({ _id: id, faculty: req.faculty._id }).lean()
     : null);
 
@@ -190,38 +211,44 @@ export const joinClass = async (req, res) => {
     const code = joinCodeFrom(req.body?.code);
     if (!code) return fail(res, 404, NO_CODE);
     try {
+        // A deleted account mustn't end up on a roster.
+        const refusal = await studentRefusal(req.userId);
+        if (refusal) return fail(res, refusal.status, refusal.message);
         const found = await facultyClassModel.findOne({ joinCode: code, archivedAt: null })
-            .populate('faculty', 'name')
+            .populate('faculty', TEACHER_FIELDS)
             .lean();
-        if (!found) return fail(res, 404, NO_CODE);
-        if (sameId(found.faculty?._id, req.userId)) return fail(res, 400, "You teach this class, so you can't join it.");
-        // A session cookie can outlive its account; a deleted account mustn't end up on a roster.
-        if (!(await userModel.exists({ _id: req.userId }))) return fail(res, 404, 'User not found.');
+        // A teacher whose faculty access was removed: their classes are hidden, so the code finds nothing.
+        if (!visibleToStudents(found)) return fail(res, 404, NO_CODE);
+        if (sameId(found.faculty._id, req.userId)) return fail(res, 400, "You teach this class, so you can't join it.");
 
+        let membership;
         try {
-            await classMemberModel.create({ class: found._id, student: req.userId });
+            membership = (await classMemberModel.create({ class: found._id, student: req.userId })).toObject();
         } catch (error) {
             if (error?.code !== DUPLICATE_KEY) throw error;
+            membership = await classMemberModel.findOne({ class: found._id, student: req.userId }).lean();
         }
         // Deleted while joining: its memberships may already have been cleared, so this one goes too.
         if (!(await facultyClassModel.exists({ _id: found._id }))) {
             await removeMemberships({ class: found._id, student: req.userId });
             return fail(res, 404, NO_CODE);
         }
-        res.json({ success: true, class: studentClass(found) });
+        res.json({ success: true, class: studentClass(found, membership) });
     } catch (error) {
         serverError(res, 'Joining a class failed', error);
     }
 };
 
-// GET /api/classes/mine: the classes the student is in, in the order they joined.
+// GET /api/classes/mine: the classes the student is in, in the order they joined. Classes of a teacher
+// who is no longer faculty are left out; the memberships stay for when access is given back.
 export const listMine = async (req, res) => {
     try {
         const rows = await classMemberModel.find({ student: req.userId })
             .sort({ createdAt: 1 })
-            .populate({ path: 'class', select: 'name section faculty', populate: { path: 'faculty', select: 'name' } })
+            .populate({ path: 'class', select: 'name section faculty', populate: { path: 'faculty', select: TEACHER_FIELDS } })
             .lean();
-        res.json({ success: true, classes: rows.filter((row) => row.class).map((row) => studentClass(row.class)) });
+        const classes = rows.filter((row) => visibleToStudents(row.class)).map((row) => studentClass(row.class, row));
+        res.json({ success: true, classes });
     } catch (error) {
         serverError(res, 'Loading your classes failed', error);
     }

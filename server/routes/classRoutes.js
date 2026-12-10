@@ -5,6 +5,9 @@ import {
     acceptFacultyAgreement, listTeaching, createClass, updateClass, removeClass, listMembers, removeMember,
     joinClass, listMine, leaveClass,
 } from '../controllers/classController.js';
+import {
+    getEnrolment, enrol, unenrol, setClassScans, matchClassFaces,
+} from '../controllers/classScanController.js';
 
 // Faculty classes (plan 44). Teacher routes live on their own router behind requireFaculty, so a new one
 // can't forget the check; only accepting the agreement skips the agreement part of it.
@@ -16,6 +19,7 @@ teachingRouter.patch('/:id', updateClass);
 teachingRouter.delete('/:id', removeClass);
 teachingRouter.get('/:id/members', listMembers);
 teachingRouter.delete('/:id/members/:studentId', removeMember);
+teachingRouter.post('/:id/scans/match', matchClassFaces);
 
 const classRouter = express.Router();
 classRouter.use(userAuth);
@@ -26,5 +30,10 @@ classRouter.use('/teaching', teachingRouter);
 classRouter.post('/join', joinClass);
 classRouter.get('/mine', listMine);
 classRouter.delete('/mine/:id', leaveClass);
+classRouter.put('/mine/:id/scans', setClassScans);
+// Their own face enrolment for class scans.
+classRouter.get('/enrol', getEnrolment);
+classRouter.post('/enrol', enrol);
+classRouter.delete('/enrol', unenrol);
 
 export default classRouter;

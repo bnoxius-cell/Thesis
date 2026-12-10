@@ -5,6 +5,7 @@ import Friend from '../models/Friend.js';
 import groupModel from '../models/groupMode.js';
 import reviewerModel from '../models/reviewerModel.js';
 import flashcardModel from '../models/flashcardModel.js';
+import faceTemplateModel from '../models/faceTemplateModel.js';
 import { LEGAL_VERSION } from '../utils/legal.js';
 import { pledgeAccepted } from '../utils/honesty.js';
 import { isValidPicture } from '../utils/images.js';
@@ -12,6 +13,7 @@ import { serverError } from '../utils/httpErrors.js';
 import { setupSteps } from '../utils/setupSteps.js';
 import { isAdminUser } from '../utils/adminAccess.js';
 import { isFacultyUser, facultyAgreementNeeded } from '../utils/facultyAccess.js';
+import { CLASS_SCAN_CONSENT_VERSION } from '../utils/classScan.js';
 import { markActive } from '../utils/activity.js';
 import { hit } from '../utils/rateLimit.js';
 import { withUserLock } from '../utils/userLock.js';
@@ -46,6 +48,9 @@ export const getUserData = async (req, res) => {
         // verified accounts count, and admins are left out of the numbers.
         const isAdmin = isAdminUser(user);
         if (user.isAccountVerified && !isAdmin) await markActive(user._id);
+        const classScanEnrolled = Boolean(await faceTemplateModel.exists({
+            user: user._id, consentVersion: CLASS_SCAN_CONSENT_VERSION,
+        }));
 
         res.json({
             success: true,
@@ -90,6 +95,7 @@ export const getUserData = async (req, res) => {
                 // Same for the Teaching pages: faculty routes check again on every request.
                 isFaculty: isFacultyUser(user),
                 facultyAgreementNeeded: facultyAgreementNeeded(user),
+                classScanEnrolled,
             }
         });
     } catch (error) {
