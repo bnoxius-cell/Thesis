@@ -161,6 +161,7 @@ export const PRIVACY = {
           "Notifications: your inbox and your notification preferences. If you turn on phone or computer alerts, we keep the address your browser gives us for sending them.",
           "Feedback you send: what you write, the kind you picked, the page you were on, whether you're on a phone or computer, and whether we may email you about it.",
           "Light usage counts: the last day and week you opened the app (we keep no history of when you used it), and a daily count of how many people used it. The team only sees combined numbers, never one person's answers, and small groups are hidden.",
+          "Your progress: one workload number for each day you open Home or Wellbeing, kept so you can see how it changes over time. The team only sees combined numbers, never one person's.",
           "Face check, only if you turn it on: the camera is read on your device while you do the check and no picture, video or face data leaves it. We keep only a few numbers per check (how tense your face looked, how often you blinked, how clear the view was, which version of the tool read it) and the date, and the check-in it belongs to if you add one. It is an estimate, not a diagnosis, and it never changes your check-in scores or workload score. You can turn it off or delete your readings any time in Settings, and turning it off deletes them.",
           "Technical basics: a login cookie, plus a few settings saved in your browser (see Cookies and storage).",
         ] },
