@@ -4,7 +4,7 @@ Main session: read this first after a `/clear` (state and rules), then `roadmap.
 
 ## NOW (2026-12-10): building plan 44 (faculty class scans, panel request)
 - Plan `.claude/docs/plans/44-faculty-class-scan-plan.md` (owner answers at its section 8). Figma frames approved (ids at the end of `design.md`). Owner: no testing or code review for now, demo first, team faces only; S1 (sign-up takeover) is owed before real students.
-- C1 (faculty role, classes) merged to `main` (e9795ec, not on `production`). C2 (enrolment, matching) merged too (bc8d12e; 2437 server tests pass; diff not read, no review). NEXT: C3, then E1, U1, U2, R1, L1 (see `next-prompt.md`).
+- C1 (faculty role, classes) merged to `main` (e9795ec, not on `production`). C2 (enrolment, matching) merged too (bc8d12e; 2437 server tests pass; diff not read, no review). C3 merged (2924bba, 2468 server tests, diff read, not on `production`). NOW: E1 on `feature/class-scan-engine`, then U1, U2, R1, L1 (see `next-prompt.md`).
 - Owed on Render before deploying C2+: `FACE_TEMPLATE_KEY` (32 random bytes base64, both accounts; never change it or everyone must re-enrol). Also added defaults: removed faculty's classes are hidden from students; joining and enrolling need a verified account.
 - `next-prompt.md` (blank live admin page) waits.
 
