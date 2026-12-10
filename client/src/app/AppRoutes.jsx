@@ -28,6 +28,7 @@ const MyProfilePage = lazy(() => import("@/features/profile/ProfilePage"));
 const NotificationsPage = lazy(() => import("@/features/notifications/NotificationsPage"));
 const SettingsPage = lazy(() => import("@/features/settings/SettingsPage"));
 const WellbeingPage = lazy(() => import("@/features/wellbeing/WellbeingPage"));
+const ProgressPage = lazy(() => import("@/features/progress/ProgressPage"));
 const CheckInPage = lazy(() => import("@/features/checkin/CheckInPage"));
 const FaceCheckPage = lazy(() => import("@/features/facecheck/FaceCheckPage"));
 const AdminPage = lazy(() => import("@/features/admin/AdminPage"));
@@ -85,6 +86,7 @@ export default function AppRoutes() {
           <Route path="/study/flashcards/:deckId" element={<DeckPage />} />
           <Route path="/study/reviewers/:reviewerId" element={<ReviewerPage />} />
           <Route path="/wellbeing" element={<WellbeingPage />} />
+          <Route path="/wellbeing/progress" element={<ProgressPage />} />
           <Route path="/people" element={<PeoplePage />} />
           <Route path="/people/groups/:groupId" element={<PeoplePage />} />
           <Route path="/people/friends" element={<PeoplePage tab="friends" />} />

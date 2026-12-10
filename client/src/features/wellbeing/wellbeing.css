@@ -28,6 +28,7 @@
 
   /* Anchors for the sidebar links sit below the sticky header. */
   #load,
+  #progress,
   #feeling,
   #sleep {
     scroll-margin-top: calc(var(--space-7) + var(--space-5) + env(safe-area-inset-top, 0px));

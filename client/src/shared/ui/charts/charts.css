@@ -16,6 +16,10 @@
     --chart-ink: var(--good);
     --chart-soft: var(--good-soft);
   }
+  .chart--violet {
+    --chart-ink: var(--subject-violet);
+    --chart-soft: var(--subject-violet-soft);
+  }
   .chart__frame {
     position: relative;
     width: 100%;

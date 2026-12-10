@@ -14,6 +14,8 @@ import useTaskDone from "@/features/tasks/useTaskDone";
 import useTaskEdit from "@/features/tasks/useTaskEdit";
 import useItemDetail from "@/features/details/useItemDetail";
 import useOpenWeekDay from "@/features/workload/useOpenWeekDay";
+import ProgressSection from "@/features/progress/ProgressSection";
+import useWorkloadSnapshot from "@/features/progress/useWorkloadSnapshot";
 import CheckInCards from "./CheckInCards";
 import FeelingSection from "./FeelingSection";
 import HowThisWorks from "./HowThisWorks";
@@ -35,13 +37,14 @@ function WellbeingSkeleton() {
 }
 
 // Wellbeing (Figma 51:2 desktop, 52:117 phone, 53:170 Why open, 53:459 new account): this week's load,
-// how the student has been (the check-in cards), tonight's sleep, their rhythm and how it
-// all works. #load, #feeling and #sleep are the targets of the sidebar links.
+// their progress over time, how the student has been (the check-in cards), tonight's sleep, their rhythm
+// and how it all works. #load, #feeling and #sleep are the targets of the sidebar links.
 export default function WellbeingPage() {
   const { userData } = useAuth();
   const now = useNow();
   const data = useWeekData();
   const work = useWorkload({ tasks: data.tasks, overview: data.overview, userData, now });
+  const savedLoads = useWorkloadSnapshot({ userId: userData?._id, data, work });
   const setDone = useTaskDone(data.setTasks);
   const subjects = useMemo(() => [...data.subjectsById.values()], [data.subjectsById]);
   const edit = useTaskEdit({ subjects, setTasks: data.setTasks, onSubjectCreated: data.reload });
@@ -93,6 +96,7 @@ export default function WellbeingPage() {
       {ready && (
         <div className="wellbeing-stack">
           <LoadHero work={work} moves={moves} now={now} onOpenDay={openWeekDay} />
+          <ProgressSection user={userData} now={now} refreshKey={savedLoads} />
           <FeelingSection>
             <CheckInCards user={userData} now={now} />
           </FeelingSection>

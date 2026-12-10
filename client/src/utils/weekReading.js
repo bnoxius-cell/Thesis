@@ -5,7 +5,7 @@ import { BAND_MESSAGE, bandLabel, topReasons } from "./weekReasons";
 export const WORKLOAD_NOTE = "This is a workload estimate, not a measure of your stress.";
 
 // 'light' | 'steady' | 'full' | 'over'. The internal band names stay as they are.
-const BAND_KEY = {
+export const BAND_KEY = {
   "Light Workload": "light",
   "Moderate Workload": "steady",
   "Heavy Workload": "full",
