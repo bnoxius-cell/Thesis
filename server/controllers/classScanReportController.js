@@ -190,13 +190,14 @@ export const listMyResults = async (req, res) => {
         if (!membership || !visibleToStudents(membership.class)) return fail(res, 404, NO_CLASS);
         const rows = (await classScanResultModel.find({ class: req.params.id, student: req.userId })
             .sort({ createdAt: -1 })
-            .populate('scan', 'moment photo photoExpiresAt createdAt')
+            .populate('scan', 'moment note photo photoExpiresAt createdAt')
             .lean())
             .filter(({ scan }) => scan);
         const results = rows.map((row, index) => ({
             scanId: String(row.scan._id),
             date: row.scan.createdAt,
             moment: row.scan.moment,
+            note: row.scan.note,
             band: row.band,
             usual: compareToUsualInClass(row.tension, rows.slice(index + 1).map(({ tension }) => tension)),
             photoKeptUntil: photoKeptUntil(row.scan),

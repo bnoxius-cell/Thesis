@@ -1,8 +1,8 @@
-import { del, get, patch, post } from "./http";
+import { del, get, patch, post, put } from "./http";
 
-// Faculty classes and class scans, the teacher's side (plan 44). Shapes are in server/controllers/class*.js.
-// Anyone who isn't faculty gets a 404; faculty who haven't accepted the Faculty agreement get 403
-// `needs_agreement`. Failures carry the server's plain message.
+// Faculty classes and class scans (plan 44). Shapes are in server/controllers/class*.js. Failures carry the
+// server's plain message. On the teacher's routes anyone who isn't faculty gets a 404, and faculty who
+// haven't accepted the Faculty agreement get 403 `needs_agreement`. The student's routes are further down.
 const classPath = (classId) => `/api/classes/teaching/${encodeURIComponent(classId)}`;
 const scanPath = (classId, scanId) => `${classPath(classId)}/scans/${encodeURIComponent(scanId)}`;
 
@@ -30,3 +30,24 @@ export const fetchScan = (classId, scanId) => get(scanPath(classId, scanId));
 // { link: { url, expiresAt } }, good for about a minute and logged. 410 once the photo is deleted.
 export const fetchScanPhotoLink = (classId, scanId) => post(`${scanPath(classId, scanId)}/photo-link`);
 export const deleteScan = (classId, scanId) => del(scanPath(classId, scanId));
+
+// ---- The student's side: only their own memberships and face enrolment. ----
+const minePath = (classId) => `/api/classes/mine/${encodeURIComponent(classId)}`;
+
+// { class: { id, name, section, teacherName, scanOptIn } }. Any case, spaces allowed.
+export const joinClass = (code) => post("/api/classes/join", { code });
+// { classes: [{ id, name, section, teacherName, scanOptIn }] }, in the order they joined.
+export const fetchMyClasses = () => get("/api/classes/mine");
+export const leaveClass = (classId) => del(minePath(classId));
+// Whether they're in this class's scans. `version` is the consent text they agreed to; opting in without a
+// face enrolment answers 409 `needs_enrolment`. Opting out deletes their results and photos in the class.
+export const setClassScans = (classId, optIn, version) => put(`${minePath(classId)}/scans`, { optIn, version });
+// { results: [{ scanId, date, moment, note, band, usual, photoKeptUntil }] }, newest first.
+export const fetchMyResults = (classId) => get(`${minePath(classId)}/results`);
+
+// { enrolled, consentAt }
+export const fetchEnrolment = () => get("/api/classes/enrol");
+// Face numbers only (three base64 descriptors from the face check engine), never a picture.
+export const enrolFace = ({ version, adult, descriptors }) => post("/api/classes/enrol", { version, adult, descriptors });
+// Deletes the face numbers, every opt-in, their results and every photo they appear in.
+export const unenrolFace = () => del("/api/classes/enrol");

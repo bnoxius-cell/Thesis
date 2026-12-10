@@ -1,0 +1,142 @@
+/* The student's class pages (Figma page "Class scans (44)" 486:2556): Classes, the class page and face
+   enrolment. The look they share with the faculty pages is in shared/ui/classroom.css. Tokens only. */
+@layer pages {
+  /* ---- Join a class: the code field beside Join ---- */
+  .classes-join {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--space-3);
+    margin: 0;
+  }
+  .classes-join .ui-field {
+    flex: 1 1 0;
+  }
+  .classes-join .ui-field__control {
+    min-height: 44px;
+    border-radius: var(--radius-lg);
+    font-size: var(--text-md);
+  }
+  .classes-join .ui-btn {
+    flex: none;
+  }
+  @media (max-width: 480px) {
+    .classes-join {
+      flex-direction: column;
+    }
+    .classes-join .ui-field {
+      flex: none;
+    }
+  }
+
+  /* ---- Class page ---- */
+  .classes-optin {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .classes-optin .classroom-item__main {
+    gap: var(--space-1);
+  }
+  .classes-optin__title {
+    margin: 0;
+    color: var(--text-primary);
+    font: 600 var(--text-lg) / 26px var(--font-ui);
+  }
+  .classes-leave {
+    align-self: flex-start;
+  }
+
+  /* ---- Enrolment: the ticks are plain lines inside the card, each still a 44px target ---- */
+  .enrol-ticks {
+    display: flex;
+    flex-direction: column;
+  }
+  .enrol-ticks .ui-check-row {
+    min-height: 44px;
+    padding: 10px 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    box-shadow: none;
+  }
+  .enrol-ticks .ui-check-row__label {
+    font: 500 var(--text-sm) / 24px var(--font-ui);
+  }
+
+  /* ---- Enrolment: the camera and its dots ---- */
+  .enrol-camera {
+    position: relative;
+    box-sizing: border-box;
+    width: 100%;
+    aspect-ratio: 640 / 420;
+    max-height: 60vh;
+    max-height: 60dvh;
+    overflow: hidden;
+    border-radius: var(--radius-lg);
+    background: var(--surface-2);
+  }
+  .enrol-camera__video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1); /* mirrored, like a mirror */
+  }
+  .enrol-camera__guide {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    box-sizing: border-box;
+    height: 68%;
+    aspect-ratio: 218 / 288;
+    transform: translate(-50%, -50%);
+    border: 2.5px solid var(--accent);
+    border-radius: 50%;
+    transition: border-color var(--dur-2) var(--ease-out);
+  }
+  .enrol-camera[data-watch] .enrol-camera__guide {
+    border-color: var(--watch);
+  }
+  /* A phone held upright gives a tall picture, so the box is tall too. */
+  @media (max-width: 720px) {
+    .enrol-camera {
+      aspect-ratio: 3 / 4;
+    }
+    .enrol-camera__guide {
+      height: 62%;
+    }
+  }
+  .enrol-status {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    min-height: 40px; /* a two-line hint doesn't move the page */
+    margin: 0;
+    color: var(--accent);
+    font: 600 var(--text-sm) / 20px var(--font-ui);
+  }
+  .enrol-status[data-watch] {
+    color: var(--watch);
+  }
+  .enrol-dots {
+    display: inline-flex;
+    flex: none;
+    gap: var(--space-1);
+    padding-top: 5px;
+  }
+  .enrol-dot {
+    box-sizing: border-box;
+    width: 10px;
+    height: 10px;
+    border: 1.5px solid currentColor;
+    border-radius: var(--radius-pill);
+    transform: scale(0.9);
+    transition: transform var(--dur-2) var(--ease-out), background-color var(--dur-2) var(--ease-out);
+  }
+  .enrol-dot[data-on] {
+    background: currentColor;
+    transform: scale(1);
+  }
+}

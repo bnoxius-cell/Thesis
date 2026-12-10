@@ -1,20 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
-import { BusySpinner, Button, Card, Field, ProgressBar, Segment } from "@/shared/ui";
+import { BusySpinner, Button, Card, CardsSkeleton, Field, FocusHeading, LoadError, ProgressBar, Segment } from "@/shared/ui";
 import NotFound from "@/app/NotFound";
 import usePageTitle from "@/app/usePageTitle";
-import { LIMITS, MOMENTS, SCAN_FAILURES, SCAN_PRIVACY, SCAN_TIPS } from "./copy";
-import { LoadError, TeachingSkeleton } from "./TeachingStates";
+import { MOMENTS } from "@/shared/lib/classScanWords";
+import { LIMITS, SCAN_FAILURES, SCAN_PRIVACY, SCAN_TIPS } from "./copy";
 import useClassScan from "./useClassScan";
 import { useTeachingClass } from "./useTeaching";
+import "@/shared/ui/classroom.css";
 import "./teaching.css";
 
-// A screen's heading takes focus when the screen appears, so a screen reader reads the new screen out.
 function Heading({ children }) {
-  const ref = useRef(null);
-  useEffect(() => ref.current?.focus({ preventScroll: true }), []);
-  return <h1 ref={ref} tabIndex={-1} className="teach-heading">{children}</h1>;
+  return <FocusHeading className="classroom-heading">{children}</FocusHeading>;
 }
 
 // "Take photo" opens the rear camera at full resolution where the device has one; "Choose from device"
@@ -32,18 +30,18 @@ function Pick({ name, onFile }) {
   return (
     <>
       <Heading>Scan {name}</Heading>
-      <Card className="teach-card">
+      <Card className="classroom-card">
         <ul className="teach-points">
           {SCAN_TIPS.map((tip) => <li key={tip}>{tip}</li>)}
         </ul>
-        <div className="teach-actions">
+        <div className="classroom-actions">
           <Button onClick={() => camera.current.click()}>Take photo</Button>
           <Button variant="secondary" onClick={() => gallery.current.click()}>Choose from device</Button>
         </div>
         <input ref={camera} type="file" accept="image/*" capture="environment" onChange={read} className="sr-only" tabIndex={-1} aria-hidden="true" />
         <input ref={gallery} type="file" accept="image/*" onChange={read} className="sr-only" tabIndex={-1} aria-hidden="true" />
       </Card>
-      <p className="teach-meta">{SCAN_PRIVACY}</p>
+      <p className="classroom-meta">{SCAN_PRIVACY}</p>
     </>
   );
 }
@@ -53,8 +51,8 @@ function Working({ step, progress, onCancel }) {
   return (
     <>
       <Heading>{loading ? "Getting ready" : "Looking for faces"}</Heading>
-      <Card className="teach-card">
-        <p className="teach-working" role="status">
+      <Card className="classroom-card">
+        <p className="classroom-working" role="status">
           <BusySpinner />
           <span>
             {loading
@@ -70,10 +68,10 @@ function Working({ step, progress, onCancel }) {
               label="Faces read"
               valueText={`${progress.done} of ${progress.total} faces`}
             />
-            <p className="teach-meta">{progress.done} of {progress.total} faces</p>
+            <p className="classroom-meta">{progress.done} of {progress.total} faces</p>
           </>
         )}
-        <div className="teach-actions">
+        <div className="classroom-actions">
           <Button variant="secondary" onClick={onCancel}>Cancel</Button>
         </div>
       </Card>
@@ -91,12 +89,12 @@ function Review({ review, saving, saveError, onSave, onRetake }) {
   };
 
   return (
-    <form className="teach-focus__screen" onSubmit={submit}>
+    <form className="classroom-focus__screen" onSubmit={submit}>
       <Heading>This is what will be saved</Heading>
-      <p className="teach-lead">{review.matched} matched. Everything else is blurred.</p>
+      <p className="classroom-lead">{review.matched} matched. Everything else is blurred.</p>
       <img className="teach-review" src={review.url} alt="The photo as it will be saved. Matched faces are clear; everything else is pixelated." />
       <div className="teach-moment">
-        <p className="teach-item__title" id="teach-moment">When was this taken?</p>
+        <p className="classroom-item__title" id="teach-moment">When was this taken?</p>
         <Segment labelId="teach-moment" options={MOMENTS} value={moment} onChange={setMoment} disabled={saving} />
       </div>
       <Field
@@ -110,8 +108,8 @@ function Review({ review, saving, saveError, onSave, onRetake }) {
         enterKeyHint="done"
         disabled={saving}
       />
-      {saveError && <p className="teach-dialog-error" role="alert">{saveError}</p>}
-      <div className="teach-actions">
+      {saveError && <p className="classroom-dialog-error" role="alert">{saveError}</p>}
+      <div className="classroom-actions">
         <Button type="submit" busy={saving}>{saving ? "Saving" : "Save and see results"}</Button>
         <Button variant="ghost" onClick={onRetake} disabled={saving}>Retake</Button>
       </div>
@@ -124,9 +122,9 @@ function Failed({ failure, onRetry, onLeave }) {
   return (
     <>
       <Heading>{title}</Heading>
-      <Card className="teach-card">
-        <p className="teach-lead" role="alert">{failure.message ?? body}</p>
-        <div className="teach-actions">
+      <Card className="classroom-card">
+        <p className="classroom-lead" role="alert">{failure.message ?? body}</p>
+        <div className="classroom-actions">
           <Button onClick={onRetry}>Try again</Button>
           <Button variant="ghost" onClick={onLeave}>Back to class</Button>
         </div>
@@ -165,9 +163,9 @@ function Scan({ row }) {
   const screen = saving ? "review" : step;
 
   return (
-    <div className="teach-focus">
-      <button type="button" className="teach-exit" onClick={leave} disabled={saving}>Exit</button>
-      <div key={screen} className="teach-focus__screen">
+    <div className="classroom-focus">
+      <button type="button" className="classroom-exit" onClick={leave} disabled={saving}>Exit</button>
+      <div key={screen} className="classroom-focus__screen">
         {step === "pick" && <Pick name={row.name} onFile={scan.start} />}
         {(step === "loading" || step === "analysing") && <Working step={step} progress={scan.progress} onCancel={scan.cancel} />}
         {screen === "review" && (
@@ -188,8 +186,8 @@ export default function ScanFlow() {
   if (found === null) return <NotFound />;
   if (found) return <Scan row={found} />;
   return (
-    <div className="teach-focus">
-      {status === "failed" ? <LoadError message={error} onRetry={reload} /> : <TeachingSkeleton />}
+    <div className="classroom-focus">
+      {status === "failed" ? <LoadError message={error} onRetry={reload} /> : <CardsSkeleton />}
     </div>
   );
 }

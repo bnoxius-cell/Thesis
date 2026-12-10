@@ -1,0 +1,178 @@
+/* The look the class screens share, for teachers (features/teaching) and students (features/classes),
+   Figma page "Class scans (44)" 486:2556: stacked flat cards, ruled rows, and the full-screen steps.
+   Import it from the page; buttons, cards, chips and fields themselves come from shared/ui. */
+@layer pages {
+  .classroom-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
+  }
+  .classroom-stack--tight {
+    gap: var(--space-4);
+  }
+  .classroom-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .classroom-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .classroom-card.ui-card {
+    min-width: 0;
+    border-radius: var(--radius-lg);
+    box-shadow: none;
+  }
+  /* A card of rows: the rows carry their own padding. */
+  .classroom-card.classroom-card--list {
+    gap: var(--space-1);
+  }
+  .classroom-title {
+    margin: 0;
+    color: var(--text-primary);
+    font: 600 var(--text-xl) / 28px var(--font-ui);
+    overflow-wrap: anywhere;
+  }
+  .classroom-text,
+  .classroom-lead,
+  .classroom-meta {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .classroom-text {
+    color: var(--text-secondary);
+    font: 400 var(--text-sm) / 20px var(--font-ui);
+  }
+  .classroom-lead {
+    color: var(--text-secondary);
+    font: 400 var(--text-md) / 24px var(--font-ui);
+  }
+  .classroom-meta {
+    color: var(--text-muted);
+    font: 400 var(--text-xs) / 18px var(--font-ui);
+  }
+  .classroom-dialog-error {
+    margin: 0;
+    color: var(--danger);
+    font: 500 var(--text-sm) / 20px var(--font-ui);
+  }
+
+  /* ---- Rows: classes, scans, members, results ---- */
+  .classroom-list,
+  .classroom-names {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .classroom-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 44px;
+    padding: 10px 0;
+  }
+  .classroom-list .classroom-item + .classroom-item,
+  .classroom-list--ruled .classroom-item {
+    border-top: 1px solid var(--border);
+  }
+  .classroom-item__main {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .classroom-item > :not(.classroom-item__main) {
+    flex: none;
+  }
+  .classroom-item__title {
+    margin: 0;
+    color: var(--text-primary);
+    font: 600 var(--text-sm) / 20px var(--font-ui);
+    overflow-wrap: anywhere;
+  }
+
+  /* ---- Focus screens: Exit on top, one 640px column ---- */
+  .classroom-focus {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 640px;
+    margin: 0 auto;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .classroom-focus__screen {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+  div.classroom-focus__screen {
+    animation: page-in var(--dur-3) var(--ease-out) backwards;
+  }
+  @media (min-width: 721px) {
+    .classroom-focus {
+      padding-top: var(--space-6);
+    }
+  }
+  /* A quiet word in the frames, with a 44px hit area around it. */
+  .classroom-exit {
+    align-self: flex-start;
+    width: auto;
+    min-width: 44px;
+    min-height: 44px;
+    margin: -12px 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-muted);
+    font: 500 var(--text-sm) / 20px var(--font-ui);
+    text-align: left;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .classroom-exit:hover:not(:disabled) {
+      color: var(--text-primary);
+    }
+  }
+  .classroom-exit:active:not(:disabled) {
+    color: var(--text-primary);
+  }
+  .classroom-exit:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .classroom-heading {
+    margin: 0;
+    color: var(--text-primary);
+    font: 600 var(--text-2xl) / 32px var(--font-ui);
+    overflow-wrap: anywhere;
+  }
+  .classroom-heading:focus {
+    outline: none; /* focus lands here so the new screen is read out; it isn't a control */
+  }
+  .classroom-working {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    margin: 0;
+    color: var(--text-secondary);
+    font: 400 var(--text-md) / 24px var(--font-ui);
+  }
+  .classroom-working svg {
+    margin-top: var(--space-1);
+  }
+}

@@ -33,6 +33,9 @@ const ProgressPage = lazy(() => import("@/features/progress/ProgressPage"));
 const CheckInPage = lazy(() => import("@/features/checkin/CheckInPage"));
 const FaceCheckPage = lazy(() => import("@/features/facecheck/FaceCheckPage"));
 const AdminPage = lazy(() => import("@/features/admin/AdminPage"));
+const ClassesPage = lazy(() => import("@/features/classes/ClassesPage"));
+const StudentClassPage = lazy(() => import("@/features/classes/StudentClassPage"));
+const EnrolPage = lazy(() => import("@/features/classes/EnrolPage"));
 const TeachingPage = lazy(() => import("@/features/teaching/TeachingPage"));
 const ClassPage = lazy(() => import("@/features/teaching/ClassPage"));
 const ScanFlow = lazy(() => import("@/features/teaching/ScanFlow"));
@@ -112,6 +115,8 @@ export default function AppRoutes() {
           <Route path="/me/help" element={<RedirectTo to="/settings/help" />} />
           <Route path="/whats-new" element={<RedirectTo to="/settings/whats-new" />} />
           <Route path="/notifications" element={<NotificationsPage />} />
+          <Route path="/classes" element={<ClassesPage />} />
+          <Route path="/classes/:classId" element={<StudentClassPage />} />
           <Route element={<RequireAdmin />}>
             <Route path="/admin" element={<AdminPage />} />
           </Route>
@@ -126,6 +131,7 @@ export default function AppRoutes() {
           <Route path="/study/flashcards/review" element={<FlashcardReviewPage />} />
           <Route path="/wellbeing/check-in/:kind" element={<CheckInPage />} />
           <Route path="/wellbeing/face-check" element={<FaceCheckPage />} />
+          <Route path="/classes/enrol" element={<EnrolPage />} />
           <Route path="/teaching/agreement" element={<FacultyAgreement />} />
           <Route element={<RequireFaculty />}>
             <Route path="/teaching/:classId/scan" element={<ScanFlow />} />

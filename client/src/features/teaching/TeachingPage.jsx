@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { GraduationCap } from "lucide-react";
-import { Button, Card, EmptyState } from "@/shared/ui";
+import { Button, Card, CardsSkeleton, EmptyState, LoadError } from "@/shared/ui";
 import Page from "@/app/shell/Page";
 import { dayOf } from "@/shared/lib/dates";
 import { plural } from "@/shared/lib/plural";
 import NewClassDialog from "./NewClassDialog";
-import { LoadError, TeachingSkeleton } from "./TeachingStates";
 import { useClasses, useLastScans } from "./useTeaching";
+import "@/shared/ui/classroom.css";
 import "./teaching.css";
 
 // "Last scan Dec 11", "No scans yet", or nothing while it is still being asked.
@@ -19,10 +19,10 @@ function lastScanLine(createdAt) {
 function ClassCard({ row, lastScan }) {
   return (
     <li>
-      <Card as={Link} to={`/teaching/${row.id}`} interactive className="teach-card teach-class">
+      <Card as={Link} to={`/teaching/${row.id}`} interactive className="classroom-card teach-class">
         <span className="teach-class__name">{row.name}</span>
         <span className="teach-class__members">{[row.section, plural(row.memberCount, "member")].filter(Boolean).join(" · ")}</span>
-        <span className="teach-meta">{lastScanLine(lastScan)}</span>
+        <span className="classroom-meta">{lastScanLine(lastScan)}</span>
       </Card>
     </li>
   );
@@ -38,8 +38,8 @@ export default function TeachingPage() {
 
   return (
     <Page title="Teaching">
-      <div className="teach-stack">
-        {status === "loading" && <TeachingSkeleton />}
+      <div className="classroom-stack">
+        {status === "loading" && <CardsSkeleton />}
         {status === "failed" && <LoadError message={error} onRetry={reload} />}
         {classes?.length === 0 && (
           <EmptyState icon={GraduationCap} title="No classes yet" actions={<Button onClick={() => setCreating(true)}>New class</Button>}>
@@ -48,8 +48,8 @@ export default function TeachingPage() {
         )}
         {classes?.length > 0 && (
           <>
-            <div className="teach-row">
-              <h2 className="teach-title">Your classes</h2>
+            <div className="classroom-row">
+              <h2 className="classroom-title">Your classes</h2>
               <Button onClick={() => setCreating(true)}>New class</Button>
             </div>
             <ul className="teach-classes">

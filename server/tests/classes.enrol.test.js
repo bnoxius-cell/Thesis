@@ -9,6 +9,7 @@ import faceTemplateModel from '../models/faceTemplateModel.js';
 import scanMatchModel from '../models/scanMatchModel.js';
 import { FACULTY_AGREEMENT_VERSION } from '../utils/facultyAccess.js';
 import { CLASS_SCAN_CONSENT_VERSION as VERSION, MAX_FACES } from '../utils/classScan.js';
+import { CLASS_SCAN_CONSENT_VERSION as SCREEN_VERSION } from '../../client/src/features/classes/copy.js';
 import { deleteAccount } from '../utils/accountDeletion.js';
 import { resetRateLimits } from '../utils/rateLimit.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
@@ -83,6 +84,10 @@ const plainNumberArrays = (value) => {
 };
 
 describe('enrolling a face', () => {
+    test("the consent screen's version is the one the server accepts", () => {
+        expect(SCREEN_VERSION).toBe(VERSION);
+    });
+
     test('a verified student enrols; the template is sealed and the API never returns it', async () => {
         const student = await makeUser();
         const res = await enrol(student, enrolBody(1));

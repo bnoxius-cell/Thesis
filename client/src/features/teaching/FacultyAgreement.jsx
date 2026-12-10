@@ -6,6 +6,7 @@ import usePageTitle from "@/app/usePageTitle";
 import { useAuth } from "@/pages/authentication/AuthContext";
 import { acceptFacultyAgreement } from "@/shared/api/classes";
 import { AGREEMENT_POINTS, AGREEMENT_TITLE, FACULTY_AGREEMENT_VERSION } from "./copy";
+import "@/shared/ui/classroom.css";
 import "./teaching.css";
 
 // /teaching/agreement (Figma 44-FA-1 486:2690). RequireFaculty sends faculty here until they accept; then the
@@ -32,16 +33,16 @@ export default function FacultyAgreement() {
   };
 
   return (
-    <div className="teach-focus">
-      <button type="button" className="teach-exit" onClick={() => navigate("/home")}>Exit</button>
-      <div className="teach-focus__screen">
-        <Card className="teach-card">
-          <h1 className="teach-heading">{AGREEMENT_TITLE}</h1>
+    <div className="classroom-focus">
+      <button type="button" className="classroom-exit" onClick={() => navigate("/home")}>Exit</button>
+      <div className="classroom-focus__screen">
+        <Card className="classroom-card">
+          <h1 className="classroom-heading">{AGREEMENT_TITLE}</h1>
           <ul className="teach-points">
             {AGREEMENT_POINTS.map((point) => <li key={point}>{point}</li>)}
           </ul>
-          {error && <p className="teach-dialog-error" role="alert">{error}</p>}
-          <div className="teach-actions">
+          {error && <p className="classroom-dialog-error" role="alert">{error}</p>}
+          <div className="classroom-actions">
             <Button busy={busy} onClick={agree}>I agree</Button>
           </div>
         </Card>

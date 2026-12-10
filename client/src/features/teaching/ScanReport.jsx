@@ -1,14 +1,15 @@
 import { useId, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
-import { Button, Card, Chip, ConfirmDialog } from "@/shared/ui";
+import { Button, Card, CardsSkeleton, Chip, ConfirmDialog, LoadError } from "@/shared/ui";
 import Page from "@/app/shell/Page";
 import NotFound from "@/app/NotFound";
 import { deleteScan } from "@/shared/api/classes";
-import { BANDS, bandOf, REPORT_NOTICE, REPORT_NOTICE_TITLE, reportFooter, rowNote, scanTitle } from "./copy";
+import { BANDS, bandOf, scanTitle } from "@/shared/lib/classScanWords";
+import { REPORT_NOTICE, REPORT_NOTICE_TITLE, reportFooter, rowNote } from "./copy";
 import PhotoButton from "./PhotoButton";
-import { LoadError, TeachingSkeleton } from "./TeachingStates";
 import { useScanReport } from "./useTeaching";
+import "@/shared/ui/classroom.css";
 import "./teaching.css";
 
 function Counts({ counts }) {
@@ -17,7 +18,7 @@ function Counts({ counts }) {
       {BANDS.map((band) => (
         <li key={band.key} className="teach-count" data-band={band.key}>
           <span className="teach-count__number">{counts[band.key]}</span>
-          <span className="teach-text">{band.label}</span>
+          <span className="classroom-text">{band.label}</span>
         </li>
       ))}
     </ul>
@@ -27,18 +28,18 @@ function Counts({ counts }) {
 function Students({ classId, report }) {
   const id = useId();
   return (
-    <Card as="section" className="teach-card teach-students" aria-labelledby={id}>
-      <div className="teach-row">
-        <h2 id={id} className="teach-title">Students</h2>
+    <Card as="section" className="classroom-card classroom-card--list" aria-labelledby={id}>
+      <div className="classroom-row">
+        <h2 id={id} className="classroom-title">Students</h2>
         {report.photoKeptUntil && <PhotoButton classId={classId} scanId={report.id} />}
       </div>
-      {report.rows.length === 0 && <p className="teach-text">No results are left in this scan.</p>}
-      <ul className="teach-list teach-list--ruled">
+      {report.rows.length === 0 && <p className="classroom-text">No results are left in this scan.</p>}
+      <ul className="classroom-list classroom-list--ruled">
         {report.rows.map((row) => (
-          <li key={row.studentId} className="teach-item">
-            <div className="teach-item__main">
-              <p className="teach-item__title">{row.name}</p>
-              <p className="teach-meta">{rowNote(row)}</p>
+          <li key={row.studentId} className="classroom-item">
+            <div className="classroom-item__main">
+              <p className="classroom-item__title">{row.name}</p>
+              <p className="classroom-meta">{rowNote(row)}</p>
             </div>
             <Chip tone={bandOf(row.band).tone}>{bandOf(row.band).label}</Chip>
           </li>
@@ -78,19 +79,19 @@ export default function ScanReport() {
 
   return (
     <Page title={report ? scanTitle(report) : "Class scan"} back={{ to: classPath, label: "Back to the class" }}>
-      <div className="teach-stack">
-        {status === "loading" && <TeachingSkeleton />}
+      <div className="classroom-stack">
+        {status === "loading" && <CardsSkeleton />}
         {status === "failed" && <LoadError message={error} onRetry={reload} />}
         {report && (
           <>
             <section className="teach-notice">
               <h2 className="teach-notice__title">{REPORT_NOTICE_TITLE}</h2>
-              <p className="teach-text">{REPORT_NOTICE}</p>
+              <p className="classroom-text">{REPORT_NOTICE}</p>
             </section>
             <Counts counts={report.counts} />
             <Students classId={classId} report={report} />
             <div className="teach-foot">
-              <p className="teach-meta">{reportFooter(report)}</p>
+              <p className="classroom-meta">{reportFooter(report)}</p>
               <Button variant="danger" onClick={() => setAsking(true)}>Delete scan</Button>
             </div>
           </>
@@ -107,7 +108,7 @@ export default function ScanReport() {
         onCancel={close}
       >
         Its results and photo are deleted for good. The record of who opened it stays.
-        {deleteError && <span className="teach-dialog-error" role="alert"> {deleteError}</span>}
+        {deleteError && <span className="classroom-dialog-error" role="alert"> {deleteError}</span>}
       </ConfirmDialog>
     </Page>
   );
