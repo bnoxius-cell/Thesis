@@ -23,8 +23,12 @@ import fileUserDayModel from '../models/fileUserDayModel.js';
 import workloadSnapshotModel from '../models/workloadSnapshotModel.js';
 import faceReadingModel from '../models/faceReadingModel.js';
 import adminChangeModel from '../models/adminChangeModel.js';
+import facultyChangeModel from '../models/facultyChangeModel.js';
+import facultyClassModel from '../models/facultyClassModel.js';
+import classMemberModel from '../models/classMemberModel.js';
 import { PSSResponse, WHOResponse } from '../models/Survey.js';
 import { removeFiles } from './storedFiles.js';
+import { deleteClasses, removeMemberships } from './classCascade.js';
 
 // Every place a student's id is stored. `field` is the path to the id inside the model
 // (`collaborators.user` is inside an array of sub-documents).
@@ -59,6 +63,11 @@ export const USER_DATA = [
     { model: faceReadingModel, field: 'user', how: 'delete' },
     // Admin access given to or taken from them.
     { model: adminChangeModel, field: 'target', how: 'delete' },
+    // Faculty access given to or taken from them.
+    { model: facultyChangeModel, field: 'target', how: 'delete' },
+    // Classes they teach, with everything in them; the classes they're in, as if they left.
+    { model: facultyClassModel, field: 'faculty', how: 'delete', cleanup: (filter) => deleteClasses(filter) },
+    { model: classMemberModel, field: 'student', how: 'delete', cleanup: (filter) => removeMemberships(filter) },
     // A member's own choices over a shared timetable (follow, hide, customize).
     { model: classChoiceModel, field: 'user', how: 'delete' },
     // Their own proposals to change a shared class.
@@ -72,6 +81,7 @@ export const USER_DATA = [
     { model: classProposalModel, field: 'decidedBy', how: 'clear' },
     // Admin access they gave or took from someone else: the record stays, without them.
     { model: adminChangeModel, field: 'actor', how: 'clear' },
+    { model: facultyChangeModel, field: 'actor', how: 'clear' },
     // The template stays so groupmates can still add the task from an old message.
     { model: taskShareModel, field: 'createdBy', how: 'clear' },
     // Messages stay for the group, without a sender.

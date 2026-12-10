@@ -19,6 +19,7 @@ import healthRouter from './routes/healthRoutes.js';
 import adminRouter from './routes/adminRoutes.js';
 import progressRouter from './routes/progressRoutes.js';
 import faceRouter from './routes/faceRoutes.js';
+import classRouter from './routes/classRoutes.js';
 
 // Express app wiring only — no DB connection, no app.listen(). Kept separate from
 // server.js so tests can import the app directly (via supertest) without booting
@@ -78,6 +79,8 @@ app.use('/api/flashcards', flashcardRouter);
 app.use('/api/feedback', feedbackRouter);
 app.use('/api/progress', progressRouter);
 app.use('/api/face', faceRouter);
+// Faculty classes: teacher routes are faculty only (utils/facultyAccess.js), everyone else gets a 404.
+app.use('/api/classes', classRouter);
 // Admin only (utils/adminAccess.js); everyone else gets a 404.
 app.use('/api/admin', adminRouter);
 
