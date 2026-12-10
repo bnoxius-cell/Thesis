@@ -168,7 +168,7 @@ describe('joining and leaving', () => {
         await userModel.updateOne({ _id: teacher._id }, { name: 'Ms Cruz' });
         const created = await makeClass(teacher);
         const student = await makeUser();
-        const expected = { id: created.id, name: 'IT 301', section: 'BSIT 3-1', teacherName: 'Ms Cruz' };
+        const expected = { id: created.id, name: 'IT 301', section: 'BSIT 3-1', teacherName: 'Ms Cruz', scanOptIn: false };
 
         const res = await join(student, `  ${created.joinCode.toLowerCase().slice(0, 3)} ${created.joinCode.slice(3)} `);
         expect(res.status).toBe(200);
@@ -207,6 +207,30 @@ describe('joining and leaving', () => {
         await deleteAccount(student._id);
         expect((await join(student, joinCode)).status).toBe(404);
         expect(await classMemberModel.countDocuments()).toBe(0);
+    });
+
+    test('an unverified account cannot join', async () => {
+        const teacher = await makeTeacher();
+        const { joinCode } = await makeClass(teacher);
+        const res = await join(await makeUser({ isAccountVerified: false }), joinCode);
+        expect(res.status).toBe(403);
+        expect(res.body).toEqual({ success: false, message: 'Verify your email first.' });
+        expect(await classMemberModel.countDocuments()).toBe(0);
+    });
+
+    test('a class whose teacher is no longer faculty is hidden from students, and comes back with access', async () => {
+        const teacher = await makeTeacher();
+        const created = await makeClass(teacher);
+        const member = await makeUser();
+        await join(member, created.joinCode);
+        await userModel.updateOne({ _id: teacher._id }, { isFaculty: false });
+
+        expect((await join(await makeUser(), created.joinCode)).body).toEqual(NO_CODE);
+        expect((await mine(member)).body.classes).toEqual([]);
+        expect(await memberIds(created.id)).toEqual([String(member._id)]);
+
+        await userModel.updateOne({ _id: teacher._id }, { isFaculty: true });
+        expect((await mine(member)).body.classes.map(({ id }) => id)).toEqual([created.id]);
     });
 
     test("a teacher can't join their own class", async () => {

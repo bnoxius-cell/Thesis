@@ -26,9 +26,11 @@ import adminChangeModel from '../models/adminChangeModel.js';
 import facultyChangeModel from '../models/facultyChangeModel.js';
 import facultyClassModel from '../models/facultyClassModel.js';
 import classMemberModel from '../models/classMemberModel.js';
+import faceTemplateModel from '../models/faceTemplateModel.js';
+import scanMatchModel from '../models/scanMatchModel.js';
 import { PSSResponse, WHOResponse } from '../models/Survey.js';
 import { removeFiles } from './storedFiles.js';
-import { deleteClasses, removeMemberships } from './classCascade.js';
+import { deleteClasses, removeMemberships, unenrolStudent } from './classCascade.js';
 
 // Every place a student's id is stored. `field` is the path to the id inside the model
 // (`collaborators.user` is inside an array of sub-documents).
@@ -68,6 +70,12 @@ export const USER_DATA = [
     // Classes they teach, with everything in them; the classes they're in, as if they left.
     { model: facultyClassModel, field: 'faculty', how: 'delete', cleanup: (filter) => deleteClasses(filter) },
     { model: classMemberModel, field: 'student', how: 'delete', cleanup: (filter) => removeMemberships(filter) },
+    // Their enrolled face for class scans, as if they un-enrolled.
+    { model: faceTemplateModel, field: 'user', how: 'delete', cleanup: ({ user }) => unenrolStudent(user) },
+    // Class scan match tokens: the ones they made as a teacher, and the ones that name them (a token
+    // naming them would let a photo with them clear be saved).
+    { model: scanMatchModel, field: 'faculty', how: 'delete' },
+    { model: scanMatchModel, field: 'matches.student', how: 'delete' },
     // A member's own choices over a shared timetable (follow, hide, customize).
     { model: classChoiceModel, field: 'user', how: 'delete' },
     // Their own proposals to change a shared class.

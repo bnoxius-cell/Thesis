@@ -17,6 +17,8 @@ export default defineConfig({
             NODE_ENV: 'test',
             JWT_SECRET: 'test-jwt-secret-do-not-use-in-prod',
             GOOGLE_CLIENT_ID: 'test-google-client-id',
+            // Class scan templates: a fixed 32-byte test key (base64), never a real one.
+            FACE_TEMPLATE_KEY: Buffer.alloc(32, 7).toString('base64'),
             // Files: blank so a developer's server/.env can never reach R2 or Cloudflare from a test.
             // ADMIN_EMAILS: blank so nobody is an admin unless a test says so.
             ...Object.fromEntries(
