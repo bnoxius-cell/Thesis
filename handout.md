@@ -2,6 +2,11 @@
 
 Main session: read this first after a `/clear` (state and rules), then `roadmap.md` (the ordered open work) and `next-prompt.md` (the single next task, if it exists). Subagents skip all three unless the brief says otherwise. Rules are in `CLAUDE.md`, feature notes in `.claude/docs/`. History: `.claude/docs/archive/2026-11-13/handout.md` and `.claude/docs/archive/2026-11-14/handout.md` (the long per-day log).
 
+## NEXT (2026-12-10, before /clear): admin page blank on live, see `next-prompt.md`
+- `/admin` on stresscare.xyz crashes: `Cannot destructure property 'weeks'` (`HeatmapCard.jsx:8`, `data.heatmap` undefined). Likely the live API (`stresscare-api-g0o1`, second Render account) has not deployed `41500ad`; NOT confirmed. Vercel did deploy it.
+- Live API health is fine (db up, files on). Do not switch to the Gmail standby (files off, no push).
+- Chrome on this machine is signed in to the Gmail Render account only.
+
 ## SHIPPED (2026-12-10): honesty gate, account deletion, admin extras, check-in timing
 - `feature/final-legal` merged to `main` and pushed to `production`. Owner skipped the code review (honesty H2, account deletion client, admin heatmap/CSV, T1 not reviewed) and no browser checks were run.
 - Tests 2373/2374; the one failure (`storedFiles.test.js`, longer-than-recorded bytes, got `daily_limit`) is flaky, 47/47 alone. Build passed.
