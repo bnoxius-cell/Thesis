@@ -4,8 +4,9 @@ import faceTemplateModel from '../models/faceTemplateModel.js';
 import scanMatchModel from '../models/scanMatchModel.js';
 import classScanModel from '../models/classScanModel.js';
 import classScanResultModel from '../models/classScanResultModel.js';
-import accessLogModel from '../models/accessLogModel.js';
+import accessLogModel, { SCAN_ACTIONS } from '../models/accessLogModel.js';
 import { removeFiles } from './storedFiles.js';
+import { forgetReportsOutsideClasses } from './sharedReports.js';
 
 // Everything that goes with a class membership, a class or a face enrolment (plan 44, section 4). One
 // place, so the class scan batches add their data here and every way out (opting out, un-enrolling,
@@ -35,14 +36,18 @@ export const deleteScans = async (filter) => {
 
 // What the class scans hold about a student, in one class or (without classId) in all of them: match
 // tokens naming them (so a photo with them clear can't be saved from one), every photo they're clear in
-// (the whole photo), their result rows, and their id in the access log. Other students' rows stay.
+// (the whole photo), their result rows, and their id in the scans' access log rows. Other students' rows
+// stay, and so do face check reports they sent (those follow the class memberships, not the scans).
 export const forgetStudentInScans = async (studentId, { classId } = {}) => {
     const inClass = classId ? { class: classId } : {};
     await scanMatchModel.deleteMany({ 'matches.student': studentId, ...inClass });
     const scanIds = await classScanResultModel.distinct('scan', { student: studentId, ...inClass });
     await deleteScanPhotos({ _id: { $in: scanIds } });
     await classScanResultModel.deleteMany({ student: studentId, ...inClass });
-    await accessLogModel.updateMany({ subjects: studentId, ...inClass }, { $pull: { subjects: studentId } });
+    await accessLogModel.updateMany(
+        { subjects: studentId, action: { $in: SCAN_ACTIONS }, ...inClass },
+        { $pull: { subjects: studentId } },
+    );
 };
 
 const forgetClassScans = async (classIds) => {
@@ -66,25 +71,40 @@ export const unenrolStudent = async (studentId) => {
     await forgetStudentInScans(studentId);
 };
 
+// The { student, faculty } of each membership row ({ class, student }), for forgetReportsOutsideClasses.
+// `classes` are the rows' classes with their `faculty`.
+const teacherPairs = (rows, classes) => {
+    const teacherOf = new Map(classes.map(({ _id, faculty }) => [String(_id), faculty]));
+    return rows
+        .filter(({ class: classId }) => teacherOf.has(String(classId)))
+        .map(({ class: classId, student }) => ({ student, faculty: teacherOf.get(String(classId)) }));
+};
+
 // Memberships matching `filter` (a student leaving, a teacher removing them, a deleted account), with
-// what the scans hold about each of them in that class. Answers how many went.
+// what the scans hold about each of them in that class and the reports they sent its teacher (unless they
+// still share another class). Answers how many went.
 export const removeMemberships = async (filter) => {
     const rows = await classMemberModel.find(filter).select('class student').lean();
     if (!rows.length) return 0;
+    const classes = await facultyClassModel.find({ _id: { $in: rows.map((row) => row.class) } }).select('faculty').lean();
     const { deletedCount } = await classMemberModel.deleteMany({ _id: { $in: rows.map(({ _id }) => _id) } });
     await Promise.all(rows.map(({ class: classId, student }) => forgetStudentInScans(student, { classId })));
+    await forgetReportsOutsideClasses(teacherPairs(rows, classes));
     return deletedCount;
 };
 
-// Classes matching `filter` with everything in them. The class goes first, so nobody can join it while
-// its memberships are being deleted.
+// Classes matching `filter` with everything in them, and the reports their students sent the teacher
+// (unless they share another class). The class goes first, so nobody can join it while its memberships
+// are being deleted.
 export const deleteClasses = async (filter) => {
-    const classes = await facultyClassModel.find(filter).select('_id').lean();
+    const classes = await facultyClassModel.find(filter).select('faculty').lean();
     if (!classes.length) return 0;
     const ids = classes.map(({ _id }) => _id);
     const { deletedCount } = await facultyClassModel.deleteMany({ _id: { $in: ids } });
     await forgetClassScans(ids);
+    const members = await classMemberModel.find({ class: { $in: ids } }).select('class student').lean();
     await classMemberModel.deleteMany({ class: { $in: ids } });
+    await forgetReportsOutsideClasses(teacherPairs(members, classes));
     return deletedCount;
 };
 

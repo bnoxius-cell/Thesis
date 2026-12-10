@@ -1,0 +1,89 @@
+/* The face check report (Figma 44-ST-5 486:3875, teacher's copy 44-TC-5 486:3303): a row of number cards
+   and the Send to a teacher card. Flat cards and rows come from shared/ui/classroom.css. */
+@layer pages {
+  .face-report-stats {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  @media (min-width: 600px) {
+    .face-report-stats {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .face-report-stat {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+    padding: 20px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+  .face-report-stat__value {
+    color: var(--accent);
+    font: 600 var(--text-xl) / 28px var(--font-ui);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .face-report-stat__label {
+    color: var(--text-muted);
+    font: 400 var(--text-xs) / 18px var(--font-ui);
+  }
+
+  /* ---- Send to a teacher: one row per teacher, the picked one marked "Selected" ---- */
+  .face-report-send.ui-card {
+    gap: 10px;
+  }
+  .face-report-teachers {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .face-report-teacher {
+    position: relative;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-3);
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 0;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .face-report-teacher + .face-report-teacher {
+    border-top: 1px solid var(--border);
+  }
+  .face-report-teacher:has(.face-report-teacher__input:focus-visible) {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+  .face-report-teacher__input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .face-report-teacher__mark {
+    transition: opacity var(--dur-1) var(--ease-out);
+  }
+  .face-report-teacher:not(:has(:checked)) .face-report-teacher__mark {
+    opacity: 0;
+  }
+  .face-report-rule {
+    height: 1px;
+    margin: 0;
+    border: 0;
+    background: var(--border);
+  }
+}

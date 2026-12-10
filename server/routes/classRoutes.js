@@ -11,6 +11,7 @@ import {
 import {
     saveScan, listScans, getScan, getScanPhotoLink, removeScan, listMyResults,
 } from '../controllers/classScanReportController.js';
+import { listReceived, getReceived } from '../controllers/faceReportController.js';
 import { classScanUpload } from '../utils/classScanUpload.js';
 
 // Faculty classes (plan 44). Teacher routes live on their own router behind requireFaculty, so a new one
@@ -30,9 +31,16 @@ teachingRouter.get('/:id/scans/:scanId', getScan);
 teachingRouter.post('/:id/scans/:scanId/photo-link', getScanPhotoLink);
 teachingRouter.delete('/:id/scans/:scanId', removeScan);
 
+// Face check reports students sent this teacher.
+const facultyReportsRouter = express.Router();
+facultyReportsRouter.use(requireFaculty);
+facultyReportsRouter.get('/', listReceived);
+facultyReportsRouter.get('/:id', getReceived);
+
 const classRouter = express.Router();
 classRouter.use(userAuth);
 classRouter.post('/faculty/agreement', requireFacultyAccount, acceptFacultyAgreement);
+classRouter.use('/faculty/reports', facultyReportsRouter);
 classRouter.use('/teaching', teachingRouter);
 
 // Students: only their own memberships.

@@ -3,6 +3,7 @@ import { useAuth } from "@/pages/authentication/AuthContext";
 import { SUPPORT_EMAILS } from "@/pages/legal/legalContent";
 import ClassScansGroup from "./ClassScansGroup";
 import FaceCheckGroup from "./FaceCheckGroup";
+import SentReportsGroup from "./SentReportsGroup";
 import SettingsRow, { SettingsGroup } from "./SettingsRow";
 
 const formatDate = (value) => {
@@ -24,7 +25,8 @@ const ReadLink = ({ to, label }) => (
 );
 
 // Privacy (Figma 290:15766, phone 292:2270): the agreement with links to the real text, what other
-// students can see, the optional face check and class face scans, and how to ask for the account to be deleted.
+// students can see, the optional face check, class face scans and face check reports sent to teachers, and
+// how to ask for the account to be deleted.
 export default function PrivacyTab() {
   const { userData } = useAuth();
   const agreed = userData?.termsAcceptedAt ? formatDate(userData.termsAcceptedAt) : null;
@@ -45,6 +47,7 @@ export default function PrivacyTab() {
       </SettingsGroup>
       <FaceCheckGroup agreedOn={userData?.faceConsentAt ? formatDate(userData.faceConsentAt) : null} />
       <ClassScansGroup />
+      <SentReportsGroup />
       {/* Interim: until the server can delete an account, ask by email. The Delete my account row replaces this one. */}
       <SettingsGroup title="Delete your account">
         <SettingsRow

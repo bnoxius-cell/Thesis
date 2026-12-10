@@ -10,3 +10,6 @@ export { toBase64Float32 } from "./engine/descriptors";
 export { CHECK_MS, FACE_MODEL_VERSION, READINGS_FOR_USUAL, compareToUsual } from "./engine/faceSignal";
 export { CHECK_SECONDS, FACE_CHECK_PATH } from "./copy";
 export { COMPARISON_WORDS } from "./readingWords";
+// The face check report (plan 44, R1): its words and number cards, shared with the teacher's copy.
+export { default as ReportStats } from "./ReportStats";
+export { READING_WORDS, REPORT_CAVEAT, REPORT_PATH, checkInRows, sentLine, teacherStats } from "./reportWords";
