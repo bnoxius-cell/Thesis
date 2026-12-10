@@ -51,4 +51,42 @@
     background: var(--surface-2);
     transform: scaleX(-1);
   }
+  /* /dev/class-scan: the photo with its boxes, the review image, and the numbers. */
+  .specimen-canvas {
+    max-width: 100%;
+    height: auto;
+    border-radius: var(--radius-md);
+  }
+  .specimen-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    width: 100%;
+  }
+  .specimen-check {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+  }
+  .specimen-check input {
+    width: auto;
+  }
+  .specimen-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .specimen-table {
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+  .specimen-table th,
+  .specimen-table td {
+    padding: var(--space-1) var(--space-2);
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+    white-space: nowrap;
+  }
 }

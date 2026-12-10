@@ -4,6 +4,9 @@
 export { default as useFaceCheck } from "./useFaceCheck";
 export { default as useFaceReadings } from "./useFaceReadings";
 export { hasCamera } from "./engine/camera";
+// Class scan enrolment (plan 44): three descriptors of the student's face from the live camera.
+export { captureEnrolment } from "./engine/enrolCapture";
+export { toBase64Float32 } from "./engine/descriptors";
 export { CHECK_MS, FACE_MODEL_VERSION, READINGS_FOR_USUAL, compareToUsual } from "./engine/faceSignal";
 export { CHECK_SECONDS, FACE_CHECK_PATH } from "./copy";
 export { COMPARISON_WORDS } from "./readingWords";
