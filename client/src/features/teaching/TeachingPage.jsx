@@ -3,37 +3,30 @@ import { Link, useNavigate } from "react-router-dom";
 import { GraduationCap } from "lucide-react";
 import { Button, Card, CardsSkeleton, EmptyState, LoadError } from "@/shared/ui";
 import Page from "@/app/shell/Page";
-import { dayOf } from "@/shared/lib/dates";
 import { plural } from "@/shared/lib/plural";
+import { lastReadingLine } from "./copy";
 import NewClassDialog from "./NewClassDialog";
 import ReceivedReports from "./ReceivedReports";
-import { useClasses, useLastScans } from "./useTeaching";
+import { useClasses } from "./useTeaching";
 import "@/shared/ui/classroom.css";
 import "./teaching.css";
 
-// "Last scan Dec 11", "No scans yet", or nothing while it is still being asked.
-function lastScanLine(createdAt) {
-  if (createdAt === undefined) return "\u00a0"; // holds the line, so the card doesn't grow when it arrives
-  return createdAt ? `Last scan ${dayOf(createdAt)}` : "No scans yet";
-}
-
-function ClassCard({ row, lastScan }) {
+function ClassCard({ row }) {
   return (
     <li>
       <Card as={Link} to={`/teaching/${row.id}`} interactive className="classroom-card teach-class">
         <span className="teach-class__name">{row.name}</span>
         <span className="teach-class__members">{[row.section, plural(row.memberCount, "member")].filter(Boolean).join(" · ")}</span>
-        <span className="classroom-meta">{lastScanLine(lastScan)}</span>
+        <span className="classroom-meta">{lastReadingLine(row)}</span>
       </Card>
     </li>
   );
 }
 
-// /teaching (Figma 44-TC-1 486:2702): the teacher's classes and New class, then reports students sent.
+// /teaching (Figma 45-TC-1 487:676): the teacher's classes and New class, then reports students sent.
 export default function TeachingPage() {
   const navigate = useNavigate();
   const { status, data, error, reload } = useClasses();
-  const lastScans = useLastScans(data?.classes);
   const [creating, setCreating] = useState(false);
   const classes = data?.classes;
 
@@ -54,7 +47,7 @@ export default function TeachingPage() {
               <Button onClick={() => setCreating(true)}>New class</Button>
             </div>
             <ul className="teach-classes">
-              {classes.map((row) => <ClassCard key={row.id} row={row} lastScan={lastScans[row.id]} />)}
+              {classes.map((row) => <ClassCard key={row.id} row={row} />)}
             </ul>
           </>
         )}

@@ -5,22 +5,56 @@ import { Button, Card, CardsSkeleton, ConfirmDialog, LoadError } from "@/shared/
 import Page from "@/app/shell/Page";
 import NotFound from "@/app/NotFound";
 import { newClassCode, removeMember } from "@/shared/api/classes";
-import { scanTitle } from "@/shared/lib/classScanWords";
-import { scanMeta } from "./copy";
-import { useMembers, useScans, useTeachingClass } from "./useTeaching";
+import { moodTitle, scanTitle } from "@/shared/lib/classScanWords";
+import { dateTimeOf } from "@/shared/lib/dates";
+import { MOOD_LIST_DISCLAIMER, scanMeta } from "./copy";
+import { MoodSummary } from "./MoodTotals";
+import ReadingChooser from "./ReadingChooser";
+import { useMembers, useMoods, useScans, useTeachingClass } from "./useTeaching";
 import "@/shared/ui/classroom.css";
 import "./teaching.css";
 
 const BACK = { to: "/teaching", label: "Back to Teaching" };
 
+function MoodCard({ classId, moods }) {
+  const id = useId();
+  const rows = moods.data?.moods;
+  return (
+    <Card as="section" className="classroom-card" aria-labelledby={id}>
+      <h2 id={id} className="classroom-title">Class mood</h2>
+      {moods.status === "loading" && <p className="classroom-text" role="status">Loading...</p>}
+      {moods.status === "failed" && <LoadError message={moods.error} onRetry={moods.reload} />}
+      {rows?.length === 0 && <p className="classroom-text">No readings yet. One photo of the class starts it.</p>}
+      {rows?.length > 0 && (
+        <>
+          <ul className="classroom-list">
+            {rows.map((mood) => (
+              <li key={mood.id} className="classroom-item teach-mood__row">
+                <div className="teach-mood__top">
+                  <div className="classroom-item__main">
+                    <p className="classroom-item__title">{moodTitle(mood)}</p>
+                    <p className="classroom-meta">{dateTimeOf(mood.createdAt)}</p>
+                  </div>
+                  <Button variant="secondary" to={`/teaching/${classId}/moods/${mood.id}`} aria-label={`Open ${moodTitle(mood)}, ${dateTimeOf(mood.createdAt)}`}>
+                    Open
+                  </Button>
+                </div>
+                <MoodSummary counts={mood.counts} />
+              </li>
+            ))}
+          </ul>
+          <p className="classroom-meta">{MOOD_LIST_DISCLAIMER}</p>
+        </>
+      )}
+    </Card>
+  );
+}
+
 function ScansCard({ classId, scans }) {
   const id = useId();
   return (
     <Card as="section" className="classroom-card" aria-labelledby={id}>
-      <div className="classroom-row">
-        <h2 id={id} className="classroom-title">Scans</h2>
-        <Button to={`/teaching/${classId}/scan`}>Scan class</Button>
-      </div>
+      <h2 id={id} className="classroom-title">Class scans</h2>
       {scans.status === "loading" && <p className="classroom-text" role="status">Loading...</p>}
       {scans.status === "failed" && <LoadError message={scans.error} onRetry={scans.reload} />}
       {scans.data?.scans.length === 0 && <p className="classroom-text">No scans yet. One photo of the class starts it.</p>}
@@ -158,12 +192,15 @@ function MembersCard({ classId, members, onRemoved }) {
   );
 }
 
-// /teaching/:classId (Figma 44-TC-2 486:2850): scans on the left, join code and members on the right.
+// /teaching/:classId (Figma 45-TC-2 487:739): "New reading", then class mood and class scans on the left,
+// join code and members on the right. The two histories are never merged, so they aren't compared.
 export default function ClassPage() {
   const { classId } = useParams();
   const classes = useTeachingClass(classId);
   const members = useMembers(classId);
   const scans = useScans(classId);
+  const moods = useMoods(classId);
+  const [choosing, setChoosing] = useState(false);
   const row = classes.found;
 
   if (row === null) return <NotFound shell />;
@@ -182,12 +219,21 @@ export default function ClassPage() {
       {classes.status === "loading" && <CardsSkeleton />}
       {classes.status === "failed" && <LoadError message={classes.error} onRetry={classes.reload} />}
       {row && (
-        <div className="teach-columns">
-          <ScansCard classId={classId} scans={scans} />
-          <div className="classroom-stack classroom-stack--tight">
-            <JoinCodeCard row={row} onChanged={codeChanged} />
-            <MembersCard classId={classId} members={members} onRemoved={memberRemoved} />
+        <div className="classroom-stack">
+          <div className="classroom-actions">
+            <Button onClick={() => setChoosing(true)}>New reading</Button>
           </div>
+          <div className="teach-columns">
+            <div className="classroom-stack classroom-stack--tight">
+              <MoodCard classId={classId} moods={moods} />
+              <ScansCard classId={classId} scans={scans} />
+            </div>
+            <div className="classroom-stack classroom-stack--tight">
+              <JoinCodeCard row={row} onChanged={codeChanged} />
+              <MembersCard classId={classId} members={members} onRemoved={memberRemoved} />
+            </div>
+          </div>
+          {choosing && <ReadingChooser row={row} onClose={() => setChoosing(false)} />}
         </div>
       )}
     </Page>

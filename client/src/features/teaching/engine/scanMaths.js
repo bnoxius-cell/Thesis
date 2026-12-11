@@ -61,13 +61,12 @@ export function matchedFaces(faces, matches) {
   });
 }
 
-// One entry of the upload's `results`, as server/utils/classScan.js RESULT_RANGES expects. `read` is
-// { expressions, yaw, luma } for this face; with no expressions the top probability is 0, which the
-// server reads as "Couldn't tell". The server works out the band.
-export function resultFor({ face, box, score }, { expressions, yaw, luma }) {
+// The numbers a band is worked out from, as server/utils/classScan.js RESULT_RANGES expects them, for a
+// face { box, score } and its `read` { expressions, yaw, luma }. With no expressions the top probability
+// is 0, which reads as "Couldn't tell".
+export function readingFor({ box, score }, { expressions, yaw, luma }) {
   const probabilities = Object.values(expressions ?? {}).filter(Number.isFinite);
   return {
-    face,
     tension: Math.round(expressionTension(expressions) * 100),
     faceWidth: Math.max(1, Math.round(box.width)),
     detectScore: round(clamp(score, 0, 1), 3),
@@ -76,6 +75,9 @@ export function resultFor({ face, box, score }, { expressions, yaw, luma }) {
     topExpressionProbability: round(probabilities.length ? Math.max(...probabilities) : 0, 3),
   };
 }
+
+// One entry of the upload's `results`. The server works out the band.
+export const resultFor = (face, read) => ({ face: face.face, ...readingFor(face, read) });
 
 // The pixel block size for the review image, in photo pixels: big enough that the widest face found is
 // at most FACE_BLOCKS blocks across. The floor alone covers any face up to MIN_BLOCK_PX * FACE_BLOCKS
