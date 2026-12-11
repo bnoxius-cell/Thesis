@@ -51,6 +51,8 @@ const teacherClass = (row, memberCount) => ({
     joinCode: row.joinCode,
     memberCount,
     archivedAt: row.archivedAt,
+    lastScanAt: row.lastScanAt ?? null,
+    lastMoodAt: row.lastMoodAt ?? null,
     createdAt: row.createdAt,
 });
 

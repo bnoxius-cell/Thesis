@@ -11,6 +11,7 @@ import {
 import {
     saveScan, listScans, getScan, getScanPhotoLink, removeScan, listMyResults,
 } from '../controllers/classScanReportController.js';
+import { saveMood, listMoods, getMood, removeMood } from '../controllers/classMoodController.js';
 import { listReceived, getReceived } from '../controllers/faceReportController.js';
 import { classScanUpload } from '../utils/classScanUpload.js';
 
@@ -30,6 +31,10 @@ teachingRouter.get('/:id/scans', listScans);
 teachingRouter.get('/:id/scans/:scanId', getScan);
 teachingRouter.post('/:id/scans/:scanId/photo-link', getScanPhotoLink);
 teachingRouter.delete('/:id/scans/:scanId', removeScan);
+teachingRouter.post('/:id/moods', saveMood);
+teachingRouter.get('/:id/moods', listMoods);
+teachingRouter.get('/:id/moods/:moodId', getMood);
+teachingRouter.delete('/:id/moods/:moodId', removeMood);
 
 // Face check reports students sent this teacher.
 const facultyReportsRouter = express.Router();

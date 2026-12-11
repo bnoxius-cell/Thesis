@@ -3,6 +3,7 @@ import facultyClassModel from '../models/facultyClassModel.js';
 import classScanModel, { SCAN_MOMENTS, SCAN_NOTE_MAX } from '../models/classScanModel.js';
 import classScanResultModel from '../models/classScanResultModel.js';
 import { PHOTO_DAYS, bandFor, compareToUsualInClass, scanResultsFrom } from '../utils/classScan.js';
+import { scanGapRefusal } from '../utils/classMood.js';
 import { consentingStudents } from '../utils/classScanConsent.js';
 import { deleteScans } from '../utils/classCascade.js';
 import {
@@ -94,6 +95,8 @@ export const saveScan = async (req, res) => {
     try {
         const found = await ownClass(req, req.params.id);
         if (!found) return fail(res, 404, NO_CLASS);
+        const gap = scanGapRefusal(found.lastMoodAt);
+        if (gap) return res.status(409).json(gap);
         const now = new Date();
         const match = await scanMatchModel.findOne({
             token: fields.token, faculty: req.faculty._id, class: found._id, usedAt: null, expiresAt: { $gt: now },
@@ -131,6 +134,7 @@ export const saveScan = async (req, res) => {
             await forgetToken();
             return scanAgain(res, CHOICE_CHANGED);
         }
+        await facultyClassModel.updateOne({ _id: found._id }, { $set: { lastScanAt: scan.createdAt } });
         const { report } = await scanReport(scan);
         res.status(201).json({
             success: true,

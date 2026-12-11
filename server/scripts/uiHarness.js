@@ -9,7 +9,8 @@
 //
 // Accounts (password Password123): maria@student.fatima.edu.ph (full data),
 // ana@student.fatima.edu.ph (empty), jose@student.fatima.edu.ph (a friend),
-// admin@student.fatima.edu.ph (the only admin: opens /admin, which has seeded numbers to draw).
+// admin@student.fatima.edu.ph (the only admin: opens /admin, which has seeded numbers to draw),
+// teacher@student.fatima.edu.ph (faculty: teaches IT 301, with two students and three class moods).
 // Never use port 5000: that is the real dev server.
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
@@ -44,6 +45,8 @@ const { default: flashcardModel } = await import('../models/flashcardModel.js');
 const { default: notificationModel } = await import('../models/notificationModel.js');
 const { LEGAL_VERSION } = await import('../utils/legal.js');
 const { pledgeAccepted } = await import('../utils/honesty.js');
+const { FACULTY_AGREEMENT_VERSION } = await import('../utils/facultyAccess.js');
+const { MOOD_NOTICE_VERSION } = await import('../utils/classMood.js');
 
 app.listen(PORT, () => console.log(`UI harness API on ${base}`));
 
@@ -62,6 +65,9 @@ await makeUser('Ana Cruz', 'ana@student.fatima.edu.ph');
 const jose = await makeUser('Jose Reyes', 'jose@student.fatima.edu.ph');
 const lia = await makeUser('Lia Gomez', 'lia@student.fatima.edu.ph');
 await makeUser('Admin Reyes', 'admin@student.fatima.edu.ph');
+await makeUser('Teacher Dela Cruz', 'teacher@student.fatima.edu.ph', {
+    isFaculty: true, facultyAgreementAt: new Date(), facultyAgreementVersion: FACULTY_AGREEMENT_VERSION,
+});
 
 const login = async (email) => {
     const res = await fetch(`${base}/api/auth/login`, {
@@ -250,4 +256,19 @@ for (let weeksBack = 1; weeksBack <= 10; weeksBack++) {
     }
 }
 
-console.log('Seeded. Log in as maria@student.fatima.edu.ph / Password123 (or ana@ for an empty account).');
+// A class the teacher runs, with two students in it and three class mood readings.
+const teacherApi = await login('teacher@student.fatima.edu.ph');
+const { class: it301 } = await teacherApi('/api/classes/teaching', 'POST', { name: 'IT 301', section: 'BSIT 3-1' });
+for (const studentApi of [joseApi, liaApi]) await studentApi('/api/classes/join', 'POST', { code: it301.joinCode });
+const moodReadings = [
+    ['before', 'Before the quiz', { relaxed: 14, neutral: 11, tense: 4, unsure: 3 }],
+    ['during', 'Midterm', { relaxed: 5, neutral: 12, tense: 13, unsure: 2 }],
+    ['after', '', { relaxed: 18, neutral: 9, tense: 2, unsure: 1 }],
+];
+for (const [moment, note, counts] of moodReadings) {
+    await teacherApi(`/api/classes/teaching/${it301.id}/moods`, 'POST', {
+        noticeConfirmed: true, noticeVersion: MOOD_NOTICE_VERSION, moment, note, counts, engineVersion: 'harness',
+    });
+}
+
+console.log('Seeded. Log in as maria@student.fatima.edu.ph / Password123 (or ana@ for an empty account, teacher@ for faculty).');

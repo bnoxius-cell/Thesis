@@ -6,6 +6,7 @@ import scanMatchModel, { MATCH_TOKEN_MINUTES } from '../models/scanMatchModel.js
 import {
     CLASS_SCAN_CONSENT_VERSION, ENROL_DESCRIPTORS, MAX_FACES, enrolmentProblem, matchFaces,
 } from '../utils/classScan.js';
+import { scanGapRefusal } from '../utils/classMood.js';
 import { templateKey, sealDescriptor, openDescriptor, descriptorFromBase64 } from '../utils/faceTemplates.js';
 import { optOutOfClassScans, unenrolStudent } from '../utils/classCascade.js';
 import { OPTED_IN, enrolmentFilter } from '../utils/classScanConsent.js';
@@ -163,6 +164,8 @@ export const matchClassFaces = async (req, res) => {
     try {
         const found = await ownClass(req, req.params.id);
         if (!found) return fail(res, 404, NO_CLASS);
+        const gap = scanGapRefusal(found.lastMoodAt);
+        if (gap) return res.status(409).json(gap);
         const matches = matchFaces(faces, await matchableStudents(found._id, key));
         // No token: a scan with nobody matched can't be saved.
         if (!matches.length) return res.json({ success: true, matchToken: null, expiresAt: null, matches: [] });
