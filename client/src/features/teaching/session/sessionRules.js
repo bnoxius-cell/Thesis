@@ -14,6 +14,8 @@ export const SESSION_ID_CAP = 2000;
 export const SESSION_ENGINE_VERSION = "face-api-1.7.15-session-1";
 export const SAMPLE_SECONDS = 15;
 export const FLUSH_SECONDS = 60;
+// Off screen this long, a recording stops and saves instead of waiting paused.
+export const AWAY_MINUTES = 5;
 
 export const VIDEO_BITS_PER_SECOND = 750_000;
 // How often the recorder hands over a piece of video to store.

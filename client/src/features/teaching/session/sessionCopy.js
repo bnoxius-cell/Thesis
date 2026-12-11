@@ -61,12 +61,18 @@ export const SESSION_FAILURES = {
   gap: ["Too soon after a class scan", undefined, "Back to class"],
   already: ["A recording is already running", undefined, "Back to class"],
   ended: ["Recording stopped", "This recording stopped because the page was away too long. What was read so far is saved.", "Open report"],
-  away: ["Recording stopped", "The camera turned off while StressCare wasn't on screen, so the recording stopped. What was read so far is saved.", "Open report"],
+  away: ["Recording stopped", "StressCare was off screen too long, or the camera turned off while it was, so the recording stopped. What was read so far is saved.", "Open report"],
   cameraLost: ["Recording stopped", "The camera stopped, so the recording did too. What was read so far is saved.", "Open report"],
   nothingRead: ["Nothing was saved", "No faces were read before the recording stopped, so there's no report.", "Back to class"],
   gone: ["Nothing was saved", "This class or session no longer exists.", "Back to class"],
   saveFailed: ["Not saved yet", "StressCare couldn't be reached. The readings stay on this device and are sent the next time you open the class.", "Try again"],
 };
+
+// The nothingRead body after a recording that ran over a minute, so the teacher knows that time is gone.
+// undefined for a shorter one, which keeps the usual body.
+export const nothingReadMessage = (seconds) => (seconds > 60
+  ? "No faces could be read in this recording, so no report or video was kept."
+  : undefined);
 
 // The page heading over a failure: a start that didn't happen, or a recording that ended early.
 const STOPPED_KINDS = new Set(["ended", "away", "cameraLost", "nothingRead", "gone", "saveFailed"]);

@@ -3,7 +3,7 @@
 // pausing whenever the page isn't on screen. Nothing records in the background. No frame or per-face
 // reading is ever kept here: only the counts of each reading.
 import { detachCamera, stopCamera } from "../../facecheck/engine/camera.js";
-import { FLUSH_SECONDS, LOW_ROOM_BYTES, MAX_SESSION_MINUTES, MIN_SAMPLE_GAP_SECONDS, SAMPLE_SECONDS } from "./sessionRules.js";
+import { AWAY_MINUTES, FLUSH_SECONDS, LOW_ROOM_BYTES, MAX_SESSION_MINUTES, MIN_SAMPLE_GAP_SECONDS, SAMPLE_SECONDS } from "./sessionRules.js";
 import { CHANGE_KEEP_SECONDS } from "./sessionReport.js";
 import { takeSample } from "./takeSample.js";
 import { createVideoWriter } from "./videoWriter.js";
@@ -14,6 +14,7 @@ import { storageRoom } from "./videoStore.js";
 const REST_MS = 2000;
 const ROOM_CHECK_MS = 60 * 1000;
 const LIMIT_SECONDS = MAX_SESSION_MINUTES * 60;
+const AWAY_MS = AWAY_MINUTES * 60 * 1000;
 
 // Milliseconds of recorded time: it runs only between resume() and pause().
 function createClock() {
@@ -45,14 +46,14 @@ async function requestWakeLock() {
 }
 
 // `onChange(change)` gets { seconds }, { recent } (the counts of the last few minutes' readings, oldest
-// first), { step: "paused" |
-// "recording" } and { videoStoppedAt } (a Date). `onStop(reason)` asks the owner to stop: "limit",
-// "ended" (the server closed the session), "gone", "away" (the camera was gone on coming back) or
-// "cameraLost". Throws from the constructor when the browser can't record video in `mimeType`.
+// first), { step: "paused" | "recording" } and { videoNote: { stoppedAt } } (a Date). `onStop(reason)` asks
+// the owner to stop: "limit", "ended" (the server closed the session), "gone", "away" (off screen for
+// AWAY_MINUTES, or the camera was gone on coming back) or "cameraLost". Throws from the constructor when
+// the browser can't record video in `mimeType`.
 export function createSessionRecorder({ stream, video, sessionId, mimeType, queue, engine, onChange, onStop }) {
   const track = stream.getVideoTracks()[0];
   const clock = createClock();
-  const timers = { sample: null, tick: null, flush: null, room: null };
+  const timers = { sample: null, tick: null, flush: null, room: null, away: null };
   let sampleRun = null;
   let lastStartMs = null;
   let lastT = null;
@@ -61,15 +62,18 @@ export function createSessionRecorder({ stream, video, sessionId, mimeType, queu
   let videoSeconds = null;
   let wakeLock = null;
   let stopping = null;
+  // Wall-clock time the page went off screen, so time asleep counts too.
+  let hiddenAt = null;
 
   const live = () => stopping === null;
   const seconds = () => clock.ms() / 1000;
 
+  // Also runs once the writer has stopped by itself on a failed write.
   function stopVideo() {
-    if (videoSeconds !== null || !writer?.active) return;
+    if (videoSeconds !== null) return;
     videoSeconds = Math.floor(seconds());
-    writer.stop();
-    onChange({ videoStoppedAt: new Date() });
+    if (writer.active) writer.stop();
+    onChange({ videoNote: { stoppedAt: new Date() } });
   }
 
   const writer = mimeType ? createVideoWriter({ stream, sessionId, mimeType, onFailed: stopVideo }) : null;
@@ -145,12 +149,18 @@ export function createSessionRecorder({ stream, video, sessionId, mimeType, queu
     cancelSample();
     writer?.pause();
     flush();
+    hiddenAt = Date.now();
+    // Timers are slowed down in the background, so resume() checks the time as well.
+    timers.away = setTimeout(() => onStop("away"), AWAY_MS);
     onChange({ step: "paused" });
   }
 
   function resume() {
     if (!live() || clock.running) return;
-    if (track.readyState !== "live") {
+    clearTimeout(timers.away);
+    const awayMs = hiddenAt === null ? 0 : Date.now() - hiddenAt;
+    hiddenAt = null;
+    if (awayMs >= AWAY_MS || track.readyState !== "live") {
       onStop("away");
       return;
     }
@@ -186,8 +196,8 @@ export function createSessionRecorder({ stream, video, sessionId, mimeType, queu
       schedule();
       if (document.hidden) pause();
     },
-    // Turns the camera off at once and resolves with { videoSeconds } once the video's last piece is
-    // stored. Calling it again answers the same promise.
+    // Turns the camera off at once and resolves with { videoSeconds, seconds } (recorded time) once the
+    // video's last piece is stored. Calling it again answers the same promise.
     stop() {
       if (stopping) return stopping;
       clock.pause();
@@ -197,11 +207,12 @@ export function createSessionRecorder({ stream, video, sessionId, mimeType, queu
       window.removeEventListener("beforeunload", onBeforeUnload);
       track.removeEventListener("ended", onTrackEnded);
       wakeLock?.release().catch(() => {});
-      if (videoSeconds === null) videoSeconds = Math.floor(seconds());
+      const recorded = Math.floor(seconds());
+      if (videoSeconds === null) videoSeconds = recorded;
       const videoDone = writer ? writer.stop() : Promise.resolve();
       stopCamera(stream);
       detachCamera(video);
-      stopping = videoDone.then(() => ({ videoSeconds }));
+      stopping = videoDone.then(() => ({ videoSeconds, seconds: recorded }));
       return stopping;
     },
   };

@@ -23,7 +23,8 @@ export function createVideoWriter({ stream, sessionId, mimeType, onFailed }) {
     if (failed || !data.size) return;
     const piece = seq;
     seq += 1;
-    writes = writes.then(() => addChunk(sessionId, piece, data)).catch(fail);
+    // A piece queued behind one that failed isn't stored either, so the video never has a hole in it.
+    writes = writes.then(() => (failed ? undefined : addChunk(sessionId, piece, data))).catch(fail);
   };
   recorder.onerror = (event) => fail(event.error);
 

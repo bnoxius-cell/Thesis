@@ -6,6 +6,7 @@ import * as engine from "../engine";
 import { closeSession } from "./closeSession";
 import { deviceLabel, isSafari } from "./deviceLabel";
 import { rememberRecorded } from "./recordedHere";
+import { nothingReadMessage } from "./sessionCopy";
 import { createSampleQueue } from "./sampleQueue";
 import { createSessionRecorder } from "./sessionRecorder";
 import { holdLock } from "./sessionLock";
@@ -63,8 +64,8 @@ export default function useSessionRecorder(classId, videoRef) {
   const mounted = useRef(true);
   const startRef = useRef(null);
   const lastStart = useRef(null);
-  // { sessionId, queue, releaseLock, recorder, videoSeconds, reason } of the session this screen holds;
-  // it stays after a failed save so "Try again" can send it.
+  // { sessionId, queue, releaseLock, recorder, videoSeconds, seconds, reason } of the session this screen
+  // holds; it stays after a failed save so "Try again" can send it.
   const sessionRef = useRef(null);
 
   const update = useCallback((change) => {
@@ -86,7 +87,10 @@ export default function useSessionRecorder(classId, videoRef) {
     if (outcome === "saved") {
       const screen = STOPPED_SCREENS[session.reason];
       update(screen ? { step: "failed", failure: { kind: screen } } : { step: "done" });
-    } else update({ step: "failed", failure: { kind: CLOSE_FAILURES[outcome] } });
+    } else {
+      const message = outcome === "deleted" ? nothingReadMessage(session.seconds) : undefined;
+      update({ step: "failed", failure: { kind: CLOSE_FAILURES[outcome], message } });
+    }
   }, [classId, update]);
 
   // `reason` is null for the teacher's Stop, else why the recorder stopped (sessionRecorder.js onStop).
@@ -97,7 +101,9 @@ export default function useSessionRecorder(classId, videoRef) {
     session.recorder = null;
     session.reason = reason;
     update({ step: "saving" });
-    session.videoSeconds = (await stopping).videoSeconds;
+    const { videoSeconds, seconds } = await stopping;
+    session.videoSeconds = videoSeconds;
+    session.seconds = seconds;
     await close();
   }, [close, update]);
 
@@ -156,12 +162,16 @@ export default function useSessionRecorder(classId, videoRef) {
     if (mimeType && !state.room?.persisted) askPersist();
 
     let stream = null;
+    // Leaving while the face reader loads turns the camera off then, not once it has loaded.
+    const stopOnAbort = () => stopCamera(stream);
     try {
       stream = await openCamera(signal, CAMERA);
+      signal.addEventListener("abort", stopOnAbort, { once: true });
       update({ step: "loading" });
       await attachCamera(videoRef.current, stream);
       await engine.loadMoodModels();
       signal.throwIfAborted();
+      signal.removeEventListener("abort", stopOnAbort);
     } catch (startError) {
       await abandon(stream);
       if (signal.aborted) return undefined;
