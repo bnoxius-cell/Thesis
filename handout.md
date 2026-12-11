@@ -1,8 +1,8 @@
 # Session handout
 
 
-## LATEST (2026-12-11, class session recorder MERGED, NOT on `production`; read this first)
-- Plan 47 done and pushed to `main` (2804 tests, tester pass with a fake camera). Owner: read the new Terms/Privacy text, try it on a real laptop and phone camera, then push `production`.
+## LATEST (2026-12-11, class session recorder SHIPPED, `production` = 2ce66ab; read this first)
+- Plan 47 done and pushed to `main` (2804 tests, tester pass with a fake camera). Owner: still to try on a real laptop and phone camera; check Render deployed.
 - Not tested: real phones, iOS Safari, screen lock, 5-minute away stop, 180-minute cap. S1 review lows: plan 47 section 13.
 
 ## LATEST (2026-12-11, plan 47 class recorder; read this first)
