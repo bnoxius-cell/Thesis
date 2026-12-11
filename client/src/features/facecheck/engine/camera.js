@@ -1,4 +1,4 @@
-// The front camera for the face check. Video only, never recorded: frames are read in memory and
+// The camera: the front one for the face check unless a caller asks otherwise. Video only, never recorded: frames are read in memory and
 // dropped. Every way out goes through stopCamera, which turns the camera light off.
 
 const CONSTRAINTS = Object.freeze({
@@ -37,11 +37,11 @@ export function stopCamera(stream) {
 
 // Opens the camera. If the check was cancelled while the browser was asking, the stream is
 // stopped at once and an AbortError is thrown, so the light never stays on.
-export async function openCamera(signal) {
+export async function openCamera(signal, constraints = CONSTRAINTS) {
   if (!canAsk()) throw new CameraError("no-camera");
   let stream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia(CONSTRAINTS);
+    stream = await navigator.mediaDevices.getUserMedia(constraints);
   } catch (error) {
     throw new CameraError(REASONS[error?.name] ?? "camera-failed", error);
   }
