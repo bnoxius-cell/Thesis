@@ -43,6 +43,7 @@ const ScanFlow = lazy(() => import("@/features/teaching/ScanFlow"));
 const ScanReport = lazy(() => import("@/features/teaching/ScanReport"));
 const MoodFlow = lazy(() => import("@/features/teaching/MoodFlow"));
 const MoodReading = lazy(() => import("@/features/teaching/MoodReading"));
+const SessionReport = lazy(() => import("@/features/teaching/session/SessionReport"));
 const SessionFlow = lazy(() => import("@/features/teaching/session/SessionFlow"));
 const SentReport = lazy(() => import("@/features/teaching/SentReport"));
 const FacultyAgreement = lazy(() => import("@/features/teaching/FacultyAgreement"));
@@ -134,6 +135,7 @@ export default function AppRoutes() {
             <Route path="/teaching/:classId" element={<ClassPage />} />
             <Route path="/teaching/:classId/scans/:scanId" element={<ScanReport />} />
             <Route path="/teaching/:classId/moods/:moodId" element={<MoodReading />} />
+            <Route path="/teaching/:classId/sessions/:sessionId" element={<SessionReport />} />
             <Route path="/teaching/reports/:reportId" element={<SentReport />} />
           </Route>
         </Route>

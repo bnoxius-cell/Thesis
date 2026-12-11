@@ -5,6 +5,7 @@ import { Button, Chip, Field, Modal } from "@/shared/ui";
 import { deleteAccount } from "@/shared/api/user";
 import { useAuth } from "@/pages/authentication/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
+import { deleteLocalSessions } from "@/features/teaching/session/sessionCleanup";
 
 // Delete account (Figma 291:2956, phone sheet 298:19359). An account with its own password confirms with it;
 // a Google-only account confirms with Google in the same spot, then shows "Confirmed with Google". The server
@@ -27,6 +28,9 @@ export default function DeleteAccountDialog({ onClose }) {
     setErrors({});
     const { error, code, status } = await deleteAccount(usesPassword ? { password } : { googleCredential });
     if (!error) {
+      // Class session videos in this browser go with the account; nothing could sweep them afterwards.
+      await deleteLocalSessions(userData._id)
+        .catch((cleanupError) => console.warn("Class sessions: this device's videos weren't deleted", cleanupError));
       toast.success("Your account was deleted.");
       endSession();
       return;

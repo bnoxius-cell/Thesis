@@ -578,4 +578,85 @@
       line-height: 28px;
     }
   }
+
+  /* ---- Class session report (Figma 47-SE-6): one 720px column ---- */
+  .teach-report {
+    max-width: 720px;
+  }
+  .teach-report__note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-2);
+  }
+  .teach-report__note .classroom-text {
+    min-width: 0;
+  }
+  .teach-report__tiles {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .teach-report__tiles .stat-tile {
+    height: 100%;
+    padding: var(--space-3);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+  }
+  .teach-report__tiles .stat-tile__label {
+    font-size: var(--text-sm);
+    line-height: 20px;
+  }
+  .teach-report__tiles .stat-tile__value {
+    font-size: var(--text-2xl);
+    line-height: 32px;
+  }
+  .teach-report__tiles [data-band="relaxed"] .stat-tile__value {
+    color: var(--good);
+  }
+  .teach-report__tiles [data-band="neutral"] .stat-tile__value {
+    color: var(--text-secondary);
+  }
+  .teach-report__tiles [data-band="tense"] .stat-tile__value {
+    color: var(--watch);
+  }
+  .teach-report__tiles [data-band="smiling"] .stat-tile__value {
+    color: var(--accent);
+  }
+  .teach-report__chart {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+  .teach-advice.teach-report__honesty {
+    gap: var(--space-3);
+    padding: 20px;
+    border-radius: var(--radius-lg);
+  }
+  .teach-report__honesty p {
+    margin: 0;
+    font: 400 var(--text-sm) / 20px var(--font-ui);
+  }
+  .teach-report__video {
+    display: block;
+    width: 100%;
+    height: 300px;
+    border-radius: var(--radius-lg);
+    background: var(--surface-2);
+    object-fit: contain;
+  }
+  .teach-report__elsewhere {
+    display: block;
+    margin-top: var(--space-3);
+  }
+  @media (max-width: 720px) {
+    .teach-report__tiles {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .teach-report__video {
+      height: 170px;
+    }
+  }
 }

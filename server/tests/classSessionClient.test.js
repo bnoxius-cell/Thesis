@@ -13,6 +13,7 @@ import {
 } from '@/features/teaching/session/sessionCopy';
 import { READING_OPTIONS, lastReadingLine } from '@/features/teaching/copy';
 import { takeSample } from '@/features/teaching/session/takeSample';
+import * as report from '@/features/teaching/session/sessionReportCopy';
 import * as videoStore from '@/features/teaching/session/videoStore';
 import { ENGINE_VERSION_PATTERN } from '../utils/classMood.js';
 import * as server from '../utils/classSession.js';
@@ -388,5 +389,67 @@ describe('live mood panel', () => {
         expect(changeLine({ band: null }, 5)).toBe('About the same as 5 minutes ago.');
         expect(changeLine({ band: 'tense', direction: 'more' }, 5)).toBe('More faces looked tense than 5 minutes ago.');
         expect(changeLine({ band: 'relaxed', direction: 'less' }, 5)).toBe('Fewer faces looked relaxed than 5 minutes ago.');
+    });
+});
+
+describe('report words', () => {
+    const startedAt = new Date(2026, 11, 11, 10, 5).toISOString();
+    const ended = (video) => ({
+        state: 'ended', startedAt, seconds: 5220, totals: { relaxed: 8, neutral: 1, tense: 1, unsure: 0, smiling: 2 }, video,
+    });
+
+    it.each([[10, 'under 1 min'], [3120, '52 min'], [5220, '1 h 27 min'], [7200, '2 h']])('%i seconds is %s', (seconds, text) => {
+        expect(report.durationText(seconds)).toBe(text);
+    });
+
+    it('names the pooled verdict', () => {
+        expect(report.sessionVerdict({ relaxed: 8, neutral: 1, tense: 1, unsure: 0 }).text).toBe('Mostly relaxed');
+        expect(report.sessionVerdict({ relaxed: 1, neutral: 1, tense: 1, unsure: 0 }).text).toBe('A mixed session');
+        expect(report.sessionVerdict({ relaxed: 0, neutral: 0, tense: 0, unsure: 4 }).text).toBe('No face could be read');
+    });
+
+    it('writes only the lines that apply, with clock times from the start', () => {
+        const lines = report.summaryLines(sessionSummary(session(times(12, [5, 0, 5, 0, 0]))), startedAt);
+        expect(lines).toEqual([
+            'Most of the time, about 5 of 10 faces read looked tense.',
+            'At 10:05 AM, 5 of 10 faces read looked tense, the most this session.',
+            'At 10:05 AM, 5 of 10 faces read looked relaxed, the most this session.',
+            'Faces looked about the same from start to end.',
+            'Usually 10 faces in view.',
+            'Read 12 times, about every 15 seconds.',
+        ]);
+        expect(report.summaryLines(sessionSummary([]), startedAt)).toEqual([]);
+    });
+
+    it('says which way the faces changed, and when most could not be read', () => {
+        const samples = session([...times(3, [4, 0, 6, 12, 0]), ...times(6, [10, 0, 0, 12, 0]), ...times(3, [8, 0, 2, 12, 0])]);
+        const lines = report.summaryLines(sessionSummary(samples), startedAt);
+        expect(lines).toContain('Faces looked less tense toward the end (about 6 in 10 at the start, 2 in 10 at the end).');
+        expect(lines).toContain('Most faces couldn\'t be read. Put the camera closer to the class or add light.');
+    });
+
+    it('turns timeline points into chart points', () => {
+        const [point] = report.chartPoints([{ t: 60, value: null, read: 0, unsure: 3 }], startedAt);
+        expect(point).toMatchObject({ t: 60, value: null, title: '10:06 AM', label: '10:06', emptyText: 'No face read' });
+        expect(point.details).toEqual([{ label: 'Faces read', value: 0 }, { label: "Couldn't tell", value: 3 }]);
+    });
+
+    it('says on a class row where the video is', () => {
+        const onDevice = ended({ state: 'onDevice', device: 'Safari on iPhone' });
+        expect(report.sessionRow(onDevice, true).meta).toBe('Mostly relaxed · Video on this device');
+        expect(report.sessionRow(onDevice, false).meta).toBe('Mostly relaxed · Video on Safari on iPhone');
+        expect(report.sessionRow(ended({ state: 'deleted', device: 'x' }), false).meta).toBe('Mostly relaxed · No video');
+        expect(report.sessionRow({ ...onDevice, state: 'recording' }, false)).toEqual({
+            title: 'Recording now', meta: 'Started 10:05 AM on Safari on iPhone',
+        });
+    });
+
+    it('says what deleting a report does to the video', () => {
+        const onDevice = ended({ state: 'onDevice', device: 'Chrome on Windows' });
+        expect(report.deleteReportText(onDevice, true).body).toContain('The video is deleted too.');
+        expect(report.deleteReportText(onDevice, false).note).toContain('on Chrome on Windows is deleted the next time');
+        expect(report.deleteReportText(ended({ state: 'none' }), false)).toEqual({
+            body: "The counts and your note are deleted. This can't be undone.", note: null,
+        });
     });
 });

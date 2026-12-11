@@ -8,6 +8,8 @@ export const MIN_SAMPLE_GAP_SECONDS = 5;
 export const MAX_SESSION_MINUTES = 180;
 export const MAX_BATCH = 40;
 export const STALE_MINUTES = 30;
+// The most ids GET /session-ids answers with.
+export const SESSION_ID_CAP = 2000;
 
 export const SESSION_ENGINE_VERSION = "face-api-1.7.15-session-1";
 export const SAMPLE_SECONDS = 15;
