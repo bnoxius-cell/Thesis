@@ -12,6 +12,10 @@ export const acceptFacultyAgreement = (version) => post("/api/classes/faculty/ag
 // oldest first.
 export const fetchTeaching = () => get("/api/classes/teaching");
 export const createClass = ({ name, section }) => post("/api/classes/teaching", { name, section });
+// Only the fields that changed; an empty section clears it. { class }
+export const updateClass = (classId, changes) => patch(classPath(classId), changes);
+// The class and everything in it: scans, photos, mood readings, memberships.
+export const deleteClass = (classId) => del(classPath(classId));
 // A fresh join code; the old one stops working.
 export const newClassCode = (classId) => patch(classPath(classId), { newCode: true });
 
