@@ -21,7 +21,7 @@ export const TERMS = {
       title: "Agreeing to these terms",
       blocks: [
         { p: "By creating an account or signing in to StressCare, you agree to these Terms of Service and to our Privacy Policy. If you don't agree, please don't use the app." },
-        { p: "StressCare is meant for college students. If you're under 18, check with a parent or guardian before you sign up. Class mood and class face scans are only for classes where everyone is 18 or older, and only people 18 or older can set up class face scans or send a face check report to a teacher." },
+        { p: "StressCare is meant for college students. If you're under 18, check with a parent or guardian before you sign up. Class mood, class sessions and class face scans are only for classes where everyone is 18 or older, and only people 18 or older can set up class face scans or send a face check report to a teacher." },
       ],
     },
     {
@@ -48,15 +48,17 @@ export const TERMS = {
       id: "faculty",
       title: "Faculty accounts",
       blocks: [
-        { p: "A StressCare admin can give faculty access to a verified account. Faculty can create classes, read how a class looks from a photo in two ways, and receive face check reports that students choose to send. Class mood gives totals for everyone in the photo, with no names, and keeps the photo for 30 days for you to look back at. Class scans give results by name, only for students who switched them on for that class. If you're faculty, you agree to the following:" },
+        { p: "A StressCare admin can give faculty access to a verified account. Faculty can create classes, read how a class looks from a photo in two ways or from a recording, and receive face check reports that students choose to send. Class mood gives totals for everyone in the photo, with no names, and keeps the photo for 30 days for you to look back at. Class sessions record a video of your class on your own device and count how faces looked over time, with no names; the video never leaves your device. Class scans give results by name, only for students who switched them on for that class. If you're faculty, you agree to the following:" },
         { ul: [
-          "Use class mood and class scans only for your own classes, and only when everyone in the photo is 18 or older.",
+          "Use class mood, class sessions and class scans only for your own classes, and only when everyone in view is 18 or older.",
           "Before every class mood photo, tell the class what it is for and that the photo is kept for 30 days, and let anyone who does not want to be included step out of the shot. Students may also say no to class scans and to sending reports. Saying no must change nothing for them.",
-          "A result is an estimate from facial expression in one photo. It can be wrong, and it is not a stress level or a diagnosis.",
-          "Never try to work out one person's result from class mood, for example by comparing it with a class scan, by putting a class mood photo through a class scan or any other face tool, or by comparing photos of almost the same group. Never write students' names in class mood notes.",
+          "Before every class session recording, tell the class you're recording video and why, and let anyone who doesn't want to be recorded sit out of view. Keep StressCare on screen while you record; never record secretly.",
+          "A result is an estimate from facial expression in a photo or a recording. It can be wrong, and it is not a stress level or a diagnosis.",
+          "Never try to work out one person's result from class mood or from a class session, for example by comparing it with a class scan, by putting a class mood photo through a class scan or any other face tool, or by comparing photos of almost the same group. Never write students' names in class mood notes.",
           "Never use results for grades or discipline, or to single anyone out.",
           "Class mood photos are kept for 30 days and only you can open them. If a student asks for a photo to be removed, delete that reading. Do not keep or share your own copies of class photos or of anything a student sent you. If your phone saved a copy, delete it.",
           "Every time you open a class scan's results, a class photo or a sent report, it is logged.",
+          "Class session videos stay in the browser on the device you recorded with. Use your own device, don't copy, share or upload them, and delete them when you no longer need them or if a student asks.",
         ] },
         { p: "An admin can remove faculty access at any time." },
       ],
@@ -178,12 +180,12 @@ export const PRIVACY = {
           "Flashcards: the decks and cards you make, and when you last reviewed each card.",
           "Notifications: your inbox and your notification preferences. If you turn on phone or computer alerts, we keep the address your browser gives us for sending them.",
           "Feedback you send: what you write, the kind you picked, the page you were on, whether you're on a phone or computer, and whether we may email you about it.",
-          "Your agreements: when you accepted these terms, when you promised to answer check-ins honestly and understand they are not a diagnosis (at sign-up and before each check-in), when you agreed to class face scans and said you're 18 or older, when a teacher accepted the faculty agreement, when a teacher confirmed they had told the class before a class mood photo, and which wording you saw.",
-          "Classes: the classes you create or join, and which of them you let scan your face. A teacher sees the names and pictures of the people in their class. The class list doesn't show who set up class scans. When a teacher takes a class mood, we keep how many faces looked each way, with no names, and the photo for 30 days (see Class mood).",
+          "Your agreements: when you accepted these terms, when you promised to answer check-ins honestly and understand they are not a diagnosis (at sign-up and before each check-in), when you agreed to class face scans and said you're 18 or older, when a teacher accepted the faculty agreement, when a teacher confirmed they had told the class before a class mood photo, when a teacher confirmed their class knew before recording a class session, and which wording you saw.",
+          "Classes: the classes you create or join, and which of them you let scan your face. A teacher sees the names and pictures of the people in their class. The class list doesn't show who set up class scans. When a teacher takes a class mood, we keep how many faces looked each way, with no names, and the photo for 30 days (see Class mood). When a teacher records a class session, we keep counts of how faces looked over time, with no names and no video (see Class sessions).",
           "Light usage counts: the last day and week you opened the app (we keep no history of when you used it), and a daily count of how many people used it. The team only sees combined numbers, never one person's answers, and small groups are hidden.",
           "Your progress: one workload number for each day you open Home or Wellbeing, kept so you can see how it changes over time. The team only sees combined numbers, never one person's.",
           "Face check, only if you turn it on: the camera is read on your device while you do the check and no picture or video leaves it. We keep only a few numbers per check (how tense your face looked, how often you blinked, how clear the view was, which version of the tool read it) and the date, and the check-in it belongs to if you add one. It is an estimate, not a diagnosis, and it never changes your check-in scores or workload score. You can turn it off or delete your readings any time in Settings, and turning it off deletes them. You can also send a teacher a report made from them (see Reports you send to a teacher).",
-          "Class face scans, class mood and reports sent to teachers (see the three sections below). Scans and reports happen only if you choose them. Class mood reads everyone in the photo, after the teacher tells the class.",
+          "Class face scans, class mood, class sessions and reports sent to teachers (see the four sections below). Scans and reports happen only if you choose them. Class mood and class sessions read everyone in view, after the teacher tells the class.",
           "Technical basics: a login cookie, plus a few settings saved in your browser (see Cookies and storage).",
         ] },
       ],
@@ -195,6 +197,7 @@ export const PRIVACY = {
         { p: "Your stress and well-being answers say something about your health, so we treat them as sensitive personal information. They are used to show you your own results and to shape your own workload score and tips. They are not shown to your friends, group members or anyone else using the app, unless you choose to include your latest scores in a report you send to a teacher." },
         { p: "Class scan results and face check reports are sensitive too, because they say something about your health. We only process class face scans and send reports with your consent, given for that purpose before it happens (Republic Act No. 10173, Section 13(a))." },
         { p: "Class mood photos show people who didn't each agree to them. We keep them for 30 days at most, only the teacher can open them in the app, and we rely on the teacher telling the class first (see Class mood)." },
+        { p: "Class session videos show people who didn't each agree to them. They stay on the teacher's device and never reach us." },
         { p: "The team that runs StressCare can technically access the database, and we keep that to what's needed to run and fix the app. The same goes for stored files, including class photos." },
       ],
     },
@@ -244,6 +247,26 @@ export const PRIVACY = {
       ],
     },
     {
+      id: "class-sessions",
+      title: "Class sessions",
+      blocks: [
+        { p: "A teacher can record a class with their device's camera. While it records, the teacher's device reads the faces in view about every 15 seconds (less often on a slower device) and counts how many looked relaxed, neutral or tense, how many were smiling, and how many couldn't be read. The teacher sees these counts live on their screen while recording, and in a report afterwards. It's meant to help a teacher see how a session went and decide whether to check in with the class. It isn't a stress level or a diagnosis." },
+        { ul: [
+          "The video stays in the browser on the teacher's device. StressCare never receives it, so we can't see it, share it or delete it. The teacher can delete it at any time, and the browser may delete it on its own, for example when the device runs low on space.",
+          "No sound is recorded.",
+          "We keep only the counts over time, when the recording started and ended, the teacher's note, the kind of device it was recorded on (for example 'Chrome on Windows'), whether that device still has the video, which version of the tool read the faces, and that the teacher confirmed the class knew. No names, no face matching and no pictures.",
+          "Only that teacher can open the report in the app. StressCare admins can't. Your class page shows you how many class sessions your teacher recorded in your class and the date of the last one, but not the reports.",
+          "Before each recording, the teacher confirms in the app that they told the class, that anyone who didn't want to be recorded is out of view and that everyone in view is 18 or older. The app shows a recording sign on the teacher's screen and pauses the recording and the reading whenever the page isn't on screen. It can't record in the background.",
+          "If you don't want to be recorded, say so or move out of view. That changes nothing about your grades or your account. If you're in a video and want it deleted, ask your teacher.",
+          "A teacher can't record a class session and take a class face scan of the same class within 12 hours of each other.",
+          "It's only for classes where everyone is 18 or older.",
+          "The report has no names, so leaving a class or deleting your account doesn't change it. It stays until the teacher deletes it or the class, or the teacher's account is deleted. A video kept on another device is removed the next time the teacher opens their classes there; after a teacher deletes their account, it stays in that browser until the site's data is cleared.",
+        ] },
+        { p: "The counts are estimates from facial expression and can be wrong. 'Relaxed' means no sign of tension was seen, not that someone felt calm, and a smile isn't the same as being happy. The same person is counted in every reading, so the counts describe the faces in view at each moment, not how many students felt a certain way. Tools like this can work worse for some skin tones, ages and genders, and we haven't validated its accuracy." },
+        { p: "We rely on the teacher telling the class and on everyone being free to stay out of view. Our adviser and data protection officer are reviewing whether that is enough before class sessions are used outside our own testing." },
+      ],
+    },
+    {
       id: "sent-reports",
       title: "Reports you send to a teacher",
       blocks: [
@@ -277,7 +300,7 @@ export const PRIVACY = {
       id: "share",
       title: "Who else sees it",
       blocks: [
-        { p: "Other people: friends can see your name, email, avatar and profile tag. Group members see your name and avatar and what you post in the group. People you share a schedule with can see it, and editors can change it. Teachers see class face scans, class mood totals and photos, and sent reports only as described in the sections above. StressCare admins can see class face scans and the record of who opened them, but not class mood." },
+        { p: "Other people: friends can see your name, email, avatar and profile tag. Group members see your name and avatar and what you post in the group. People you share a schedule with can see it, and editors can change it. Teachers see class face scans, class mood totals and photos, class session reports, and sent reports only as described in the sections above. StressCare admins can see class face scans and the record of who opened them, but not class mood or class sessions." },
         { p: "Services that help run the app. They only handle data to do their job:" },
         { ul: [
           "MongoDB Atlas stores the database.",
@@ -297,7 +320,7 @@ export const PRIVACY = {
       title: "Cookies and storage",
       blocks: [
         { p: "StressCare uses one login cookie. It's kept for a day, or up to 30 days if you tick Remember me. It stays out of reach of page scripts (httpOnly) and it's what keeps you signed in." },
-        { p: "Your browser also stores a few settings so the app feels right: your light or dark choice, and whether alerts are on for this device. We don't use advertising or tracking cookies." },
+        { p: "Your browser also stores a few settings so the app feels right: your light or dark choice, and whether alerts are on for this device. For a teacher who records a class session, the browser also keeps the video and any counts not yet sent (see Class sessions). We don't use advertising or tracking cookies." },
       ],
     },
     {
@@ -305,7 +328,7 @@ export const PRIVACY = {
       title: "How long we keep it",
       blocks: [
         { p: "We keep your information while your account exists. When you delete your account (Settings, then Account), we delete it and the data tied to it straight away. Copies in backups may take a little longer to disappear." },
-        { p: "A few things stay for the people you shared them with. Messages you sent in a group stay, without your name. Copies others saved of things you shared stay theirs. Groups you made pass to another member, or are deleted if you were the only one in them. If you teach classes, they're deleted with their scans, class mood readings and photos. Timetables you made for yourself are deleted for everyone you shared them with." },
+        { p: "A few things stay for the people you shared them with. Messages you sent in a group stay, without your name. Copies others saved of things you shared stay theirs. Groups you made pass to another member, or are deleted if you were the only one in them. If you teach classes, they're deleted with their scans, class mood readings and photos, and class session reports. Timetables you made for yourself are deleted for everyone you shared them with." },
         { p: "Feedback you send is deleted with your account." },
         { p: "Deleting a reviewer deletes its text, its questions and your scores on it straight away." },
       ],
