@@ -1,6 +1,10 @@
 # Session handout
 
 
+## LATEST (2026-12-11, face check slow-device fix SHIPPED; read this first)
+- `production` = e43c160: no early "too slow" cut-off (needs 3 frames, up to 60 s); below 4 reads a second the score ignores blinks (blink rate still recorded, reads low). Waiting on the owner's PC test.
+- If it still fails: show the measured reads per second on the failure screen before tuning more.
+
 ## LATEST (2026-12-11, class mood photo SHIPPED; read this first)
 - `production` = `main` = 6a8162c: new class mood result card, plan 46 photo saving (30 days, teacher only), legal 2026-12-11.2. Vercel live; Render deploy of the server not confirmed.
 - After ship: delete-photo-only button, student photo count, class page 'photo until' line, wider sweep; guard against repeated Save calls in `useClassMood.js` (low).
