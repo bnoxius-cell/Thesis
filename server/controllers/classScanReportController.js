@@ -14,7 +14,7 @@ import { sendFileError } from '../utils/fileResponse.js';
 import { removeFiles, storeFile } from '../utils/storedFiles.js';
 import { isId, serverError } from '../utils/httpErrors.js';
 import {
-    NO_CLASS, fail, ownClass, ownMembership, textFrom, visibleToStudents,
+    NO_CLASS, claimMode, fail, ownClass, ownMembership, textFrom, visibleToStudents,
 } from './classController.js';
 
 // Saving class scans and reading them back (plan 44, batch C3). Teacher routes run behind requireFaculty
@@ -124,6 +124,12 @@ export const saveScan = async (req, res) => {
             { $set: { usedAt: now } },
         );
         if (!claimed) return scanAgain(res, SCAN_EXPIRED);
+        if (!(await claimMode(found._id, req.faculty._id, { field: 'lastScanAt', other: 'lastMoodAt' }, now))) {
+            await scanMatchModel.updateOne({ _id: claimed._id }, { $set: { usedAt: null } });
+            const current = await ownClass(req, req.params.id);
+            if (!current) return fail(res, 404, NO_CLASS);
+            return res.status(409).json(scanGapRefusal(current.lastMoodAt));
+        }
 
         const scan = await storeScan({
             teacherId: req.faculty._id, classId: found._id, fields, results: checked.results, photo: req.scanPhoto, now,
@@ -134,7 +140,7 @@ export const saveScan = async (req, res) => {
             await forgetToken();
             return scanAgain(res, CHOICE_CHANGED);
         }
-        await facultyClassModel.updateOne({ _id: found._id }, { $set: { lastScanAt: scan.createdAt } });
+        await facultyClassModel.updateOne({ _id: found._id }, { $max: { lastScanAt: scan.createdAt } });
         const { report } = await scanReport(scan);
         res.status(201).json({
             success: true,

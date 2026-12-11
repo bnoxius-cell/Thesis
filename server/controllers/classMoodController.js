@@ -5,7 +5,7 @@ import {
 } from '../utils/classMood.js';
 import { hit } from '../utils/rateLimit.js';
 import { isId, refusal, serverError } from '../utils/httpErrors.js';
-import { NO_CLASS, fail, ownClass, textFrom } from './classController.js';
+import { NO_CLASS, claimMode, fail, ownClass, textFrom } from './classController.js';
 
 // Anonymous class mood (plan 45). Teacher routes run behind requireFaculty and find readings only through
 // the teacher's own class. The server only gets totals: no photo, face or student. It can't check that a
@@ -55,8 +55,18 @@ export const saveMood = async (req, res) => {
         if (!found) return fail(res, 404, NO_CLASS);
         const gap = moodGapRefusal(found.lastScanAt);
         if (gap) return res.status(409).json(gap);
+        if (!(await claimMode(found._id, req.faculty._id, { field: 'lastMoodAt', other: 'lastScanAt' }))) {
+            const current = await ownClass(req, req.params.id);
+            if (!current) return fail(res, 404, NO_CLASS);
+            return res.status(409).json(moodGapRefusal(current.lastScanAt));
+        }
         const mood = await classMoodModel.create({ class: found._id, faculty: req.faculty._id, ...fields });
-        await facultyClassModel.updateOne({ _id: found._id }, { $set: { lastMoodAt: mood.createdAt } });
+        const { matchedCount } = await facultyClassModel.updateOne({ _id: found._id }, { $max: { lastMoodAt: mood.createdAt } });
+        // The class was deleted while this was saving.
+        if (!matchedCount) {
+            await classMoodModel.deleteOne({ _id: mood._id });
+            return fail(res, 404, NO_CLASS);
+        }
         res.status(201).json({ success: true, mood: moodView(mood) });
     } catch (err) {
         serverError(res, 'Saving a class mood failed', err);

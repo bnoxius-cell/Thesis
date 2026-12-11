@@ -39,7 +39,10 @@ beforeEach(async () => {
     store = createMemoryStore();
     setFileStoreForTests(store);
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+});
 
 const moodsUrl = (classId) => `/api/classes/teaching/${classId}/moods`;
 const save = (user, classId, overrides = {}) => as(user, request(app).post(moodsUrl(classId))).send({
@@ -245,6 +248,59 @@ describe('the gap between class scans and class moods', () => {
         expect((await scanClass(teacher, cls, [1])).status).toBe(201);
     });
 
+    // A class with a match token ready to upload as a scan.
+    const readyToSave = async () => {
+        const { teacher, cls } = await setUp();
+        await readyStudent(cls, 1);
+        const { body } = await match(teacher, cls.id, [photoOf(1, 0)]);
+        const results = body.matches.map(({ face }) => faceResult(face));
+        return { teacher, cls, scan: { matchToken: body.matchToken, results } };
+    };
+
+    test('a mood and a scan saved at the same moment keep only one', async () => {
+        const { teacher, cls, scan } = await readyToSave();
+        const statuses = (await Promise.all([save(teacher, cls.id), upload(teacher, cls.id, scan)])).map((res) => res.status);
+        expect(statuses.sort()).toEqual([201, 409]);
+        expect(await classMoodModel.countDocuments() + await classScanModel.countDocuments()).toBe(1);
+    });
+
+    // The other mode is saved after the early check passed, just before this save claims the class.
+    const saveJustBeforeClaim = (field) => {
+        const claim = facultyClassModel.findOneAndUpdate.bind(facultyClassModel);
+        vi.spyOn(facultyClassModel, 'findOneAndUpdate').mockImplementationOnce((...args) => ({
+            lean: async () => {
+                await facultyClassModel.updateMany({}, { $set: { [field]: new Date() } });
+                return claim(...args).lean();
+            },
+        }));
+    };
+
+    test('a scan saved mid mood save refuses the mood', async () => {
+        const { teacher, cls } = await setUp();
+        saveJustBeforeClaim('lastScanAt');
+        const res = await save(teacher, cls.id);
+        expect(res.status).toBe(409);
+        expect(res.body.code).toBe('mode_gap');
+        expect(await classMoodModel.countDocuments()).toBe(0);
+    });
+
+    test('a mood saved mid scan save refuses the scan and gives the token back', async () => {
+        const { teacher, cls, scan } = await readyToSave();
+        saveJustBeforeClaim('lastMoodAt');
+        const res = await upload(teacher, cls.id, scan);
+        expect(res.status).toBe(409);
+        expect(res.body.code).toBe('mode_gap');
+        expect(await classScanModel.countDocuments()).toBe(0);
+        expect((await scanMatchModel.findOne().lean()).usedAt).toBeNull();
+    });
+
+    test("one class's gap doesn't block the teacher's other class", async () => {
+        const { teacher, cls, scan } = await readyToSave();
+        const other = await makeClass(teacher, 'IT 302');
+        expect((await upload(teacher, cls.id, scan)).status).toBe(201);
+        expect((await save(teacher, other.id)).status).toBe(201);
+    });
+
     test('the class list says when each was last saved', async () => {
         const { teacher, cls } = await setUp();
         expect(cls).toMatchObject({ lastMoodAt: null, lastScanAt: null });
@@ -256,6 +312,20 @@ describe('the gap between class scans and class moods', () => {
 });
 
 describe('deleting', () => {
+    test('a class deleted while a mood is saving leaves no reading', async () => {
+        const { teacher, cls } = await setUp();
+        const create = classMoodModel.create.bind(classMoodModel);
+        vi.spyOn(classMoodModel, 'create').mockImplementationOnce(async (fields) => {
+            const mood = await create(fields);
+            await facultyClassModel.deleteOne({ _id: cls.id });
+            return mood;
+        });
+        const res = await save(teacher, cls.id);
+        expect(res.status).toBe(404);
+        expect(res.body).toEqual(NO_CLASS);
+        expect(await classMoodModel.countDocuments()).toBe(0);
+    });
+
     test('a class takes its moods, scans, photos and memberships; other classes keep theirs', async () => {
         const { teacher, cls } = await setUp();
         const other = await makeClass(teacher, 'IT 302');

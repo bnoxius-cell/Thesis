@@ -266,9 +266,11 @@ const moodReadings = [
     ['after', '', { relaxed: 18, neutral: 9, tense: 2, unsure: 1 }],
 ];
 for (const [moment, note, counts] of moodReadings) {
-    await teacherApi(`/api/classes/teaching/${it301.id}/moods`, 'POST', {
+    const saved = await teacherApi(`/api/classes/teaching/${it301.id}/moods`, 'POST', {
         noticeConfirmed: true, noticeVersion: MOOD_NOTICE_VERSION, moment, note, counts, engineVersion: 'harness',
     });
+    // Only a 201 answers with the reading.
+    if (!saved.mood) throw new Error(`Seeding a class mood failed: ${saved.message}`);
 }
 
 console.log('Seeded. Log in as maria@student.fatima.edu.ph / Password123 (or ana@ for an empty account, teacher@ for faculty).');
