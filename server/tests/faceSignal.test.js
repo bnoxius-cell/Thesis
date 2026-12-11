@@ -126,16 +126,23 @@ describe('summarize', () => {
     });
 
     test('a slow device gives no reading', () => {
-        expect(summarize(run(() => face(), 60, 333), 20_000)).toEqual({ failure: 'too-slow' });
+        expect(summarize(run(() => face(), 20, 1000), 20_000)).toEqual({ failure: 'too-slow' });
         expect(summarize([], 0)).toEqual({ failure: 'too-slow' });
+    });
+});
+
+describe('a slow but usable device', () => {
+    test('gets a reading from expression alone', () => {
+        const { reading } = summarize(run(() => face(FROWN), 40, 500), 20_000);
+        expect(reading.tension).toBe(Math.round(expressionTension(FROWN) * 100));
     });
 });
 
 describe('isTooSlow', () => {
     test('waits a few seconds before judging', () => {
-        expect(isTooSlow(2, 1000)).toBe(false);
-        expect(isTooSlow(9, 3000)).toBe(true);
-        expect(isTooSlow(30, 3000)).toBe(false);
+        expect(isTooSlow(1, 5000)).toBe(false);
+        expect(isTooSlow(8, 6000)).toBe(true);
+        expect(isTooSlow(9, 6000)).toBe(false);
     });
 });
 

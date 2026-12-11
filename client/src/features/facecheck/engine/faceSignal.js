@@ -12,10 +12,13 @@
 export const FACE_MODEL_VERSION = "face-api-v1";
 
 export const CHECK_MS = 20_000;
-// About 10 samples a second; a device that can't manage MIN_FPS stops early.
+// About 10 samples a second; a device that can't manage MIN_FPS stops early. The floor is low so slow
+// laptops and phones still get a reading (20 s at 1.5 a second is 30 frames).
 export const FRAME_MS = 100;
-export const MIN_FPS = 4;
-const SLOW_CHECK_AFTER_MS = 3000;
+export const MIN_FPS = 1.5;
+// Below this, blinks fall between frames, so the reading's tension comes from expression alone.
+export const BLINK_MIN_FPS = 4;
+const SLOW_CHECK_AFTER_MS = 6000;
 // Mean brightness below this is too dark to read a face (a covered camera is near 0).
 export const MIN_LUMA = 40;
 // Share of frames that must have a face in enough light, or no reading is made.
@@ -128,7 +131,8 @@ export function summarize(samples, elapsedMs) {
   const faceMinutes = (elapsedMs * quality) / 60_000;
   const blinkPerMin = clamp(countBlinks(samples) / faceMinutes, 0, MAX_BLINKS);
   const expression = mean(usable.map((sample) => expressionTension(sample.face.expressions)));
-  const tension = (1 - BLINK_SHARE) * expression + BLINK_SHARE * blinkTension(blinkPerMin);
+  const blinkShare = samples.length / (elapsedMs / 1000) >= BLINK_MIN_FPS ? BLINK_SHARE : 0;
+  const tension = (1 - blinkShare) * expression + blinkShare * blinkTension(blinkPerMin);
   return {
     reading: {
       tension: clamp(Math.round(tension * 100), 0, 100),
