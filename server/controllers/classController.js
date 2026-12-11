@@ -3,6 +3,7 @@ import facultyClassModel, { CLASS_NAME_MAX, CLASS_SECTION_MAX } from '../models/
 import classMemberModel from '../models/classMemberModel.js';
 import { FACULTY_AGREEMENT_VERSION, isFacultyUser } from '../utils/facultyAccess.js';
 import { CLASS_SCAN_CONSENT_VERSION } from '../utils/classScan.js';
+import { MODE_GAP_HOURS } from '../utils/classMood.js';
 import { deleteClass, removeMemberships } from '../utils/classCascade.js';
 import { uniqueJoinCode, joinCodeFrom } from '../utils/joinCodes.js';
 import { sameId } from '../utils/groupRoles.js';
@@ -51,6 +52,8 @@ const teacherClass = (row, memberCount) => ({
     joinCode: row.joinCode,
     memberCount,
     archivedAt: row.archivedAt,
+    lastScanAt: row.lastScanAt ?? null,
+    lastMoodAt: row.lastMoodAt ?? null,
     createdAt: row.createdAt,
 });
 
@@ -91,6 +94,18 @@ export const studentRefusal = async (userId) => {
 export const ownClass = (req, id) => (isId(id)
     ? facultyClassModel.findOne({ _id: id, faculty: req.faculty._id }).lean()
     : null);
+
+// Stamps one mode's last save (`field`) on the teacher's class, only while the other mode's (`other`) gap
+// is over. One write, so a class scan and a class mood saved at the same moment can't both pass. Answers
+// the class, or null when it's gone or the gap still holds.
+export const claimMode = (classId, facultyId, { field, other }, now = new Date()) => {
+    const gapStart = new Date(now.getTime() - MODE_GAP_HOURS * 60 * 60 * 1000);
+    return facultyClassModel.findOneAndUpdate(
+        { _id: classId, faculty: facultyId, $or: [{ [other]: null }, { [other]: { $lte: gapStart } }] },
+        { $max: { [field]: now } },
+        { returnDocument: 'after' },
+    ).lean();
+};
 
 const memberCount = (classId) => classMemberModel.countDocuments({ class: classId });
 

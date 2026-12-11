@@ -30,6 +30,7 @@ import faceTemplateModel from '../models/faceTemplateModel.js';
 import scanMatchModel from '../models/scanMatchModel.js';
 import classScanModel from '../models/classScanModel.js';
 import classScanResultModel from '../models/classScanResultModel.js';
+import classMoodModel from '../models/classMoodModel.js';
 import accessLogModel from '../models/accessLogModel.js';
 import sharedReportModel from '../models/sharedReportModel.js';
 import { PSSResponse, WHOResponse } from '../models/Survey.js';
@@ -86,6 +87,9 @@ export const USER_DATA = [
     // they took as a teacher, with results and photos.
     { model: classScanResultModel, field: 'student', how: 'delete', cleanup: ({ student }) => forgetStudentInScans(student) },
     { model: classScanModel, field: 'faculty', how: 'delete', cleanup: (filter) => deleteScans(filter) },
+    // Class mood totals they saved as a teacher. Totals name no student, so a student's deletion has
+    // nothing to forget there.
+    { model: classMoodModel, field: 'faculty', how: 'delete' },
     // Face check reports they sent a teacher, and the ones sent to them as a teacher.
     { model: sharedReportModel, field: 'student', how: 'delete' },
     { model: sharedReportModel, field: 'faculty', how: 'delete' },

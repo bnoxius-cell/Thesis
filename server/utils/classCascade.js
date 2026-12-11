@@ -4,6 +4,7 @@ import faceTemplateModel from '../models/faceTemplateModel.js';
 import scanMatchModel from '../models/scanMatchModel.js';
 import classScanModel from '../models/classScanModel.js';
 import classScanResultModel from '../models/classScanResultModel.js';
+import classMoodModel from '../models/classMoodModel.js';
 import accessLogModel, { SCAN_ACTIONS } from '../models/accessLogModel.js';
 import { removeFiles } from './storedFiles.js';
 import { forgetReportsOutsideClasses } from './sharedReports.js';
@@ -106,6 +107,7 @@ export const deleteClasses = async (filter) => {
     const ids = classes.map(({ _id }) => _id);
     const { deletedCount } = await facultyClassModel.deleteMany({ _id: { $in: ids } });
     await forgetClassScans(ids);
+    await classMoodModel.deleteMany({ class: { $in: ids } });
     const members = await classMemberModel.find({ class: { $in: ids } }).select('class student').lean();
     await classMemberModel.deleteMany({ class: { $in: ids } });
     await forgetReportsOutsideClasses(teacherPairs(members, classes));
