@@ -1,8 +1,10 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import app from '../../app.js';
 import userModel from '../../models/userModel.js';
+import facultyClassModel from '../../models/facultyClassModel.js';
+import { deleteClass } from '../../utils/classCascade.js';
 import { FACULTY_AGREEMENT_VERSION } from '../../utils/facultyAccess.js';
 import { CLASS_SCAN_CONSENT_VERSION } from '../../utils/classScan.js';
 import { resetRateLimits } from '../../utils/rateLimit.js';
@@ -79,4 +81,34 @@ export const scanClass = async (teacher, cls, seeds, { strangers = 0, resultFor 
     expect(matched.status).toBe(200);
     const results = matched.body.matches.map(({ face }) => faceResult(face, resultFor(face)));
     return upload(teacher, cls.id, { matchToken: matched.body.matchToken, results, ...rest });
+};
+
+// Deletes the class while a save is uploading its photo, in the order that used to orphan the file: the
+// deletion reads the class's rows before the photo is on one, and removes them only after the save has gone
+// on to `savedAt`, its next call on the class model. `model` is the one holding the row. Answers a function
+// that waits for the deletion to finish.
+export const deleteClassMidUpload = ({ store, classId, model, savedAt }) => {
+    let reached;
+    let release;
+    let deletion;
+    const rowsRead = new Promise((resolve) => { reached = resolve; });
+    const saved = new Promise((resolve) => { release = resolve; });
+    const put = store.put.bind(store);
+    vi.spyOn(store, 'put').mockImplementationOnce(async (...args) => {
+        const deleteMany = model.deleteMany.bind(model);
+        vi.spyOn(model, 'deleteMany').mockImplementationOnce(async (filter) => {
+            reached();
+            await saved;
+            return deleteMany(filter);
+        });
+        const next = facultyClassModel[savedAt].bind(facultyClassModel);
+        vi.spyOn(facultyClassModel, savedAt).mockImplementationOnce((...query) => {
+            release();
+            return next(...query);
+        });
+        deletion = deleteClass(classId);
+        await rowsRead;
+        return put(...args);
+    });
+    return () => deletion;
 };

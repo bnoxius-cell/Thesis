@@ -15,6 +15,7 @@ import { resetRateLimits } from '../utils/rateLimit.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import {
     as, makeUser, makeTeacher, makeAdmin, makeClass, readyStudent, optIn, scanClass,
+    deleteClassMidUpload,
 } from './helpers/classScans.js';
 
 let store;
@@ -219,6 +220,20 @@ describe('deleting', () => {
         await as(teacher, request(app).delete(`/api/classes/teaching/${cls.id}`));
         expect(await classScanModel.countDocuments()).toBe(0);
         expect(await classScanResultModel.countDocuments()).toBe(0);
+        expect(store.size()).toBe(0);
+    });
+
+    test('a class deleted while the photo is uploading leaves no scan, results or file behind', async () => {
+        const teacher = await makeTeacher();
+        const cls = await makeClass(teacher);
+        await readyStudent(cls, 1);
+        const deleted = deleteClassMidUpload({ store, classId: cls.id, model: classScanModel, savedAt: 'exists' });
+        const res = await scanClass(teacher, cls, [1]);
+        await deleted();
+        expect(res.status).toBe(409);
+        expect(await classScanModel.countDocuments()).toBe(0);
+        expect(await classScanResultModel.countDocuments()).toBe(0);
+        expect(await fileModel.countDocuments()).toBe(0);
         expect(store.size()).toBe(0);
     });
 

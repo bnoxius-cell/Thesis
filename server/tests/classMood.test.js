@@ -23,6 +23,7 @@ import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import { makeJpeg, makePng } from './helpers/fileFixtures.js';
 import {
     as, cookieOf, makeUser, makeTeacher, makeAdmin, makeClass, readyStudent, match, photoOf, faceResult, upload, scanClass,
+    deleteClassMidUpload,
 } from './helpers/classScans.js';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -371,6 +372,15 @@ describe('deleting', () => {
         const res = await save(teacher, cls.id);
         expect(res.status).toBe(404);
         expect(res.body).toEqual(NO_CLASS);
+        await expectNoMoodOrPhoto();
+    });
+
+    test('a class deleted while the photo is uploading leaves no file behind', async () => {
+        const { teacher, cls } = await setUp();
+        const deleted = deleteClassMidUpload({ store, classId: cls.id, model: classMoodModel, savedAt: 'updateOne' });
+        const res = await save(teacher, cls.id);
+        await deleted();
+        expect(res.status).toBe(404);
         await expectNoMoodOrPhoto();
     });
 

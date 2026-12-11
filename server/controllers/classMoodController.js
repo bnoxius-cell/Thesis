@@ -108,6 +108,8 @@ export const saveMood = async (req, res) => {
         const { matchedCount } = await facultyClassModel.updateOne({ _id: found._id }, { $max: { lastMoodAt: mood.createdAt } });
         // The class was deleted while this was saving.
         if (!matchedCount) {
+            // The deletion may have read the reading before its photo was on it.
+            if (mood.photo) await removeFiles({ _id: mood.photo });
             await deleteMoods({ _id: mood._id });
             return fail(res, 404, NO_CLASS);
         }
