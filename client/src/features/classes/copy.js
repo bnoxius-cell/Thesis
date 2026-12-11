@@ -70,8 +70,8 @@ export const resultMeta = ({ date, photoKeptUntil }) =>
 
 // What each way out deletes, said before it happens.
 export const OPT_OUT_EFFECT =
-  "Your results in this class are deleted, and so is every saved photo of this class that shows you clearly. This can't be undone.";
+  "Your results in this class are deleted, and so is every saved class scan photo of this class that shows you clearly. This can't be undone.";
 export const LEAVE_EFFECT =
-  "Any results you have in this class are deleted, and so is every saved photo of this class that shows you clearly. This can't be undone. You can join again with the code.";
+  "Any results you have in this class are deleted, and so is every saved class scan photo of this class that shows you clearly. Class mood photos aren't linked to you, so they stay until they're deleted after 30 days or sooner. This can't be undone. You can join again with the code.";
 export const UNENROL_EFFECT =
-  "Your face numbers are deleted and you're taken out of every class's scans. Your results and every saved photo that shows you clearly are deleted too. You stay in your classes. This can't be undone.";
+  "Your face numbers are deleted and you're taken out of every class's scans. Your results and every saved class scan photo that shows you clearly are deleted too. You stay in your classes. This can't be undone.";

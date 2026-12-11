@@ -38,13 +38,16 @@ export const fetchScanPhotoLink = (classId, scanId) => post(`${scanPath(classId,
 export const deleteScan = (classId, scanId) => del(scanPath(classId, scanId));
 
 const moodPath = (classId, moodId) => `${classPath(classId)}/moods/${encodeURIComponent(moodId)}`;
-// Class mood totals only, never a picture or a face: { noticeConfirmed, noticeVersion, moment, note,
-// counts: { relaxed, neutral, tense, unsure }, engineVersion } -> { mood }. 409 `mode_gap` after a recent scan.
-export const saveMood = (classId, body) => post(`${classPath(classId)}/moods`, body);
-// { moods: [{ id, createdAt, moment, note, counts, total }] }, newest first.
+// Class mood, multipart: photo (the plain JPEG) and reading (the JSON of { noticeConfirmed, noticeVersion,
+// moment, note, counts: { relaxed, neutral, tense, unsure }, engineVersion }). { mood, photoSaved, message? }.
+// 409 `mode_gap` after a recent scan.
+export const saveMood = (classId, form) => post(`${classPath(classId)}/moods`, form);
+// { moods: [{ id, createdAt, moment, note, counts, total, photoKeptUntil, photoDeleted }] }, newest first.
 export const fetchMoods = (classId) => get(`${classPath(classId)}/moods`);
 // { mood }
 export const fetchMood = (classId, moodId) => get(moodPath(classId, moodId));
+// { link: { url, expiresAt } }, good for about a minute and logged. 404 without a photo, 410 once deleted.
+export const fetchMoodPhotoLink = (classId, moodId) => post(`${moodPath(classId, moodId)}/photo-link`);
 export const deleteMood = (classId, moodId) => del(moodPath(classId, moodId));
 
 // Face check reports students sent this teacher: { reports: [{ id, studentName, sentAt, expiresAt, viewedAt }] },

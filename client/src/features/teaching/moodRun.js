@@ -1,10 +1,10 @@
-// One class mood from a chosen photo to the four totals (plan 45, section 4). The engine is passed in, so
+// One class mood from a chosen photo to the four totals and the picture to keep (plans 45 and 46). The engine is passed in, so
 // a test can run this without a browser. The photo lives in `photoRef` while this runs and is cleared on
 // every way out; each face's reading is dropped as soon as it is counted. Nothing here sends anything.
 import { MIN_READ_FACES, readableCount, tallyMood } from "./engine/moodBands.js";
 
-// Answers { counts }, { failure: { kind } } (copy.js MOOD_FAILURES; `tooFew` carries no counts), or null
-// when `signal` was aborted (the teacher cancelled or left).
+// Answers { counts, image } (the JPEG Blob a save uploads), { failure: { kind } } (copy.js MOOD_FAILURES;
+// a failure carries neither), or null when `signal` was aborted (the teacher cancelled or left).
 export async function runMood({ file, signal, photoRef, engine, onStep }) {
   let photo = null;
   try {
@@ -31,7 +31,11 @@ export async function runMood({ file, signal, photoRef, engine, onStep }) {
     });
     signal.throwIfAborted();
     const counts = tallyMood(readings);
-    return readableCount(counts) < MIN_READ_FACES ? { failure: { kind: "tooFew" } } : { counts };
+    if (readableCount(counts) < MIN_READ_FACES) return { failure: { kind: "tooFew" } };
+
+    const image = await engine.buildMoodImage(photo);
+    signal.throwIfAborted();
+    return { counts, image };
   } catch {
     // Not logged: an engine error could carry photo data.
     return signal.aborted ? null : { failure: { kind: "engine" } };

@@ -2,7 +2,8 @@ import { useState } from "react";
 import { BusySpinner, Button, Card, CheckRow, Field, FocusHeading, ProgressBar, Segment } from "@/shared/ui";
 import { MOOD_MOMENTS } from "@/shared/lib/classScanWords";
 import {
-  LIMITS, MOOD_FAILURES, MOOD_NOTE_HINT, MOOD_NOTICE_HINT, MOOD_NOTICE_POINTS, MOOD_PRIVACY, MOOD_TIPS,
+  LIMITS, MOOD_DISCARD_NOTE, MOOD_FAILURES, MOOD_NOTE_HINT, MOOD_NOTICE_HINT, MOOD_NOTICE_POINTS, MOOD_PHOTO_KEPT,
+  MOOD_PRIVACY, MOOD_TIPS,
 } from "./copy";
 import ForClass from "./ForClass";
 import MoodTotals from "./MoodTotals";
@@ -86,6 +87,7 @@ function Result({ counts, saving, saveError, onSave, onDiscard }) {
       <Card className="classroom-card teach-mood">
         <MoodTotals counts={counts} />
       </Card>
+      <p className="classroom-meta">{MOOD_PHOTO_KEPT}</p>
       <p className="classroom-item__title" id="teach-mood-moment">When was this taken?</p>
       <Segment
         className="teach-moments"
@@ -112,6 +114,7 @@ function Result({ counts, saving, saveError, onSave, onDiscard }) {
         <Button type="submit" busy={saving}>{saving ? "Saving" : "Save"}</Button>
         <Button variant="ghost" onClick={onDiscard} disabled={saving}>Discard</Button>
       </div>
+      <p className="classroom-meta">{MOOD_DISCARD_NOTE}</p>
     </form>
   );
 }

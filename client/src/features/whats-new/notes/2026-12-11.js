@@ -8,9 +8,10 @@ export default {
     { tag: "fixed", text: "The face check should no longer give up just because your face was not in view the moment it started." },
     { tag: "improved", text: "Class scans now say your teacher sees your name. If you set up your face before, you will need to agree again." },
     { tag: "new", text: "Teachers can take a class mood: a photo that shows whether faces looked relaxed, neutral or tense." },
-    { tag: "new", text: "A class mood photo stays on your teacher's device. Only the totals are saved, with no names." },
+    { tag: "new", text: "Teachers see class mood as totals with no names. The photo is kept for 30 days and only they can open it." },
     { tag: "new", text: "Teachers can now rename or delete a class." },
     { tag: "improved", text: "Our Privacy Policy and Terms now explain class mood. You'll be asked to accept them." },
     { tag: "improved", text: "A class mood result now shows each mood as a percentage, an overall verdict and a tip for your next step." },
+    { tag: "improved", text: "Our Privacy Policy and Terms now explain kept class mood photos. You'll be asked to accept them." },
   ],
 };

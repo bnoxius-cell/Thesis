@@ -5,7 +5,7 @@ import { refusal } from './httpErrors.js';
 
 // The "tell the class first" wording a teacher confirms before each photo. Bump it (and the client's
 // copy) when that text changes.
-export const MOOD_NOTICE_VERSION = '2026-12-11';
+export const MOOD_NOTICE_VERSION = '2026-12-11.2';
 // The fewest readable faces a reading is kept for (owner, 2026-12-11). With very few faces the totals can
 // point to one person.
 export const MIN_READ_FACES = 1;

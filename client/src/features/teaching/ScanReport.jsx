@@ -4,7 +4,7 @@ import { toast } from "react-toastify";
 import { Button, Card, CardsSkeleton, Chip, ConfirmDialog, LoadError } from "@/shared/ui";
 import Page from "@/app/shell/Page";
 import NotFound from "@/app/NotFound";
-import { deleteScan } from "@/shared/api/classes";
+import { deleteScan, fetchScanPhotoLink } from "@/shared/api/classes";
 import { BANDS, bandOf, scanTitle } from "@/shared/lib/classScanWords";
 import { REPORT_NOTICE, REPORT_NOTICE_TITLE, reportFooter, rowNote } from "./copy";
 import PhotoButton from "./PhotoButton";
@@ -31,7 +31,14 @@ function Students({ classId, report }) {
     <Card as="section" className="classroom-card classroom-card--list" aria-labelledby={id}>
       <div className="classroom-row">
         <h2 id={id} className="classroom-title">Students</h2>
-        {report.photoKeptUntil && <PhotoButton classId={classId} scanId={report.id} />}
+        {report.photoKeptUntil && (
+          <PhotoButton
+            fetchLink={() => fetchScanPhotoLink(classId, report.id)}
+            title="Class photo"
+            subtitle="Everyone who wasn't matched is pixelated."
+            alt="The saved class photo. Matched faces are clear; everything else is pixelated."
+          />
+        )}
       </div>
       {report.rows.length === 0 && <p className="classroom-text">No results are left in this scan.</p>}
       <ul className="classroom-list classroom-list--ruled">

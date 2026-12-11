@@ -186,7 +186,7 @@ function MembersCard({ classId, members, onRemoved }) {
         onConfirm={remove}
         onCancel={close}
       >
-        Their scan results in this class, and any saved photo that shows them clearly, are deleted. This can't be undone.
+        Their scan results in this class, and any saved class scan photo that shows them clearly, are deleted. This can't be undone.
         {error && <span className="classroom-dialog-error" role="alert"> {error}</span>}
       </ConfirmDialog>
     </Card>
@@ -220,7 +220,7 @@ function DeleteClassConfirm({ row, onClose }) {
       onConfirm={remove}
       onCancel={onClose}
     >
-      Its join code, every class scan with its photos and results, and every class mood reading are deleted.
+      Its join code, every class scan with its photos and results, and every class mood reading with its photo are deleted.
       Students are taken out of the class, and face check reports they sent you are deleted unless they're in
       another of your classes. This can't be undone.
       {error && <span className="classroom-dialog-error" role="alert"> {error}</span>}

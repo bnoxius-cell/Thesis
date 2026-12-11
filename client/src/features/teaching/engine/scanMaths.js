@@ -17,6 +17,9 @@ export const MATCH_MARGIN = 0.08;
 // pixel blocks no smaller than this, so that no face is more than FACE_BLOCKS blocks wide.
 export const MAX_REVIEW_BYTES = 2 * 1024 * 1024;
 export const MAX_REVIEW_SIDE = 2560;
+// The same two limits for the plain photo kept with a class mood.
+export const MAX_MOOD_PHOTO_BYTES = 1024 * 1024;
+export const MAX_MOOD_PHOTO_SIDE = 1600;
 export const MIN_BLOCK_PX = 24;
 export const FACE_BLOCKS = 8;
 // Matched faces are drawn back clear with this much room on every side, as a share of the box.
@@ -87,8 +90,9 @@ export function pixelBlockSize(faces) {
   return Math.max(MIN_BLOCK_PX, Math.ceil(widest / FACE_BLOCKS));
 }
 
-// How much to shrink a width x height photo so its longest side is at most MAX_REVIEW_SIDE (1 or less).
-export const reviewScale = (width, height) => Math.min(1, MAX_REVIEW_SIDE / Math.max(width, height));
+// How much to shrink a width x height photo so its longest side is at most `maxSide` (1 or less).
+export const scaleToFit = (width, height, maxSide) => Math.min(1, maxSide / Math.max(width, height));
+export const reviewScale = (width, height) => scaleToFit(width, height, MAX_REVIEW_SIDE);
 
 // A box grown by `pad` of its size on every side, in whole pixels, kept inside the image.
 export function paddedBox(box, pad, imageWidth, imageHeight) {

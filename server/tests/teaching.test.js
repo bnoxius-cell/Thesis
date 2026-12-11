@@ -6,6 +6,7 @@ import {
 } from '@/features/teaching/copy';
 import { TERMS } from '@/pages/legal/legalContent';
 import { runMood } from '@/features/teaching/moodRun';
+import { MAX_MOOD_PHOTO_BYTES, MAX_MOOD_PHOTO_SIDE, scaleToFit } from '@/features/teaching/engine/scanMaths';
 import { MAX_MOOD_FACES, MIN_READ_FACES } from '@/features/teaching/engine/moodBands';
 import { BANDS, MOMENTS, MOOD_MOMENTS, moodTitle, scanTitle } from '@/shared/lib/classScanWords';
 import { runScan } from '@/features/teaching/scanRun';
@@ -124,6 +125,10 @@ describe('class mood wording', () => {
         expect(MAX_MOOD_FACES).toBe(classMood.MAX_MOOD_FACES);
         expect(MODE_GAP_HOURS).toBe(classMood.MODE_GAP_HOURS);
         expect(LIMITS.note).toBe(MOOD_NOTE_MAX);
+        expect(MAX_MOOD_PHOTO_BYTES).toBe(classMood.MAX_MOOD_PHOTO_BYTES);
+        expect(MAX_MOOD_PHOTO_SIDE).toBe(classMood.MAX_MOOD_PHOTO_SIDE);
+        expect(scaleToFit(3200, 2400, MAX_MOOD_PHOTO_SIDE)).toBe(0.5);
+        expect(scaleToFit(800, 600, MAX_MOOD_PHOTO_SIDE)).toBe(1);
     });
 
     it('words a reading, the last one of a class, and the gap', () => {
@@ -154,6 +159,7 @@ const moodSetup = ({ readable = 10, unsure = 0, engine: changes = {} } = {}) => 
         loadMoodModels: vi.fn(async () => {}),
         findClassFaces: vi.fn(async () => readings.map(() => ({}))),
         readClassFaces: vi.fn(async () => readings),
+        buildMoodImage: vi.fn(async () => 'mood-jpeg'),
         loadScanModels: vi.fn(never),
         detectClassFaces: vi.fn(never),
         matchRequest: vi.fn(never),
@@ -167,9 +173,9 @@ const moodSetup = ({ readable = 10, unsure = 0, engine: changes = {} } = {}) => 
 };
 
 describe('runMood', () => {
-    it('answers the totals only, drops the photo and never describes or matches a face', async () => {
+    it('answers the totals and the picture to keep, drops the photo and never describes or matches a face', async () => {
         const mood = moodSetup({ unsure: 2 });
-        expect(await mood.run()).toEqual({ counts: { relaxed: 10, neutral: 0, tense: 0, unsure: 2 } });
+        expect(await mood.run()).toEqual({ counts: { relaxed: 10, neutral: 0, tense: 0, unsure: 2 }, image: 'mood-jpeg' });
         expect(mood.engine.detectClassFaces).not.toHaveBeenCalled();
         expect(mood.engine.matchRequest).not.toHaveBeenCalled();
         expectPhotoDropped(mood);
@@ -178,12 +184,14 @@ describe('runMood', () => {
     it('gives no counts when no face is readable, whatever the total', async () => {
         const mood = moodSetup({ readable: 0, unsure: 30 });
         expect(await mood.run()).toEqual({ failure: { kind: 'tooFew' } });
+        expect(mood.engine.buildMoodImage).not.toHaveBeenCalled();
         expectPhotoDropped(mood);
     });
 
     it('says when there is no face, and when the photo or the engine fails', async () => {
         const none = moodSetup({ readable: 0 });
         expect(await none.run()).toEqual({ failure: { kind: 'noFaces' } });
+        expect(none.engine.buildMoodImage).not.toHaveBeenCalled();
         const unreadable = moodSetup({ engine: { canvasFromFile: async () => { throw new Error('not an image'); } } });
         expect(await unreadable.run()).toEqual({ failure: { kind: 'photo' } });
         const broken = moodSetup({ engine: { loadMoodModels: async () => { throw new Error('offline'); } } });
@@ -199,6 +207,7 @@ describe('runMood', () => {
         });
         expect(await mood.run()).toBeNull();
         expect(mood.engine.readClassFaces).not.toHaveBeenCalled();
+        expect(mood.engine.buildMoodImage).not.toHaveBeenCalled();
         expectPhotoDropped(mood);
     });
 });
