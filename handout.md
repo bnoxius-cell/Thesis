@@ -1,6 +1,24 @@
 # Session handout
 
 
+## LATEST (2026-12-11, class mood photo SHIPPED; read this first)
+- `production` = `main` = 6a8162c: new class mood result card, plan 46 photo saving (30 days, teacher only), legal 2026-12-11.2. Vercel live; Render deploy of the server not confirmed.
+- After ship: delete-photo-only button, student photo count, class page 'photo until' line, wider sweep; guard against repeated Save calls in `useClassMood.js` (low).
+- Open for owner: class scan consent text says turning scans off deletes every saved photo that shows you, which doesn't cover mood photos (fixing it bumps CLASS_SCAN_CONSENT_VERSION, all opt-ins redo). Thesis paper still says the mood photo is never saved. Read the new Terms/Privacy text.
+
+## LATEST (2026-12-11, usage limit hit mid-build; read this first)
+- NOT shipped. Owner order: finish photo saving, ship immediately (push production), ping phone.
+- Branch `feature/class-mood-photo-server` (checked out): S2 committed (e67dddf). Client C1 + photo view + legal (L1) were being built, builder stopped mid-work: changes may be UNCOMMITTED in the tree. Brief: plan 46 C1, view-photo part of C2, L1 drafts section 7, bump versions.
+- Code review of server: FIX FIRST. (1) Medium: class deleted while a mood save is uploading orphans the photo file: in `saveMood` class-gone branch `removeFiles({_id: mood.photo})` before `deleteMoods` (classMoodController.js:109, classCascade.js:35); same pattern in `saveScan`. (2) Low: failed `storeMood` still stamps the 12 h gap.
+- Then: npm test + client build, tester (save and view), merge, push main + production, ping with Terms/Privacy text.
+
+## LATEST (2026-12-11, plan 46 started; read this first)
+- Class mood result redesign MERGED and pushed to `main` (aa2ce17), NOT on `production` (owner pushes). What's new item added.
+- Plan 46 (class mood SAVES the photo, 30 days): `.claude/docs/plans/46-class-mood-photo-plan.md`, owner answers at its end. Tag `pre-plan-46`. S1 building (builder-sonnet) on `chore/class-photo-shared`.
+- OWNER: ship immediately when done (push `production` myself) and ping the phone. If review/test finds a real problem, ping instead.
+- S1 merged. `feature/class-mood-photo-server`: S2 done (e67dddf), then client C1 + photo view + L1 building (builder-sonnet), code-reviewer on server running. Then tester (save and view), merge, push production, ping with legal text.
+- Deferred to after ship: delete-photo-only button, student photo count, class page 'photo until' line, wider sweep.
+
 ## LATEST (2026-12-11, plan 45 built; read this first)
 - M1, U1, U2, L1 merged to `main`. `production` = 3cdaba0: class mood with min 1 face and the summary line, but NOT rename/delete and NOT the legal text.
 - Shipped 2026-12-11: `production` = 9451cdd (legal text, rename/delete class). NEXT: `next-prompt.md` (polished class mood result).
