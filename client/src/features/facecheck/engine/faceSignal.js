@@ -12,13 +12,13 @@
 export const FACE_MODEL_VERSION = "face-api-v1";
 
 export const CHECK_MS = 20_000;
-// About 10 samples a second; a device that can't manage MIN_FPS stops early. The floor is low so slow
-// laptops and phones still get a reading (20 s at 1.5 a second is 30 frames).
+// About 10 samples a second on a quick device. A slow one is never cut off: the check takes what it
+// can in CHECK_MS, and runs on (up to MAX_CHECK_MS) until it has MIN_SAMPLES.
 export const FRAME_MS = 100;
-export const MIN_FPS = 1.5;
+export const MIN_SAMPLES = 3;
+export const MAX_CHECK_MS = 60_000;
 // Below this, blinks fall between frames, so the reading's tension comes from expression alone.
 export const BLINK_MIN_FPS = 4;
-const SLOW_CHECK_AFTER_MS = 6000;
 // Mean brightness below this is too dark to read a face (a covered camera is near 0).
 export const MIN_LUMA = 40;
 // Share of frames that must have a face in enough light, or no reading is made.
@@ -101,11 +101,6 @@ export function countBlinks(samples) {
 // 0 at a resting blink rate, 1 at a high one.
 export const blinkTension = (blinkPerMin) => clamp((blinkPerMin - RESTING_BLINKS) / (HIGH_BLINKS - RESTING_BLINKS), 0, 1);
 
-// Too few samples a second, checked once a few seconds have passed.
-export const isTooSlow = (sampleCount, elapsedMs) => (
-  elapsedMs >= SLOW_CHECK_AFTER_MS && sampleCount / (elapsedMs / 1000) < MIN_FPS
-);
-
 // Why most frames couldn't be read: the light, or no face in view.
 function unusableReason(samples) {
   const dark = samples.filter((sample) => sample.luma < MIN_LUMA).length;
@@ -123,7 +118,7 @@ export function liveHint(recent) {
 // The reading to save ({ tension, blinkPerMin, quality, modelVersion }: the POST body without a
 // check-in link), or { failure } with "too-slow", "too-dark" or "no-face".
 export function summarize(samples, elapsedMs) {
-  if (elapsedMs <= 0 || samples.length / (elapsedMs / 1000) < MIN_FPS) return { failure: "too-slow" };
+  if (elapsedMs <= 0 || samples.length < MIN_SAMPLES) return { failure: "too-slow" };
   const usable = samples.filter(isUsable);
   const quality = usable.length / samples.length;
   if (quality < MIN_QUALITY) return { failure: unusableReason(samples) };

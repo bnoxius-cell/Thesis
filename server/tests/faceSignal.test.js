@@ -1,7 +1,7 @@
 import { describe, test, expect, vi } from 'vitest';
 import {
     FACE_MODEL_VERSION, MIN_LUMA, USUAL_BAND,
-    compareToUsual, countBlinks, expressionTension, eyeAspectRatio, isTooSlow, liveHint, summarize,
+    compareToUsual, countBlinks, expressionTension, eyeAspectRatio, liveHint, summarize,
 } from '@/features/facecheck/engine/faceSignal.js';
 import { sampleFace } from '@/features/facecheck/engine/sampler.js';
 import { meanLuma } from '@/features/facecheck/engine/brightness.js';
@@ -126,7 +126,7 @@ describe('summarize', () => {
     });
 
     test('a slow device gives no reading', () => {
-        expect(summarize(run(() => face(), 20, 1000), 20_000)).toEqual({ failure: 'too-slow' });
+        expect(summarize(run(() => face(), 2, 10_000), 20_000)).toEqual({ failure: 'too-slow' });
         expect(summarize([], 0)).toEqual({ failure: 'too-slow' });
     });
 });
@@ -135,14 +135,6 @@ describe('a slow but usable device', () => {
     test('gets a reading from expression alone', () => {
         const { reading } = summarize(run(() => face(FROWN), 40, 500), 20_000);
         expect(reading.tension).toBe(Math.round(expressionTension(FROWN) * 100));
-    });
-});
-
-describe('isTooSlow', () => {
-    test('waits a few seconds before judging', () => {
-        expect(isTooSlow(1, 5000)).toBe(false);
-        expect(isTooSlow(8, 6000)).toBe(true);
-        expect(isTooSlow(9, 6000)).toBe(false);
     });
 });
 
