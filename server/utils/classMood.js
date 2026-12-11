@@ -6,8 +6,9 @@ import { refusal } from './httpErrors.js';
 // The "tell the class first" wording a teacher confirms before each photo. Bump it (and the client's
 // copy) when that text changes.
 export const MOOD_NOTICE_VERSION = '2026-12-11';
-// Fewer readable faces than this could single someone out, so nothing is kept.
-export const MIN_READ_FACES = 10;
+// The fewest readable faces a reading is kept for (owner, 2026-12-11). With very few faces the totals can
+// point to one person.
+export const MIN_READ_FACES = 1;
 export const MAX_MOOD_FACES = 100;
 export const MOOD_BANDS = Object.freeze(['relaxed', 'neutral', 'tense', 'unsure']);
 // A class scan and a class mood of one class this close together could be subtracted from each other,
@@ -27,7 +28,7 @@ export const moodCountsFrom = (value) => {
     if (!isPlainObject(value) || Object.keys(value).length !== MOOD_BANDS.length) return refusal(BAD_COUNTS);
     if (!MOOD_BANDS.every((band) => Number.isSafeInteger(value[band]) && value[band] >= 0)) return refusal(BAD_COUNTS);
     if (totalCount(value) > MAX_MOOD_FACES) return refusal(BAD_COUNTS);
-    if (readableCount(value) < MIN_READ_FACES) return refusal('Too few faces could be read to keep a result.');
+    if (readableCount(value) < MIN_READ_FACES) return refusal('No face could be read well enough to keep a result.');
     return { counts: value };
 };
 

@@ -84,7 +84,7 @@ export const MOOD_NOTICE_HINT = "Tick all three to continue. You'll be asked bef
 export const MOOD_TIPS = [
   "Shoot from the front, in good light.",
   "Faces should look toward the camera.",
-  "At least 10 faces need to be readable.",
+  "Closer, well lit faces read best.",
 ];
 export const MOOD_PRIVACY = "The photo is read on this device. It's never uploaded or saved.";
 export const MOOD_NOTE_HINT = "Only you see this note. Don't write students' names.";
@@ -93,7 +93,7 @@ export const MOOD_NOTE_HINT = "Only you see this note. Don't write students' nam
 export const MOOD_FAILURES = {
   photo: ["That photo can't be opened", "Choose a JPG or PNG photo.", "Choose another"],
   noFaces: ["No faces found", "Try a closer photo with faces toward the camera.", "Try again"],
-  tooFew: ["Too few faces could be read", "At least 10 are needed to show a result. Nothing was saved.", "Try again"],
+  tooFew: ["No face could be read", "Try a closer photo in better light. Nothing was saved.", "Try again"],
   engine: ["The reading didn't finish", "Nothing was saved. Check your connection and try again.", "Try again"],
   gap: ["Not yet for this class", undefined, "Back to class"],
 };

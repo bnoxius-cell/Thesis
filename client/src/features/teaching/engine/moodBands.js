@@ -10,9 +10,9 @@ export const MIN_TOP_EXPRESSION = 0.4;
 export const RELAXED_BELOW = 20;
 export const TENSE_FROM = 45;
 
-// The server's limits (server/utils/classMood.js). Fewer readable faces than MIN_READ_FACES could single
-// someone out, so nothing is shown or sent.
-export const MIN_READ_FACES = 10;
+// The server's limits (server/utils/classMood.js). With fewer readable faces than MIN_READ_FACES nothing
+// is shown or sent.
+export const MIN_READ_FACES = 1;
 export const MAX_MOOD_FACES = 100;
 export const MOOD_ENGINE_VERSION = "face-api-1.7.15-mood-1";
 
@@ -39,3 +39,15 @@ export function tallyMood(readings) {
 
 // "Couldn't tell" faces don't count as read.
 export const readableCount = ({ relaxed, neutral, tense }) => relaxed + neutral + tense;
+
+// The headline over the totals: how the one face looked, or the group's mood. Null when nothing was read.
+export function moodSummary(counts) {
+  const readable = readableCount(counts);
+  if (!readable) return null;
+  const top = ["relaxed", "neutral", "tense"].reduce((best, band) => (counts[band] > counts[best] ? band : best));
+  if (readable === 1) {
+    const only = counts.unsure ? "The one face that could be read" : "This face";
+    return `${only} looked ${top}.`;
+  }
+  return counts[top] * 2 > readable ? `Overall, the group looked mostly ${top}.` : "Overall, the group's mood was mixed.";
+}

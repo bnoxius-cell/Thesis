@@ -7,5 +7,7 @@ export default {
     { tag: "improved", text: "Our Privacy Policy and Terms now explain class scans and sent reports. You'll be asked to accept them." },
     { tag: "fixed", text: "The face check should no longer give up just because your face was not in view the moment it started." },
     { tag: "improved", text: "Class scans now say your teacher sees your name. If you set up your face before, you will need to agree again." },
+    { tag: "new", text: "Teachers can take a class mood: a photo that shows whether faces looked relaxed, neutral or tense." },
+    { tag: "new", text: "A class mood photo stays on your teacher's device. Only the totals are saved, with no names." },
   ],
 };
