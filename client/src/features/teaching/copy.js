@@ -111,7 +111,7 @@ export const READING_OPTIONS = [
   {
     path: "mood",
     title: "Class mood",
-    body: "How faces looked overall. No names, nothing about anyone is saved. Everyone in the photo is read, so tell the class first.",
+    body: "How faces looked overall. No names or photo are saved, only totals. Everyone in the photo is read, so tell the class first.",
     blockedBy: "lastScanAt",
     after: "class scan",
   },

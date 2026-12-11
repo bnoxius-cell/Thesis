@@ -2,8 +2,9 @@
 // run skips the match call when there is nothing to send and always drops the photo.
 import { describe, expect, it, vi } from 'vitest';
 import {
-    FACULTY_AGREEMENT_VERSION, LIMITS, MODE_GAP_HOURS, MOOD_NOTICE_VERSION, UNSURE_NOTES, gapEnd, lastReadingLine, rowNote,
+    AGREEMENT_POINTS, FACULTY_AGREEMENT_VERSION, LIMITS, MODE_GAP_HOURS, MOOD_NOTICE_VERSION, UNSURE_NOTES, gapEnd, lastReadingLine, rowNote,
 } from '@/features/teaching/copy';
+import { TERMS } from '@/pages/legal/legalContent';
 import { runMood } from '@/features/teaching/moodRun';
 import { MAX_MOOD_FACES, MIN_READ_FACES } from '@/features/teaching/engine/moodBands';
 import { BANDS, MOMENTS, MOOD_MOMENTS, moodTitle, scanTitle } from '@/shared/lib/classScanWords';
@@ -22,6 +23,11 @@ describe('teaching wording', () => {
         expect(BANDS.map(({ key }) => key)).toEqual([...SCAN_BANDS]);
         expect(Object.keys(UNSURE_NOTES)).toEqual([...UNSURE_REASONS]);
         expect(LIMITS).toEqual({ className: CLASS_NAME_MAX, section: CLASS_SECTION_MAX, note: SCAN_NOTE_MAX });
+    });
+
+    it('lists the agreement in the Terms word for word', () => {
+        const faculty = TERMS.sections.find(({ id }) => id === 'faculty');
+        expect(faculty.blocks.find(({ ul }) => ul).ul).toEqual(AGREEMENT_POINTS);
     });
 
     it('words a report row and a scan', () => {
