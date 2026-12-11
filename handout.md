@@ -3,7 +3,7 @@
 
 ## LATEST (2026-12-11, plan 45 built; read this first)
 - M1, U1, U2, L1 merged to `main`. `production` = 3cdaba0: class mood with min 1 face and the summary line, but NOT rename/delete and NOT the legal text.
-- NEXT: owner reads the legal text (`legalContent.js`), then pushes `production`. After that: a more polished class mood result view (teammate Tony asked), Figma first.
+- Shipped 2026-12-11: `production` = 9451cdd (legal text, rename/delete class). NEXT: `next-prompt.md` (polished class mood result).
 - Not checked in a browser: summary line, legal pages, Terms gate. Still owed: face check on the owner's camera, real group photo test.
 
 ## LATEST (2026-12-11, latest): plan 45 frames APPROVED, M1 building
