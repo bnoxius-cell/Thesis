@@ -8,7 +8,8 @@ const scanPath = (classId, scanId) => `${classPath(classId)}/scans/${encodeURICo
 
 export const acceptFacultyAgreement = (version) => post("/api/classes/faculty/agreement", { version });
 
-// { classes: [{ id, name, section, joinCode, memberCount, archivedAt, createdAt }] }, oldest first.
+// { classes: [{ id, name, section, joinCode, memberCount, archivedAt, lastScanAt, lastMoodAt, createdAt }] },
+// oldest first.
 export const fetchTeaching = () => get("/api/classes/teaching");
 export const createClass = ({ name, section }) => post("/api/classes/teaching", { name, section });
 // A fresh join code; the old one stops working.
@@ -31,6 +32,16 @@ export const fetchScan = (classId, scanId) => get(scanPath(classId, scanId));
 // { link: { url, expiresAt } }, good for about a minute and logged. 410 once the photo is deleted.
 export const fetchScanPhotoLink = (classId, scanId) => post(`${scanPath(classId, scanId)}/photo-link`);
 export const deleteScan = (classId, scanId) => del(scanPath(classId, scanId));
+
+const moodPath = (classId, moodId) => `${classPath(classId)}/moods/${encodeURIComponent(moodId)}`;
+// Class mood totals only, never a picture or a face: { noticeConfirmed, noticeVersion, moment, note,
+// counts: { relaxed, neutral, tense, unsure }, engineVersion } -> { mood }. 409 `mode_gap` after a recent scan.
+export const saveMood = (classId, body) => post(`${classPath(classId)}/moods`, body);
+// { moods: [{ id, createdAt, moment, note, counts, total }] }, newest first.
+export const fetchMoods = (classId) => get(`${classPath(classId)}/moods`);
+// { mood }
+export const fetchMood = (classId, moodId) => get(moodPath(classId, moodId));
+export const deleteMood = (classId, moodId) => del(moodPath(classId, moodId));
 
 // Face check reports students sent this teacher: { reports: [{ id, studentName, sentAt, expiresAt, viewedAt }] },
 // newest first. No numbers in the list.

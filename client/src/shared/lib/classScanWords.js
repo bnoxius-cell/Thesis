@@ -19,3 +19,15 @@ export const bandOf = (key) => BANDS.find((band) => band.key === key) ?? BANDS[B
 // "After a task · Quiz 2"
 export const scanTitle = ({ moment, note }) =>
   [MOMENTS.find((m) => m.value === moment)?.label ?? "Class scan", note].filter(Boolean).join(" · ");
+
+// A class mood's moments (the server's MOOD_MOMENTS).
+export const MOOD_MOMENTS = [
+  { value: "before", label: "Before a task" },
+  { value: "during", label: "During a task or test" },
+  { value: "after", label: "After a task" },
+  { value: "other", label: "Other" },
+];
+export const moodMoment = (moment) => MOOD_MOMENTS.find((m) => m.value === moment)?.label ?? "Class mood";
+
+// "During a task or test · Midterm"
+export const moodTitle = ({ moment, note }) => [moodMoment(moment), note].filter(Boolean).join(" · ");

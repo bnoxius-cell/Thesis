@@ -1,5 +1,5 @@
-/* The faculty pages (Figma page "Class scans (44)" 486:2556): Teaching home, class page, scan report, and
-   the two focus screens (agreement and scan). What the student's class pages share is in
+/* The faculty pages (Figma pages "Class scans (44)" 486:2556 and "Class mood (45)"): Teaching home, class
+   page, scan report, one mood reading, and the focus screens (agreement, scan and mood). What the student's class pages share is in
    shared/ui/classroom.css; buttons, cards, chips and fields come from shared/ui. */
 @layer pages {
   /* ---- Teaching home ---- */
@@ -76,6 +76,171 @@
     }
   }
 
+  /* ---- Class mood: the rows on the class page, the totals, and one reading (45-TC-2, MD-4, MD-6) ---- */
+  .classroom-item.teach-mood__row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2);
+  }
+  .teach-mood__top {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .teach-mood__top .ui-btn {
+    flex: none;
+  }
+  .classroom-meta.teach-mood__line {
+    color: var(--text-secondary);
+  }
+  .teach-bar {
+    display: flex;
+    gap: 2px;
+    height: 10px;
+    overflow: hidden;
+    border-radius: var(--radius-pill);
+  }
+  .teach-mood .teach-bar {
+    height: 12px;
+  }
+  .teach-bar > span {
+    flex-basis: 0;
+    min-width: 2px;
+  }
+  .teach-bar > [data-band="relaxed"],
+  .teach-totals > [data-band="relaxed"]::before {
+    background: var(--good);
+  }
+  .teach-bar > [data-band="neutral"],
+  .teach-totals > [data-band="neutral"]::before {
+    background: var(--border-input);
+  }
+  .teach-bar > [data-band="tense"],
+  .teach-totals > [data-band="tense"]::before {
+    background: var(--watch);
+  }
+  .teach-bar > [data-band="unsure"],
+  .teach-totals > [data-band="unsure"]::before {
+    background: var(--surface-2);
+  }
+  .teach-totals {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .teach-totals > li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .teach-totals > li::before {
+    content: "";
+    flex: none;
+    box-sizing: border-box;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+  .teach-totals > [data-band="unsure"]::before {
+    border: 1px solid var(--border-input);
+  }
+  .teach-totals__label {
+    flex: 1;
+    min-width: 0;
+    color: var(--text-secondary);
+    font: 400 var(--text-md) / 24px var(--font-ui);
+  }
+  .teach-totals__count {
+    color: var(--text-primary);
+    font: 600 var(--text-sm) / 20px var(--font-ui);
+    font-variant-numeric: tabular-nums;
+  }
+  .teach-disclaimer {
+    margin: 0;
+    color: var(--text-secondary);
+    font: 400 var(--text-xs) / 18px var(--font-ui);
+  }
+  .teach-mood__note {
+    margin: 0;
+    color: var(--text-primary);
+    font: 400 var(--text-md) / 24px var(--font-ui);
+    overflow-wrap: anywhere;
+  }
+  .teach-reading {
+    max-width: 640px;
+  }
+  /* A quiet destructive action: danger words, no fill until hovered. */
+  .ui-btn--ghost.teach-delete {
+    color: var(--danger);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ui-btn--ghost.teach-delete:hover:not(:disabled) {
+      background: var(--danger-soft);
+    }
+  }
+
+  /* ---- New reading chooser (45-TC-8) ---- */
+  .ui-modal.teach-chooser {
+    max-width: 520px;
+  }
+  .teach-chooser .ui-modal__body {
+    gap: var(--space-3);
+  }
+  .teach-chooser .ui-modal__actions {
+    justify-content: flex-start;
+  }
+  .teach-option {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    padding: var(--space-4);
+    border: 1px solid var(--border-input);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background-color var(--dur-2) var(--ease-out), transform var(--dur-1) var(--ease-out);
+  }
+  .teach-option:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  .teach-option:disabled {
+    border-color: var(--border);
+    background: var(--surface-2);
+    cursor: not-allowed;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .teach-option:hover:not(:disabled) {
+      background: var(--surface-2);
+    }
+  }
+  .teach-option__title {
+    color: var(--text-primary);
+    font: 600 var(--text-sm) / 20px var(--font-ui);
+  }
+  .teach-option__body {
+    color: var(--text-secondary);
+    font: 400 var(--text-xs) / 18px var(--font-ui);
+  }
+  .teach-option:disabled .teach-option__title,
+  .teach-option:disabled .teach-option__body {
+    color: var(--text-muted);
+  }
+  .teach-option__when {
+    color: var(--text-primary);
+    font: 400 var(--text-xs) / 18px var(--font-ui);
+  }
+
   /* ---- Report ---- */
   .teach-notice {
     display: flex;
@@ -150,6 +315,34 @@
     padding-left: var(--space-4);
     color: var(--text-secondary);
     font: 400 var(--text-md) / 24px var(--font-ui);
+  }
+  /* The notice ticks sit inside one card (45-MD-1), so the rows drop their own borders. */
+  .classroom-card.teach-checks {
+    gap: var(--space-1);
+  }
+  .teach-checks .ui-check-row {
+    min-height: 44px;
+    padding: 10px 0;
+    border: 0;
+    box-shadow: none;
+    background: none;
+  }
+  /* The moments as pills that wrap, not one track: four don't fit side by side on a phone (45-MD-4). */
+  .ui-segment.teach-moments {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding: 0;
+    background: none;
+  }
+  .teach-moments .ui-segment__thumb {
+    display: none;
+  }
+  .teach-moments .ui-segment__option {
+    flex: none;
+  }
+  .teach-moments .ui-segment__option[aria-checked="true"] {
+    background: var(--surface);
+    box-shadow: var(--shadow-1);
   }
   /* The whole review image, never cropped: what is clear and what isn't is the point of this screen. */
   .teach-review {

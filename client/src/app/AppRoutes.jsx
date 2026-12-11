@@ -41,12 +41,15 @@ const TeachingPage = lazy(() => import("@/features/teaching/TeachingPage"));
 const ClassPage = lazy(() => import("@/features/teaching/ClassPage"));
 const ScanFlow = lazy(() => import("@/features/teaching/ScanFlow"));
 const ScanReport = lazy(() => import("@/features/teaching/ScanReport"));
+const MoodFlow = lazy(() => import("@/features/teaching/MoodFlow"));
+const MoodReading = lazy(() => import("@/features/teaching/MoodReading"));
 const SentReport = lazy(() => import("@/features/teaching/SentReport"));
 const FacultyAgreement = lazy(() => import("@/features/teaching/FacultyAgreement"));
-// Development-only specimen of the shared primitives, and face check and class scan numbers for tuning.
+// Development-only specimen of the shared primitives, and face check, class scan and class mood numbers for tuning.
 const UiSpecimen = import.meta.env.DEV ? lazy(() => import("./dev/UiSpecimen")) : null;
 const FaceTuning = import.meta.env.DEV ? lazy(() => import("./dev/FaceTuning")) : null;
 const ClassScanTuning = import.meta.env.DEV ? lazy(() => import("./dev/ClassScanTuning")) : null;
+const ClassMoodTuning = import.meta.env.DEV ? lazy(() => import("./dev/ClassMoodTuning")) : null;
 
 // Sign-in for visitors. A signed-in student goes on to the page they first asked for, or Home.
 function SignInRoute() {
@@ -74,6 +77,9 @@ export default function AppRoutes() {
       )}
       {ClassScanTuning && (
         <Route path="/dev/class-scan" element={<Suspense fallback={null}><ClassScanTuning /></Suspense>} />
+      )}
+      {ClassMoodTuning && (
+        <Route path="/dev/class-mood" element={<Suspense fallback={null}><ClassMoodTuning /></Suspense>} />
       )}
 
       {/* About keeps the app shell for a signed-in student (frame 298:18491) and the logo bar for a visitor. */}
@@ -126,6 +132,7 @@ export default function AppRoutes() {
             <Route path="/teaching" element={<TeachingPage />} />
             <Route path="/teaching/:classId" element={<ClassPage />} />
             <Route path="/teaching/:classId/scans/:scanId" element={<ScanReport />} />
+            <Route path="/teaching/:classId/moods/:moodId" element={<MoodReading />} />
             <Route path="/teaching/reports/:reportId" element={<SentReport />} />
           </Route>
         </Route>
@@ -139,6 +146,7 @@ export default function AppRoutes() {
           <Route path="/teaching/agreement" element={<FacultyAgreement />} />
           <Route element={<RequireFaculty />}>
             <Route path="/teaching/:classId/scan" element={<ScanFlow />} />
+            <Route path="/teaching/:classId/mood" element={<MoodFlow />} />
           </Route>
         </Route>
       </Route>

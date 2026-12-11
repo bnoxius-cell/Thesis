@@ -1,49 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
-import { BusySpinner, Button, Card, CardsSkeleton, Field, FocusHeading, LoadError, ProgressBar, Segment } from "@/shared/ui";
-import NotFound from "@/app/NotFound";
-import usePageTitle from "@/app/usePageTitle";
+import { BusySpinner, Button, Card, Field, FocusHeading, ProgressBar, Segment } from "@/shared/ui";
 import { MOMENTS } from "@/shared/lib/classScanWords";
 import { LIMITS, NOTE_HINT, SCAN_FAILURES, SCAN_PRIVACY, SCAN_TIPS } from "./copy";
+import ForClass from "./ForClass";
+import PhotoPick from "./PhotoPick";
 import useClassScan from "./useClassScan";
-import { useTeachingClass } from "./useTeaching";
+import useLeaveClass from "./useLeaveClass";
 import "@/shared/ui/classroom.css";
 import "./teaching.css";
 
 function Heading({ children }) {
   return <FocusHeading className="classroom-heading">{children}</FocusHeading>;
-}
-
-// "Take photo" opens the rear camera at full resolution where the device has one; "Choose from device"
-// the gallery or files. The input is emptied as soon as the file is read, so nothing holds on to it.
-function Pick({ name, onFile }) {
-  const camera = useRef(null);
-  const gallery = useRef(null);
-
-  const read = (event) => {
-    const [file] = event.target.files;
-    event.target.value = "";
-    if (file) onFile(file);
-  };
-
-  return (
-    <>
-      <Heading>Scan {name}</Heading>
-      <Card className="classroom-card">
-        <ul className="teach-points">
-          {SCAN_TIPS.map((tip) => <li key={tip}>{tip}</li>)}
-        </ul>
-        <div className="classroom-actions">
-          <Button onClick={() => camera.current.click()}>Take photo</Button>
-          <Button variant="secondary" onClick={() => gallery.current.click()}>Choose from device</Button>
-        </div>
-        <input ref={camera} type="file" accept="image/*" capture="environment" onChange={read} className="sr-only" tabIndex={-1} aria-hidden="true" />
-        <input ref={gallery} type="file" accept="image/*" onChange={read} className="sr-only" tabIndex={-1} aria-hidden="true" />
-      </Card>
-      <p className="classroom-meta">{SCAN_PRIVACY}</p>
-    </>
-  );
 }
 
 function Working({ step, progress, onCancel }) {
@@ -141,17 +110,7 @@ function Scan({ row }) {
   const { step } = scan;
   const saving = step === "saving";
   const classPath = `/teaching/${row.id}`;
-  const leave = useCallback(() => navigate(classPath, { replace: true }), [navigate, classPath]);
-
-  // Esc leaves, as Exit does, except where it would throw away a finished scan.
-  useEffect(() => {
-    if (step !== "pick" && step !== "failed") return undefined;
-    const onKey = (event) => {
-      if (event.key === "Escape") leave();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [step, leave]);
+  const leave = useLeaveClass(row.id, step === "pick" || step === "failed");
 
   const save = async (fields) => {
     const saved = await scan.save(fields);
@@ -167,7 +126,12 @@ function Scan({ row }) {
     <div className="classroom-focus">
       <button type="button" className="classroom-exit" onClick={leave} disabled={saving}>Exit</button>
       <div key={screen} className="classroom-focus__screen">
-        {step === "pick" && <Pick name={row.name} onFile={scan.start} />}
+        {step === "pick" && (
+          <>
+            <Heading>Scan {row.name}</Heading>
+            <PhotoPick tips={SCAN_TIPS} privacy={SCAN_PRIVACY} onFile={scan.start} />
+          </>
+        )}
         {(step === "loading" || step === "analysing") && <Working step={step} progress={scan.progress} onCancel={scan.cancel} />}
         {screen === "review" && (
           <Review review={scan.review} saving={saving} saveError={scan.saveError} onSave={save} onRetake={scan.cancel} />
@@ -180,15 +144,5 @@ function Scan({ row }) {
 
 // /teaching/:classId/scan (Figma 44-TC-3a 486:3023, 44-TC-3b 486:3037, phone 486:5281). A focus screen.
 export default function ScanFlow() {
-  const { classId } = useParams();
-  const { status, found, error, reload } = useTeachingClass(classId);
-  usePageTitle("Scan class");
-
-  if (found === null) return <NotFound />;
-  if (found) return <Scan row={found} />;
-  return (
-    <div className="classroom-focus">
-      {status === "failed" ? <LoadError message={error} onRetry={reload} /> : <CardsSkeleton />}
-    </div>
-  );
+  return <ForClass title="Scan class">{(row) => <Scan row={row} />}</ForClass>;
 }

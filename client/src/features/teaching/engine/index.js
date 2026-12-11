@@ -10,7 +10,17 @@
 //   clearPhoto(photo);                                  also when the teacher cancels or leaves
 // Then POST /api/classes/teaching/:id/scans as multipart: photo (review), matchToken, moment, note,
 // results (JSON.stringify(results)).
+//
+// A class mood (plan 45, section 4.2) shares the photo helpers and does this instead:
+//   await loadMoodModels();                             detector, landmarks and expressions only
+//   const faces = await findClassFaces(photo);
+//   const readings = await readClassFaces(photo, faces);
+//   const counts = tallyMood(readings);                 moodBands.js; drop the readings
+//   clearPhoto(photo);
+// Only the four counts are sent (POST /api/classes/teaching/:id/moods): no picture, face or descriptor.
 export { canvasFromFile, clearPhoto } from "./photo";
-export { detectClassFaces, loadScanModels, readMatchedFaces } from "./scanFaces";
+export {
+  detectClassFaces, findClassFaces, loadMoodModels, loadScanModels, readClassFaces, readMatchedFaces,
+} from "./scanFaces";
 export { buildReviewImage } from "./compose";
 export { MAX_FACES, MIN_MATCH_PX, matchRequest } from "./scanMaths";

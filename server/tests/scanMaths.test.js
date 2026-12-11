@@ -1,7 +1,7 @@
 import { describe, test, expect } from 'vitest';
 import {
     MATCH_DISTANCE, MATCH_MARGIN, MAX_FACES, MAX_REVIEW_BYTES, MAX_REVIEW_SIDE, MIN_BLOCK_PX,
-    matchRequest, matchedFaces, paddedBox, pixelBlockSize, resultFor, reviewScale, yawFromLandmarks,
+    matchRequest, matchedFaces, paddedBox, pixelBlockSize, readingFor, resultFor, reviewScale, yawFromLandmarks,
 } from '@/features/teaching/engine/scanMaths.js';
 import {
     MIN_ENROL_SPREAD, descriptorDistance, largestSpread, toBase64Float32,
@@ -115,6 +115,15 @@ describe('matchedFaces', () => {
 
     test('throws when a match names a face this scan didn\'t find', () => {
         expect(() => matchedFaces([face(0, 100)], [{ face: 4 }])).toThrow();
+    });
+});
+
+describe('readingFor', () => {
+    test('is a result without the face number, so both modes read a face the same way', () => {
+        const found = face(3, 150);
+        const { face: index, ...numbers } = resultFor(found, GOOD_READ);
+        expect(index).toBe(3);
+        expect(readingFor({ box: found.box, score: found.score }, GOOD_READ)).toEqual(numbers);
     });
 });
 

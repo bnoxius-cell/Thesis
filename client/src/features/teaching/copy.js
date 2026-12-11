@@ -1,19 +1,21 @@
-// Every word of the faculty pages (plan 44, section 5 wording rules; frames on Figma page "Class scans (44)").
+// Every word of the faculty pages (plan 44, section 5 wording rules; frames on Figma pages "Class scans (44)"
+// and "Class mood (45)").
 // A reading is "an estimate from facial expression": never a stress level, emotion, mental state or diagnosis.
 // Pure, so the server's tests can import it (relative import for the same reason).
-import { dayOf } from "../../shared/lib/dates.js";
+import { dateTimeOf, dayOf, timeOf } from "../../shared/lib/dates.js";
 
-// The text a teacher accepts (frame 486:2690). Keep the version equal to the server's
+// The text a teacher accepts (frame 487:665). Keep the version equal to the server's
 // FACULTY_AGREEMENT_VERSION (a test checks it) and bump both when the points change.
-export const FACULTY_AGREEMENT_VERSION = "2026-12-10";
+export const FACULTY_AGREEMENT_VERSION = "2026-12-11";
 export const AGREEMENT_TITLE = "Before you use faculty tools";
 export const AGREEMENT_POINTS = [
-  "Use class scans only for your own classes.",
-  "A result is an estimate from one facial expression. It is not a stress level or a diagnosis.",
-  "Never use results for grades, discipline or to single anyone out.",
-  "Do not keep or share your own copies of class photos.",
-  "Students may say no, and that changes nothing for them.",
-  "Every time you open a result or photo, it is logged.",
+  "Use class mood and class scans only for your own classes, and only when everyone in the photo is 18 or older.",
+  "Before every class mood photo, tell the class what it is for and let anyone who does not want to be included step out of the shot. Students may also say no to class scans and to sending reports. Saying no must change nothing for them.",
+  "A result is an estimate from facial expression in one photo. It can be wrong, and it is not a stress level or a diagnosis.",
+  "Never try to work out one person's result from class mood, for example by comparing it with a class scan or with another photo of almost the same group, and never write students' names in class mood notes.",
+  "Never use results for grades or discipline, or to single anyone out.",
+  "Class mood photos stay on your device and are not uploaded. Do not keep or share your own copies of class photos or of anything a student sent you. If your phone saved a copy, delete it.",
+  "Every time you open a class scan's results, its photo or a sent report, it is logged.",
 ];
 
 // The server's limits (facultyClassModel.js, classScanModel.js).
@@ -67,3 +69,81 @@ export const scanMeta = ({ createdAt, facesMatched, photoKeptUntil }) =>
 
 export const reportFooter = ({ photoKeptUntil }) =>
   `${photoKeptUntil ? `Photo is deleted ${dayOf(photoKeptUntil)}.` : "No photo is kept."} Results stay. Opening this page is logged.`;
+
+// ---- Class mood (plan 45; frames on Figma page "Class mood (45)"). ----
+
+// What a teacher ticks before every photo. Keep the version equal to the server's MOOD_NOTICE_VERSION
+// (a test checks it) and bump both when the points change.
+export const MOOD_NOTICE_VERSION = "2026-12-11";
+export const MOOD_NOTICE_POINTS = [
+  "I told the class I'm taking a class mood photo and what it's for",
+  "Anyone who didn't want to be included is out of the shot",
+  "Everyone in the photo is 18 or older",
+];
+export const MOOD_NOTICE_HINT = "Tick all three to continue. You'll be asked before every photo.";
+export const MOOD_TIPS = [
+  "Shoot from the front, in good light.",
+  "Faces should look toward the camera.",
+  "At least 10 faces need to be readable.",
+];
+export const MOOD_PRIVACY = "The photo is read on this device. It's never uploaded or saved.";
+export const MOOD_NOTE_HINT = "Only you see this note. Don't write students' names.";
+
+// Why a reading stopped: [title, body, button]. `gap` takes the server's own message as the body.
+export const MOOD_FAILURES = {
+  photo: ["That photo can't be opened", "Choose a JPG or PNG photo.", "Choose another"],
+  noFaces: ["No faces found", "Try a closer photo with faces toward the camera.", "Try again"],
+  tooFew: ["Too few faces could be read", "At least 10 are needed to show a result. Nothing was saved.", "Try again"],
+  engine: ["The reading didn't finish", "Nothing was saved. Check your connection and try again.", "Try again"],
+  gap: ["Not yet for this class", undefined, "Back to class"],
+};
+
+export const MOOD_DISCLAIMER = "How faces looked in this photo. An estimate from facial expression only. It can be wrong and isn't a stress level or a diagnosis. Use it to decide whether to check in with the class, never to grade or single anyone out.";
+export const MOOD_LIST_DISCLAIMER = "An estimate from facial expression. It can be wrong and isn't a stress level or a diagnosis.";
+
+// "14 relaxed · 9 neutral · 5 tense · 4 couldn't tell"
+export const moodLine = ({ relaxed, neutral, tense, unsure }) =>
+  `${relaxed} relaxed · ${neutral} neutral · ${tense} tense · ${unsure} couldn't tell`;
+
+// The two ways to read a class, class mood first. `path` is under /teaching/:classId, `blockedBy` the
+// class's save time that closes this one for a while, `after` how the screen names it.
+export const READING_OPTIONS = [
+  {
+    path: "mood",
+    title: "Class mood",
+    body: "How faces looked overall. No names, nothing about anyone is saved. Everyone in the photo is read, so tell the class first.",
+    blockedBy: "lastScanAt",
+    after: "class scan",
+  },
+  {
+    path: "scan",
+    title: "Class scan (named)",
+    body: "Results by name, only for students who switched scans on for this class. Everyone else is pixelated.",
+    blockedBy: "lastMoodAt",
+    after: "class mood",
+  },
+];
+
+// The server's MODE_GAP_HOURS (utils/classMood.js; a test keeps them equal). The server enforces it; this
+// only greys the choice out.
+export const MODE_GAP_HOURS = 12;
+
+// When the gap after `lastAt` ends, or null when it's over (or there was nothing).
+export function gapEnd(lastAt, now = new Date()) {
+  if (!lastAt) return null;
+  const end = new Date(new Date(lastAt).getTime() + MODE_GAP_HOURS * 60 * 60 * 1000);
+  return end > now ? end : null;
+}
+
+// "Available after 10:20 PM, 12 hours after the last class mood." The date is added when it isn't today.
+export function gapNote(end, after, now = new Date()) {
+  const when = end.toDateString() === now.toDateString() ? timeOf(end) : dateTimeOf(end);
+  return `Available after ${when}, ${MODE_GAP_HOURS} hours after the last ${after}.`;
+}
+
+// The line on a class card: whichever way the class was read last.
+export function lastReadingLine({ lastMoodAt, lastScanAt }) {
+  if (!lastMoodAt && !lastScanAt) return "No readings yet";
+  const moodIsLast = new Date(lastMoodAt ?? 0) > new Date(lastScanAt ?? 0);
+  return moodIsLast ? `Last class mood ${dayOf(lastMoodAt)}` : `Last class scan ${dayOf(lastScanAt)}`;
+}
