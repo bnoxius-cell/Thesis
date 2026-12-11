@@ -11,10 +11,13 @@ const facultyClassSchema = new mongoose.Schema({
     section: { type: String, default: '', trim: true, maxlength: CLASS_SECTION_MAX },
     joinCode: { type: String, required: true, unique: true },
     archivedAt: { type: Date, default: null },
-    // When a class scan or a class mood was last saved. Never cleared, even when it's deleted: the two
-    // can't be taken close together (utils/classMood.js).
+    // When a class scan, and the last anonymous reading (a class mood or a class session), was saved; the
+    // gap uses them. Never cleared, even when it's deleted: the two can't be taken close together
+    // (utils/classMood.js).
     lastScanAt: { type: Date, default: null },
     lastMoodAt: { type: Date, default: null },
+    // When the last class session ended. For display only.
+    lastSessionAt: { type: Date, default: null },
 }, { timestamps: true });
 
 facultyClassSchema.index({ faculty: 1, createdAt: 1 });

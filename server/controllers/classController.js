@@ -1,6 +1,7 @@
 import userModel from '../models/userModel.js';
 import facultyClassModel, { CLASS_NAME_MAX, CLASS_SECTION_MAX } from '../models/facultyClassModel.js';
 import classMemberModel from '../models/classMemberModel.js';
+import classSessionModel from '../models/classSessionModel.js';
 import { FACULTY_AGREEMENT_VERSION, isFacultyUser } from '../utils/facultyAccess.js';
 import { CLASS_SCAN_CONSENT_VERSION } from '../utils/classScan.js';
 import { MODE_GAP_HOURS } from '../utils/classMood.js';
@@ -54,6 +55,7 @@ const teacherClass = (row, memberCount) => ({
     archivedAt: row.archivedAt,
     lastScanAt: row.lastScanAt ?? null,
     lastMoodAt: row.lastMoodAt ?? null,
+    lastSessionAt: row.lastSessionAt ?? null,
     createdAt: row.createdAt,
 });
 
@@ -62,14 +64,27 @@ const inClassScans = (membership) => Boolean(
     membership?.scanOptInAt && membership.scanOptInVersion === CLASS_SCAN_CONSENT_VERSION,
 );
 
-// `row` is the class with its teacher populated (TEACHER_FIELDS).
-const studentClass = (row, membership) => ({
+// `row` is the class with its teacher populated (TEACHER_FIELDS). `sessions` is how many class sessions
+// were recorded and when the last ended (null for none), so recording is never hidden from the class.
+const studentClass = (row, membership, sessions) => ({
     id: String(row._id),
     name: row.name,
     section: row.section,
     teacherName: row.faculty?.name ?? '',
     scanOptIn: inClassScans(membership),
+    sessions,
 });
+
+// Answers a lookup from a class id to { count, lastAt } of its ended sessions, or null when it has none.
+// Nothing else about a session reaches a student.
+const sessionsByClass = async (classIds) => {
+    const rows = await classSessionModel.aggregate([
+        { $match: { class: { $in: classIds }, state: 'ended' } },
+        { $group: { _id: '$class', count: { $sum: 1 }, lastAt: { $max: '$endedAt' } } },
+    ]);
+    const byClass = new Map(rows.map(({ _id, count, lastAt }) => [String(_id), { count, lastAt }]));
+    return (classId) => byClass.get(String(classId)) ?? null;
+};
 
 // Enough of the teacher to name them and to hide the class from students once they aren't faculty.
 export const TEACHER_FIELDS = 'name isAccountVerified isFaculty';
@@ -254,7 +269,8 @@ export const joinClass = async (req, res) => {
             await removeMemberships({ class: found._id, student: req.userId });
             return fail(res, 404, NO_CODE);
         }
-        res.json({ success: true, class: studentClass(found, membership) });
+        const sessionsOf = await sessionsByClass([found._id]);
+        res.json({ success: true, class: studentClass(found, membership, sessionsOf(found._id)) });
     } catch (error) {
         serverError(res, 'Joining a class failed', error);
     }
@@ -268,7 +284,9 @@ export const listMine = async (req, res) => {
             .sort({ createdAt: 1 })
             .populate({ path: 'class', select: 'name section faculty', populate: { path: 'faculty', select: TEACHER_FIELDS } })
             .lean();
-        const classes = rows.filter((row) => visibleToStudents(row.class)).map((row) => studentClass(row.class, row));
+        const visible = rows.filter((row) => visibleToStudents(row.class));
+        const sessionsOf = await sessionsByClass(visible.map((row) => row.class._id));
+        const classes = visible.map((row) => studentClass(row.class, row, sessionsOf(row.class._id)));
         res.json({ success: true, classes });
     } catch (error) {
         serverError(res, 'Loading your classes failed', error);

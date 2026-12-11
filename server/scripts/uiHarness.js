@@ -10,7 +10,8 @@
 // Accounts (password Password123): maria@student.fatima.edu.ph (full data),
 // ana@student.fatima.edu.ph (empty), jose@student.fatima.edu.ph (a friend),
 // admin@student.fatima.edu.ph (the only admin: opens /admin, which has seeded numbers to draw),
-// teacher@student.fatima.edu.ph (faculty: teaches IT 301, with two students and three class moods).
+// teacher@student.fatima.edu.ph (faculty: teaches IT 301, with two students, three class moods and two
+// class sessions).
 // Never use port 5000: that is the real dev server.
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
@@ -282,5 +283,38 @@ for (const [moment, note, counts] of moodReadings) {
     // Only a 201 answers with the reading.
     if (!saved.mood) throw new Error(`Seeding a class mood failed: ${saved.message}`);
 }
+
+// Two class sessions in IT 301: yesterday's recorded with video (on "Chrome on Windows", so another
+// browser says where it is) and today's without. Each starts through the real route, so the confirm is
+// recorded, is moved back through the model, and gets its readings and its end through the real routes.
+const { default: classSessionModel } = await import('../models/classSessionModel.js');
+const { MAX_BATCH, SESSION_NOTICE_VERSION } = await import('../utils/classSession.js');
+const MINUTE_MS = 60 * 1000;
+// A reading every 15 s for 45 minutes: 24 to 30 faces, tension rising and falling, a few smiles.
+const sessionReadings = (seed) => Array.from({ length: 181 }, (_, i) => {
+    const faces = 24 + ((i * 7 + seed) % 7);
+    const unsure = (i + seed) % 4;
+    const tense = Math.round(faces * (0.1 + 0.25 * Math.sin((i + seed * 20) / 30) ** 2));
+    const neutral = Math.round((faces - tense - unsure) * 0.4);
+    const relaxed = faces - tense - unsure - neutral;
+    return { t: i * 15, relaxed, neutral, tense, unsure, smiling: Math.min(relaxed, (i * 3 + seed) % 9) };
+});
+const recordSession = async ({ daysAgo, withVideo, note, seed }) => {
+    const { session, message } = await teacherApi(`/api/classes/teaching/${it301.id}/sessions`, 'POST', {
+        noticeConfirmed: true, noticeVersion: SESSION_NOTICE_VERSION, engineVersion: 'harness', device: 'Chrome on Windows', withVideo, note,
+    });
+    if (!session) throw new Error(`Seeding a class session failed: ${message}`);
+    const startedAt = new Date(Date.now() - (daysAgo * 24 * 60 + 50) * MINUTE_MS);
+    await classSessionModel.updateOne({ _id: session.id }, { $set: { startedAt, noticeConfirmedAt: startedAt } });
+    const readings = sessionReadings(seed);
+    for (let i = 0; i < readings.length; i += MAX_BATCH) {
+        await teacherApi(`/api/classes/teaching/${it301.id}/sessions/${session.id}/samples`, 'POST', { samples: readings.slice(i, i + MAX_BATCH) });
+    }
+    await teacherApi(`/api/classes/teaching/${it301.id}/sessions/${session.id}/finish`, 'POST', {});
+    // An older session would end at the longest a session can run; this one stopped after its readings.
+    if (daysAgo) await classSessionModel.updateOne({ _id: session.id }, { $set: { endedAt: new Date(startedAt.getTime() + 46 * MINUTE_MS) } });
+};
+await recordSession({ daysAgo: 1, withVideo: true, note: 'Midterm review', seed: 3 });
+await recordSession({ daysAgo: 0, withVideo: false, note: '', seed: 11 });
 
 console.log('Seeded. Log in as maria@student.fatima.edu.ph / Password123 (or ana@ for an empty account, teacher@ for faculty).');

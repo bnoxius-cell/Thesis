@@ -57,6 +57,8 @@ const modeGap = (lastAt, had, next) => {
     };
 };
 
-// The 409 body while a recent class scan blocks a class mood, and the other way round; else null.
+// The 409 body while a recent class scan blocks a class mood or a class session (plan 47), and the other
+// way round; else null.
 export const moodGapRefusal = (lastScanAt) => modeGap(lastScanAt, 'class scan', 'Take a class mood');
+export const sessionGapRefusal = (lastScanAt) => modeGap(lastScanAt, 'class scan', 'Record a class session');
 export const scanGapRefusal = (lastMoodAt) => modeGap(lastMoodAt, 'class mood', 'Scan the class');
