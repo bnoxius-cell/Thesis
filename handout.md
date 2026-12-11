@@ -1,6 +1,11 @@
 # Session handout
 
 
+## LATEST (2026-12-11, plan 45 built; read this first)
+- M1, U1, U2, L1 merged to `main`. `production` = 3cdaba0: class mood with min 1 face and the summary line, but NOT rename/delete and NOT the legal text.
+- NEXT: owner reads the legal text (`legalContent.js`), then pushes `production`. After that: a more polished class mood result view (teammate Tony asked), Figma first.
+- Not checked in a browser: summary line, legal pages, Terms gate. Still owed: face check on the owner's camera, real group photo test.
+
 ## LATEST (2026-12-11, latest): plan 45 frames APPROVED, M1 building
 - Page "Class mood (45)" (ids at the end of `design.md`). After approval: tag `pre-plan-45`, then M1 (builder-sonnet medium).
 - Still to do: face check on the owner's camera on the live site (ask before ticking its consent box). Live `/api/health` is ok, stresscare.xyz serves a 2026-12-11 build.
