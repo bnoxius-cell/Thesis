@@ -427,6 +427,8 @@
     }
     .teach-shares__percent {
       font: 600 var(--text-3xl) / 38px var(--font-ui);
+      /* "100%" must fit its column at 320. */
+      font-size: min(var(--text-3xl), 8.5vw);
       font-variant-numeric: tabular-nums;
     }
     .teach-counts {
