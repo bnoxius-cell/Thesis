@@ -3,6 +3,7 @@
 // A reading is "an estimate from facial expression": never a stress level, emotion, mental state or diagnosis.
 // Pure, so the server's tests can import it (relative import for the same reason).
 import { dateTimeOf, dayOf, timeOf } from "../../shared/lib/dates.js";
+import { moodVerdict, readableCount } from "./engine/moodBands.js";
 
 // The text a teacher accepts (frame 487:665). Keep the version equal to the server's
 // FACULTY_AGREEMENT_VERSION (a test checks it) and bump both when the points change.
@@ -104,6 +105,48 @@ export const MOOD_LIST_DISCLAIMER = "An estimate from facial expression. It can 
 // "14 relaxed · 9 neutral · 5 tense · 4 couldn't tell"
 export const moodLine = ({ relaxed, neutral, tense, unsure }) =>
   `${relaxed} relaxed · ${neutral} neutral · ${tense} tense · ${unsure} couldn't tell`;
+
+// ---- The result of one reading (Figma 489:689 desktop, 489:763 phone). ----
+
+export const BAND_NAMES = { relaxed: "Relaxed", neutral: "Neutral", tense: "Tense" };
+const MOOD_ADVICE = {
+  relaxed: "A good moment to carry on as planned, or to try something harder.",
+  neutral: "A quick question or short poll can show how the class is really doing.",
+  tense: "Consider a short breather, or ask what's unclear before moving on.",
+  mixed: "People looked different from each other. Check in with the whole class before moving on.",
+};
+const ONE_FACE_ADVICE = "One face can't describe a class. Take the photo with more of the class in it.";
+
+export const facesText = (count) => (count === 1 ? "1 face" : `${count} faces`);
+
+// "28 faces found, 25 read"
+export const facesFoundLine = (counts) => {
+  const readable = readableCount(counts);
+  return `${facesText(readable + counts.unsure)} found, ${readable} read`;
+};
+
+// The result's heading: how the one face looked, or the room. Null when nothing was read.
+export function verdictHeading(counts) {
+  const verdict = moodVerdict(counts);
+  if (!verdict) return null;
+  if (readableCount(counts) === 1) {
+    return `${counts.unsure ? "The one face that could be read" : "This face"} looked ${verdict}`;
+  }
+  return verdict === "mixed" ? "A mixed room" : `Mostly ${verdict}`;
+}
+
+export const moodAdvice = (counts) => (readableCount(counts) === 1 ? ONE_FACE_ADVICE : MOOD_ADVICE[moodVerdict(counts)]);
+
+// The faces left out of the result, or null when every face was read.
+export function unreadLine(counts) {
+  const { unsure } = counts;
+  if (!unsure) return null;
+  const readable = readableCount(counts);
+  let line = `${facesText(unsure)} couldn't be read`;
+  // With one readable face there are no percentages to leave anything out of.
+  if (readable > 1) line += unsure === 1 ? " and isn't in the percentages" : " and aren't in the percentages";
+  return unsure > readable ? `${line}. Treat this as a rough picture.` : `${line}.`;
+}
 
 // The two ways to read a class, class mood first. `path` is under /teaching/:classId, `blockedBy` the
 // class's save time that closes this one for a while, `after` how the screen names it.

@@ -11,5 +11,6 @@ export default {
     { tag: "new", text: "A class mood photo stays on your teacher's device. Only the totals are saved, with no names." },
     { tag: "new", text: "Teachers can now rename or delete a class." },
     { tag: "improved", text: "Our Privacy Policy and Terms now explain class mood. You'll be asked to accept them." },
+    { tag: "improved", text: "A class mood result now shows each mood as a percentage, an overall verdict and a tip for your next step." },
   ],
 };

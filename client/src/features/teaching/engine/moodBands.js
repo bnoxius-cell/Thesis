@@ -40,14 +40,29 @@ export function tallyMood(readings) {
 // "Couldn't tell" faces don't count as read.
 export const readableCount = ({ relaxed, neutral, tense }) => relaxed + neutral + tense;
 
-// The headline over the totals: how the one face looked, or the group's mood. Null when nothing was read.
-export function moodSummary(counts) {
+const READ_BANDS = ["relaxed", "neutral", "tense"];
+
+// The band over half of the readable faces are in, "mixed" when none is, null when nothing was read.
+export function moodVerdict(counts) {
   const readable = readableCount(counts);
   if (!readable) return null;
-  const top = ["relaxed", "neutral", "tense"].reduce((best, band) => (counts[band] > counts[best] ? band : best));
-  if (readable === 1) {
-    const only = counts.unsure ? "The one face that could be read" : "This face";
-    return `${only} looked ${top}.`;
-  }
-  return counts[top] * 2 > readable ? `Overall, the group looked mostly ${top}.` : "Overall, the group's mood was mixed.";
+  return READ_BANDS.find((band) => counts[band] * 2 > readable) ?? "mixed";
+}
+
+// Each band's share of the readable faces in whole percent. The leftover points go to the largest
+// remainders (earlier band on a tie), so the three always add to 100. Empty when nothing was read.
+export function moodShares(counts) {
+  const readable = readableCount(counts);
+  if (!readable) return [];
+  const shares = READ_BANDS.map((band) => ({
+    band,
+    count: counts[band],
+    percent: Math.floor((counts[band] * 100) / readable),
+    remainder: (counts[band] * 100) % readable,
+  }));
+  const leftover = 100 - shares.reduce((sum, { percent }) => sum + percent, 0);
+  [...shares].sort((a, b) => b.remainder - a.remainder).slice(0, leftover).forEach((share) => {
+    share.percent += 1;
+  });
+  return shares.map(({ band, count, percent }) => ({ band, count, percent }));
 }
