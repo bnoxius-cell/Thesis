@@ -20,6 +20,8 @@ const SSD_OPTIONS = Object.freeze({ minConfidence: 0.5, maxResults: 100 });
 const FACE_PX = 160;
 // Room around the face in its cut-out: the aligned box face-api reads from reaches past the detected box.
 const CROP_PAD = 0.5;
+// The side of the blank frame that warms the detector up.
+const WARM_PX = 512;
 
 // The class scan's models (about 12.8 MB the first time; the browser caches them). Optional: the
 // functions below load what they need, but calling this first lets the screen show a loading step.
@@ -62,9 +64,24 @@ async function findFaces(faceapi, photo, tiling, signal) {
   return mergeDetections(found);
 }
 
+// The detector's first run can find a face that isn't there, so it goes to a blank frame. Once per visit.
+let detectorWarm = null;
+function warmDetector(faceapi) {
+  detectorWarm ??= (async () => {
+    const blank = document.createElement("canvas");
+    blank.width = blank.height = WARM_PX;
+    await faceapi.detectAllFaces(blank, new faceapi.SsdMobilenetv1Options(SSD_OPTIONS));
+  })().catch((error) => {
+    detectorWarm = null;
+    throw error;
+  });
+  return detectorWarm;
+}
+
 // Every face in the photo (a canvas from canvasFromFile), best detection first: [{ box, score }].
 export async function findClassFaces(photo, { tiling = DEFAULT_TILING, signal } = {}) {
   const faceapi = await loadFaceModels(["ssdMobilenetv1"]);
+  await warmDetector(faceapi);
   const found = await findFaces(faceapi, photo, tiling, signal);
   return found.map(({ score, ...box }) => ({ box, score }));
 }
