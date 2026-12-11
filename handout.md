@@ -1,6 +1,11 @@
 # Session handout
 
 
+## LATEST (2026-12-11, later): plan 45 anonymous class mood, see `next-prompt.md`
+- Owner: keep the named scan AND add anonymous class mood (totals only, min 10 faces, 12-hour gap between modes, one New reading button). Plan 45 written; NEXT is Figma frames, then approval, then build.
+- Face check warm-up fix and consent wording are on `main`, NOT on `production` (owner pushes). Fix not yet tried with a real camera.
+- Owner owes: new `FACE_TEMPLATE_KEY` (old one appeared in a screenshot) on both Render accounts.
+
 ## LATEST (2026-12-11): owner decisions after the ship
 - Keep sent reports on face-off; keep names in the teacher scan report; DPO placeholder stays.
 - `fix/scan-name-disclosure` merged to `main` (2566 tests, build; not seen in a browser, NOT on `production`): consent screens say the teacher sees your name, `CLASS_SCAN_CONSENT_VERSION` 2026-12-11, so team enrolments redo. Needs a What's new note before the next push.
