@@ -168,7 +168,9 @@ describe('joining and leaving', () => {
         await userModel.updateOne({ _id: teacher._id }, { name: 'Ms Cruz' });
         const created = await makeClass(teacher);
         const student = await makeUser();
-        const expected = { id: created.id, name: 'IT 301', section: 'BSIT 3-1', teacherName: 'Ms Cruz', scanOptIn: false };
+        const expected = {
+            id: created.id, name: 'IT 301', section: 'BSIT 3-1', teacherName: 'Ms Cruz', scanOptIn: false, sessions: null,
+        };
 
         const res = await join(student, `  ${created.joinCode.toLowerCase().slice(0, 3)} ${created.joinCode.slice(3)} `);
         expect(res.status).toBe(200);

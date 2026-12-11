@@ -14,6 +14,9 @@ import {
 import {
     saveMood, listMoods, getMood, getMoodPhotoLink, removeMood,
 } from '../controllers/classMoodController.js';
+import {
+    startSession, addSamples, finishSession, listSessions, getSession, updateSession, removeSession, listSessionIds,
+} from '../controllers/classSessionController.js';
 import { listReceived, getReceived } from '../controllers/faceReportController.js';
 import { classMoodUpload, classScanUpload } from '../utils/classScanUpload.js';
 
@@ -22,6 +25,8 @@ import { classMoodUpload, classScanUpload } from '../utils/classScanUpload.js';
 const teachingRouter = express.Router();
 teachingRouter.use(requireFaculty);
 teachingRouter.get('/', listTeaching);
+// Before the /:id routes, so "session-ids" is never read as a class id.
+teachingRouter.get('/session-ids', listSessionIds);
 teachingRouter.post('/', createClass);
 teachingRouter.patch('/:id', updateClass);
 teachingRouter.delete('/:id', removeClass);
@@ -38,6 +43,13 @@ teachingRouter.get('/:id/moods', listMoods);
 teachingRouter.get('/:id/moods/:moodId', getMood);
 teachingRouter.post('/:id/moods/:moodId/photo-link', getMoodPhotoLink);
 teachingRouter.delete('/:id/moods/:moodId', removeMood);
+teachingRouter.post('/:id/sessions', startSession);
+teachingRouter.get('/:id/sessions', listSessions);
+teachingRouter.get('/:id/sessions/:sessionId', getSession);
+teachingRouter.patch('/:id/sessions/:sessionId', updateSession);
+teachingRouter.delete('/:id/sessions/:sessionId', removeSession);
+teachingRouter.post('/:id/sessions/:sessionId/samples', addSamples);
+teachingRouter.post('/:id/sessions/:sessionId/finish', finishSession);
 
 // Face check reports students sent this teacher.
 const facultyReportsRouter = express.Router();

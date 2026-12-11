@@ -1,7 +1,7 @@
 import { meanLuma } from "@/features/facecheck/engine/brightness";
 import { landmarksFor, loadFaceModels, plainExpressions } from "@/features/facecheck/engine/faceModels";
 import { clearPhoto } from "./photo";
-import { MAX_MOOD_FACES } from "./moodBands";
+import { isSmiling, MAX_MOOD_FACES } from "./moodBands";
 import { MIN_MATCH_PX, matchedFaces, paddedBox, readingFor, resultFor, yawFromLandmarks } from "./scanMaths";
 import { DEFAULT_TILING, facesFromTile, mergeDetections, tilesFor } from "./tiles";
 
@@ -166,7 +166,7 @@ export async function readMatchedFaces(photo, faces, matches, { signal } = {}) {
 }
 
 // A class mood's readings, for the MAX_MOOD_FACES biggest of `faces` (from findClassFaces), biggest
-// first: [{ box, ...readingFor }]. They stay on this device and are tallied at once (moodBands.js).
+// first: [{ box, smiling, ...readingFor }]. They stay on this device and are tallied at once (moodBands.js).
 export async function readClassFaces(photo, faces, { signal, onProgress } = {}) {
   const faceapi = await loadFaceModels(READ_NETS);
   const biggest = [...faces].sort((a, b) => b.box.width - a.box.width).slice(0, MAX_MOOD_FACES);
@@ -175,7 +175,8 @@ export async function readClassFaces(photo, faces, { signal, onProgress } = {}) 
     const readings = [];
     for (const face of biggest) {
       signal?.throwIfAborted();
-      readings.push({ box: face.box, ...readingFor(face, await readFace(faceapi, photo, face, crop)) });
+      const read = await readFace(faceapi, photo, face, crop);
+      readings.push({ box: face.box, ...readingFor(face, read), smiling: isSmiling(read.expressions) });
       onProgress?.({ done: readings.length, total: biggest.length });
     }
     return readings;

@@ -1,6 +1,9 @@
 # Session handout
 
 
+## LATEST (2026-12-11, plan 47 class recorder; read this first)
+- Owner picked: video on teacher device only, "looked tense", no download, students see session count. Tag `pre-plan-47`. Frames drawn (design.md). S1 building on `feature/class-session-server` (builder-opus high), then code-reviewer, then E1, C1, C2, L1 per the plan.
+
 ## LATEST (2026-12-11, webcam Take photo SHIPPED; read this first)
 - `production` = 55c67b7: face check slow-device fix (teammate says it works on mobile; PC result not reported) and Take photo opens the webcam on computers (class mood and scan). Webcam capture not tried on a real camera.
 
