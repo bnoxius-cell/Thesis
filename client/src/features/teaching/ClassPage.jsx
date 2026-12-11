@@ -1,12 +1,13 @@
 import { useId, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import { Button, Card, CardsSkeleton, ConfirmDialog, LoadError } from "@/shared/ui";
 import Page from "@/app/shell/Page";
 import NotFound from "@/app/NotFound";
-import { newClassCode, removeMember } from "@/shared/api/classes";
+import { deleteClass, newClassCode, removeMember } from "@/shared/api/classes";
 import { moodTitle, scanTitle } from "@/shared/lib/classScanWords";
 import { dateTimeOf } from "@/shared/lib/dates";
+import ClassDialog from "./ClassDialog";
 import { MOOD_LIST_DISCLAIMER, scanMeta } from "./copy";
 import { MoodSummary } from "./MoodTotals";
 import ReadingChooser from "./ReadingChooser";
@@ -192,15 +193,52 @@ function MembersCard({ classId, members, onRemoved }) {
   );
 }
 
-// /teaching/:classId (Figma 45-TC-2 487:739): "New reading", then class mood and class scans on the left,
-// join code and members on the right. The two histories are never merged, so they aren't compared.
+// Everything in the class goes with it, so the confirm lists it (Figma 45-TC-7 488:851).
+function DeleteClassConfirm({ row, onClose }) {
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const remove = async () => {
+    setBusy(true);
+    setError("");
+    const { error: failure } = await deleteClass(row.id);
+    setBusy(false);
+    if (failure) return setError(failure);
+    toast.success("Class deleted.");
+    navigate("/teaching", { replace: true });
+  };
+
+  return (
+    <ConfirmDialog
+      open
+      sheet
+      tone="danger"
+      title={`Delete ${row.name}?`}
+      confirmLabel="Delete class"
+      busy={busy}
+      onConfirm={remove}
+      onCancel={onClose}
+    >
+      Its join code, every class scan with its photos and results, and every class mood reading are deleted.
+      Students are taken out of the class, and face check reports they sent you are deleted unless they're in
+      another of your classes. This can't be undone.
+      {error && <span className="classroom-dialog-error" role="alert"> {error}</span>}
+    </ConfirmDialog>
+  );
+}
+
+// /teaching/:classId (Figma 45-TC-2 487:739): "New reading", Edit and Delete class, then class mood and class
+// scans on the left, join code and members on the right. The two histories are never merged, so they aren't compared.
 export default function ClassPage() {
   const { classId } = useParams();
   const classes = useTeachingClass(classId);
   const members = useMembers(classId);
   const scans = useScans(classId);
   const moods = useMoods(classId);
-  const [choosing, setChoosing] = useState(false);
+  // "reading" | "edit" | "delete" | null: only one of the page's dialogs is open at a time.
+  const [dialog, setDialog] = useState(null);
+  const closeDialog = () => setDialog(null);
   const row = classes.found;
 
   if (row === null) return <NotFound shell />;
@@ -210,8 +248,14 @@ export default function ClassPage() {
     members.reload();
     scans.reload();
   };
-  const codeChanged = (changed) => {
+  const classChanged = (changed) => {
     classes.update((data) => ({ ...data, classes: data.classes.map((c) => (c.id === changed.id ? changed : c)) }));
+  };
+
+  const classSaved = (changed) => {
+    classChanged(changed);
+    closeDialog();
+    toast.success("Class saved.");
   };
 
   return (
@@ -221,7 +265,9 @@ export default function ClassPage() {
       {row && (
         <div className="classroom-stack">
           <div className="classroom-actions">
-            <Button onClick={() => setChoosing(true)}>New reading</Button>
+            <Button onClick={() => setDialog("reading")}>New reading</Button>
+            <Button variant="secondary" onClick={() => setDialog("edit")}>Edit class</Button>
+            <Button variant="ghost" className="teach-delete" onClick={() => setDialog("delete")}>Delete class</Button>
           </div>
           <div className="teach-columns">
             <div className="classroom-stack classroom-stack--tight">
@@ -229,11 +275,13 @@ export default function ClassPage() {
               <ScansCard classId={classId} scans={scans} />
             </div>
             <div className="classroom-stack classroom-stack--tight">
-              <JoinCodeCard row={row} onChanged={codeChanged} />
+              <JoinCodeCard row={row} onChanged={classChanged} />
               <MembersCard classId={classId} members={members} onRemoved={memberRemoved} />
             </div>
           </div>
-          {choosing && <ReadingChooser row={row} onClose={() => setChoosing(false)} />}
+          {dialog === "reading" && <ReadingChooser row={row} onClose={closeDialog} />}
+          {dialog === "edit" && <ClassDialog mode="edit" initial={row} onClose={closeDialog} onSaved={classSaved} />}
+          {dialog === "delete" && <DeleteClassConfirm row={row} onClose={closeDialog} />}
         </div>
       )}
     </Page>

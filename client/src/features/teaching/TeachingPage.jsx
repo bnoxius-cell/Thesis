@@ -5,7 +5,7 @@ import { Button, Card, CardsSkeleton, EmptyState, LoadError } from "@/shared/ui"
 import Page from "@/app/shell/Page";
 import { plural } from "@/shared/lib/plural";
 import { lastReadingLine } from "./copy";
-import NewClassDialog from "./NewClassDialog";
+import ClassDialog from "./ClassDialog";
 import ReceivedReports from "./ReceivedReports";
 import { useClasses } from "./useTeaching";
 import "@/shared/ui/classroom.css";
@@ -54,7 +54,7 @@ export default function TeachingPage() {
         <ReceivedReports />
       </div>
       {creating && (
-        <NewClassDialog onClose={() => setCreating(false)} onCreated={(created) => navigate(`/teaching/${created.id}`)} />
+        <ClassDialog mode="create" onClose={() => setCreating(false)} onSaved={(created) => navigate(`/teaching/${created.id}`)} />
       )}
     </Page>
   );
