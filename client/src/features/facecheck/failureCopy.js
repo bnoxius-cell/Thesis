@@ -7,7 +7,7 @@ import { Camera, CameraOff, RefreshCw, ScanFace, SunDim } from "lucide-react";
 const COULD_NOT_START = {
   icon: RefreshCw,
   title: "The face check couldn't start",
-  lead: "The model did not load, or this device is too slow to run it. Check your connection and try again, or skip it for now.",
+  lead: "Something didn't load. Check your connection and try again, or skip it for now.",
   retry: "Try again",
 };
 
@@ -57,7 +57,12 @@ export const FAILURES = Object.freeze({
   "camera-failed": COULD_NOT_START,
   "load-failed": COULD_NOT_START,
   "check-failed": COULD_NOT_START,
-  "too-slow": COULD_NOT_START,
+  "too-slow": {
+    icon: RefreshCw,
+    title: "This device was too slow",
+    lead: "It couldn't read enough of the picture for a fair result. Close other tabs or apps and try again, or skip it for now.",
+    retry: "Try again",
+  },
 });
 
 // A code this file doesn't know still gets the plain "couldn't start" screen.

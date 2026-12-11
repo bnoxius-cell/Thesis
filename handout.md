@@ -1,5 +1,11 @@
 # Session handout
 
+
+## LATEST (2026-12-11): owner decisions after the ship
+- Keep sent reports on face-off; keep names in the teacher scan report; DPO placeholder stays.
+- `fix/scan-name-disclosure` merged to `main` (2566 tests, build; not seen in a browser, NOT on `production`): consent screens say the teacher sees your name, `CLASS_SCAN_CONSENT_VERSION` 2026-12-11, so team enrolments redo. Needs a What's new note before the next push.
+- NEXT: rename/delete class UI: draw the Figma frame, owner approves, then build.
+- Still owner only: `FACE_TEMPLATE_KEY`, `ADMIN_EMAILS`, live deploy check. Open: Classes is in the avatar menu only (no sidebar item). Later: tester sweep of other screens, 375/1280 light and dark.
 Main session: read this first after a `/clear` (state and rules), then `roadmap.md` (the ordered open work) and `next-prompt.md` (the single next task, if it exists). Subagents skip all three unless the brief says otherwise. Rules are in `CLAUDE.md`, feature notes in `.claude/docs/`. History: `.claude/docs/archive/2026-11-13/handout.md` and `.claude/docs/archive/2026-11-14/handout.md` (the long per-day log).
 
 ## LATEST (2026-12-10): plan 44 R1, L1, S1 merged and pushed (NOT on `production`)

@@ -6,9 +6,21 @@ const NETS = ["tinyFaceDetector", "faceLandmark68Net", "faceExpressionNet"];
 
 let loading = null;
 
+// Runs every net once on a blank picture, so the graphics shaders are built while the check is still
+// loading. A frame with no face only warms up the face finder, and the other two would then stall the
+// timed check for seconds, which reads as a slow device.
+async function warmUp(faceapi, options) {
+  const blank = document.createElement("canvas");
+  blank.width = blank.height = TINY_DETECTOR.inputSize;
+  await faceapi.detectSingleFace(blank, options);
+  await faceapi.nets.faceLandmark68Net.detectLandmarks(blank);
+  await faceapi.nets.faceExpressionNet.predictExpressions(blank);
+}
+
 async function load() {
   const faceapi = await loadFaceModels(NETS);
   const options = new faceapi.TinyFaceDetectorOptions(TINY_DETECTOR);
+  await warmUp(faceapi, options);
 
   // One frame of a playing <video>: null without a face, else the expression probabilities and how
   // open the eyes are. The landmarks themselves never leave this function.
