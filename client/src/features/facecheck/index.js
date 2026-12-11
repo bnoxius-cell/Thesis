@@ -3,7 +3,7 @@
 // (FaceCheckPage) is not exported: the router loads it lazily from its own file.
 export { default as useFaceCheck } from "./useFaceCheck";
 export { default as useFaceReadings } from "./useFaceReadings";
-export { CameraError, hasCamera } from "./engine/camera";
+export { CameraError, attachCamera, detachCamera, hasCamera, openCamera, stopCamera } from "./engine/camera";
 // Class scan enrolment (plan 44): three descriptors of the student's face from the live camera.
 export { captureEnrolment } from "./engine/enrolCapture";
 export { toBase64Float32 } from "./engine/descriptors";

@@ -14,5 +14,6 @@ export default {
     { tag: "improved", text: "A class mood result now shows each mood as a percentage, an overall verdict and a tip for your next step." },
     { tag: "improved", text: "Our Privacy Policy and Terms now explain kept class mood photos. You'll be asked to accept them." },
     { tag: "fixed", text: "The face check now works on slower laptops and phones instead of stopping as too slow." },
+    { tag: "fixed", text: "On a computer, Take photo for a class now opens your webcam instead of asking for a file." },
   ],
 };
