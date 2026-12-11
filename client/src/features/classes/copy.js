@@ -6,12 +6,12 @@ import { dayOf } from "../../shared/lib/dates.js";
 
 // The consent text for enrolling and for each class's opt-in. Keep the version equal to the server's
 // CLASS_SCAN_CONSENT_VERSION (a test checks it) and bump both when that text changes.
-export const CLASS_SCAN_CONSENT_VERSION = "2026-12-10b";
+export const CLASS_SCAN_CONSENT_VERSION = "2026-12-11";
 
 export const CONSENT_TITLE = "Let teachers include you in class scans";
 export const CONSENT_POINTS = [
   "Your camera takes three frames. Only numbers describing your face are saved, encrypted. No picture of you is saved here.",
-  "Teachers of classes you choose can match your face in a class photo and see an estimate of how tense it looked. StressCare admins can see those results and photos too, and each time they're opened it is logged. The photo is kept for 30 days.",
+  "Teachers of classes you choose can match your face in a class photo and see your name with an estimate of how tense it looked. StressCare admins can see those results and photos too, and each time they're opened it is logged. The photo is kept for 30 days.",
   "Saying no changes nothing: not your grades, not your account.",
   "You can turn this off any time. That deletes your face numbers, your results and every saved photo that shows you clearly.",
 ];
@@ -61,7 +61,7 @@ export const DONE_TEXT =
 export const CODE_PLACEHOLDER = "6-character code from your teacher";
 export const OPT_IN_TITLE = "Include me in this class's scans";
 export const optInText = (teacherName) =>
-  `${teacherName || "Your teacher"} can match your face in class photos and see an estimate of how tense it looked. StressCare admins can see it too.`;
+  `${teacherName || "Your teacher"} can match your face in class photos and see your name with an estimate of how tense it looked. StressCare admins can see it too.`;
 export const RESULTS_NOTE = "An estimate from facial expression. Not a stress level or a diagnosis.";
 
 // "Dec 11 · a photo with you in it is kept until Jan 10"
