@@ -5,20 +5,31 @@
 // iOS Safari refuses canvases over 16,777,216 pixels, so a 24 MP phone photo is scaled down to fit.
 const MAX_PIXELS = 16_000_000;
 
+// An image of width x height drawn into a new canvas, scaled down to at most MAX_PIXELS.
+function drawToCanvas(source, width, height) {
+  const scale = Math.min(1, Math.sqrt(MAX_PIXELS / (width * height)));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  canvas.getContext("2d").drawImage(source, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
 // The photo, upright (its EXIF orientation applied), in a canvas. Rejects when the browser can't
 // decode the file (not an image, or a format it doesn't read).
 export async function canvasFromFile(file) {
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
   try {
-    const scale = Math.min(1, Math.sqrt(MAX_PIXELS / (bitmap.width * bitmap.height)));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    return canvas;
+    return drawToCanvas(bitmap, bitmap.width, bitmap.height);
   } finally {
     bitmap.close();
   }
+}
+
+// The frame a <video> is showing, in a canvas to clear after use. Throws when it has no frame yet.
+export function canvasFromVideo(video) {
+  if (!video.videoWidth || !video.videoHeight) throw new Error("The video has no frame yet.");
+  return drawToCanvas(video, video.videoWidth, video.videoHeight);
 }
 
 // Empties a canvas (the photo, or any working copy of it). Safe on null.
