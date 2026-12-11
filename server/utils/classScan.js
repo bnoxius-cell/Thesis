@@ -6,7 +6,7 @@ import { refusal } from './httpErrors.js';
 
 // The consent text a student agreed to, for enrolling and for each class's opt-in. Bump it (and the
 // client's copy) when that text changes: matching then skips everyone until they agree again.
-export const CLASS_SCAN_CONSENT_VERSION = '2026-12-10b';
+export const CLASS_SCAN_CONSENT_VERSION = '2026-12-11';
 // Strict on purpose (face-api's usual cut-off is 0.6): a wrong match shows a stranger clear under a name.
 export const MATCH_DISTANCE = 0.45;
 // The best student must be at least this much closer than the next one, or the face stays unmatched.
