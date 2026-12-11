@@ -1,6 +1,10 @@
 # Session handout
 
 
+## LATEST (2026-12-11, latest): plan 45 frames APPROVED, M1 building
+- Page "Class mood (45)" (ids at the end of `design.md`). After approval: tag `pre-plan-45`, then M1 (builder-sonnet medium).
+- Still to do: face check on the owner's camera on the live site (ask before ticking its consent box). Live `/api/health` is ok, stresscare.xyz serves a 2026-12-11 build.
+
 ## LATEST (2026-12-11, later): plan 45 anonymous class mood, see `next-prompt.md`
 - Owner: keep the named scan AND add anonymous class mood (totals only, min 10 faces, 12-hour gap between modes, one New reading button). Plan 45 written; NEXT is Figma frames, then approval, then build.
 - Face check warm-up fix and consent wording are on `main`, NOT on `production` (owner pushes). Fix not yet tried with a real camera.
