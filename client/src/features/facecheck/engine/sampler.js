@@ -14,8 +14,8 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // Resolves to summarize()'s { reading } or { failure }, or { failure: "too-slow" } early.
 export async function sampleFace({ video, detect, readLuma, durationMs, signal, onFrame }) {
   const samples = [];
-  // The first inference compiles the model's shaders and can take seconds on a phone. It runs before
-  // the clock starts, so that warm-up isn't counted as a slow device.
+  // The first read of the camera can be slow too (the video uploads to the graphics chip), so one runs
+  // before the clock starts.
   await detect(video);
   signal.throwIfAborted();
   const startedAt = performance.now();

@@ -5,5 +5,7 @@ export default {
     { tag: "new", text: "Teachers can scan a class photo to see an estimate of how tense faces looked. It is not a diagnosis." },
     { tag: "new", text: "You can send your face check report to a teacher of your class and take it back any time." },
     { tag: "improved", text: "Our Privacy Policy and Terms now explain class scans and sent reports. You'll be asked to accept them." },
+    { tag: "fixed", text: "The face check should no longer give up just because your face was not in view the moment it started." },
+    { tag: "improved", text: "Class scans now say your teacher sees your name. If you set up your face before, you will need to agree again." },
   ],
 };
