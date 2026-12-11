@@ -9,5 +9,7 @@ export default {
     { tag: "improved", text: "Class scans now say your teacher sees your name. If you set up your face before, you will need to agree again." },
     { tag: "new", text: "Teachers can take a class mood: a photo that shows whether faces looked relaxed, neutral or tense." },
     { tag: "new", text: "A class mood photo stays on your teacher's device. Only the totals are saved, with no names." },
+    { tag: "new", text: "Teachers can now rename or delete a class." },
+    { tag: "improved", text: "Our Privacy Policy and Terms now explain class mood. You'll be asked to accept them." },
   ],
 };

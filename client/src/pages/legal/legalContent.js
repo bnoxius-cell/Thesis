@@ -3,7 +3,7 @@
 // should re-accept, bump LEGAL_VERSION in server/utils/legal.js as well, so everyone
 // sees the consent prompt again.
 
-export const LEGAL_UPDATED = "December 10, 2026";
+export const LEGAL_UPDATED = "December 11, 2026";
 export const SUPPORT_EMAILS = [
   "tkishore1434val@student.fatima.edu.ph",
   "amreniva0131val@student.fatima.edu.ph",
@@ -21,7 +21,7 @@ export const TERMS = {
       title: "Agreeing to these terms",
       blocks: [
         { p: "By creating an account or signing in to StressCare, you agree to these Terms of Service and to our Privacy Policy. If you don't agree, please don't use the app." },
-        { p: "StressCare is meant for college students. If you're under 18, check with a parent or guardian before you sign up. Class face scans and sending a face check report to a teacher are only for people 18 or older." },
+        { p: "StressCare is meant for college students. If you're under 18, check with a parent or guardian before you sign up. Class mood and class face scans are only for classes where everyone is 18 or older, and only people 18 or older can set up class face scans or send a face check report to a teacher." },
       ],
     },
     {
@@ -48,14 +48,15 @@ export const TERMS = {
       id: "faculty",
       title: "Faculty accounts",
       blocks: [
-        { p: "A StressCare admin can give faculty access to a verified account. Faculty can create classes, photograph a class to get an estimate of how tense faces looked, and receive face check reports that students choose to send. If you're faculty, you agree to the following:" },
+        { p: "A StressCare admin can give faculty access to a verified account. Faculty can create classes, read how a class looks from a photo in two ways, and receive face check reports that students choose to send. Class mood gives totals for everyone in the photo, with no names. Class scans give results by name, only for students who switched them on for that class. If you're faculty, you agree to the following:" },
         { ul: [
-          "Use class scans only for your own classes.",
-          "Treat every result as an estimate from one facial expression. It can be wrong, and it isn't a stress level or a diagnosis.",
+          "Use class mood and class scans only for your own classes, and only when everyone in the photo is 18 or older.",
+          "Before every class mood photo, tell the class what it is for and let anyone who does not want to be included step out of the shot. Students may also say no to class scans and to sending reports. Saying no must change nothing for them.",
+          "A result is an estimate from facial expression in one photo. It can be wrong, and it is not a stress level or a diagnosis.",
+          "Never try to work out one person's result from class mood, for example by comparing it with a class scan or with another photo of almost the same group, and never write students' names in class mood notes.",
           "Never use results for grades or discipline, or to single anyone out.",
-          "Don't keep or share your own copies of class photos or of anything a student sent you. If your phone saved a copy of a class photo, delete it.",
-          "Students may say no to scans and to sending reports, and that must change nothing for them.",
-          "Every time you open a scan's results, its photo or a sent report, it's logged.",
+          "Class mood photos stay on your device and are not uploaded. Do not keep or share your own copies of class photos or of anything a student sent you. If your phone saved a copy, delete it.",
+          "Every time you open a class scan's results, its photo or a sent report, it is logged.",
         ] },
         { p: "An admin can remove faculty access at any time." },
       ],
@@ -177,12 +178,12 @@ export const PRIVACY = {
           "Flashcards: the decks and cards you make, and when you last reviewed each card.",
           "Notifications: your inbox and your notification preferences. If you turn on phone or computer alerts, we keep the address your browser gives us for sending them.",
           "Feedback you send: what you write, the kind you picked, the page you were on, whether you're on a phone or computer, and whether we may email you about it.",
-          "Your agreements: when you accepted these terms, when you promised to answer check-ins honestly and understand they are not a diagnosis (at sign-up and before each check-in), when you agreed to class face scans and said you're 18 or older, when a teacher accepted the faculty agreement, and which wording you saw.",
-          "Classes: the classes you create or join, and which of them you let scan your face. A teacher sees the names and pictures of the people in their class. The class list doesn't show who set up class scans.",
+          "Your agreements: when you accepted these terms, when you promised to answer check-ins honestly and understand they are not a diagnosis (at sign-up and before each check-in), when you agreed to class face scans and said you're 18 or older, when a teacher accepted the faculty agreement, when a teacher confirmed they had told the class before a class mood photo, and which wording you saw.",
+          "Classes: the classes you create or join, and which of them you let scan your face. A teacher sees the names and pictures of the people in their class. The class list doesn't show who set up class scans. When a teacher takes a class mood, we keep how many faces looked each way, with no names and no photo (see Class mood).",
           "Light usage counts: the last day and week you opened the app (we keep no history of when you used it), and a daily count of how many people used it. The team only sees combined numbers, never one person's answers, and small groups are hidden.",
           "Your progress: one workload number for each day you open Home or Wellbeing, kept so you can see how it changes over time. The team only sees combined numbers, never one person's.",
           "Face check, only if you turn it on: the camera is read on your device while you do the check and no picture or video leaves it. We keep only a few numbers per check (how tense your face looked, how often you blinked, how clear the view was, which version of the tool read it) and the date, and the check-in it belongs to if you add one. It is an estimate, not a diagnosis, and it never changes your check-in scores or workload score. You can turn it off or delete your readings any time in Settings, and turning it off deletes them. You can also send a teacher a report made from them (see Reports you send to a teacher).",
-          "Class face scans and reports sent to teachers, only if you choose them (see the two sections below).",
+          "Class face scans, class mood and reports sent to teachers (see the three sections below). Scans and reports happen only if you choose them. Class mood reads everyone in the photo, after the teacher tells the class.",
           "Technical basics: a login cookie, plus a few settings saved in your browser (see Cookies and storage).",
         ] },
       ],
@@ -192,7 +193,7 @@ export const PRIVACY = {
       title: "Check-ins are sensitive",
       blocks: [
         { p: "Your stress and well-being answers say something about your health, so we treat them as sensitive personal information. They are used to show you your own results and to shape your own workload score and tips. They are not shown to your friends, group members or anyone else using the app, unless you choose to include your latest scores in a report you send to a teacher." },
-        { p: "Class scan results and face check reports are sensitive too, because they say something about your health. We only process face scans and send reports with your consent, given for that purpose before it happens (Republic Act No. 10173, Section 13(a))." },
+        { p: "Class scan results and face check reports are sensitive too, because they say something about your health. We only process class face scans and send reports with your consent, given for that purpose before it happens (Republic Act No. 10173, Section 13(a))." },
         { p: "The team that runs StressCare can technically access the database, and we keep that to what's needed to run and fix the app." },
       ],
     },
@@ -200,6 +201,7 @@ export const PRIVACY = {
       id: "class-scans",
       title: "Class face scans",
       blocks: [
+        { p: "Class face scans are separate from class mood (below): scans give a teacher results by name, but only for students who chose to take part." },
         { p: "A teacher can take one photo of their class and get an estimate, from facial expression, of how tense each included student's face looked. The aim is to help a teacher decide whether to check in with the class. Teachers agree never to use it for grades or discipline, or to single anyone out." },
         { p: "It's off unless you turn it on. You choose twice: first you set up your face (18 or older only), then you switch it on for each class. Saying no changes nothing about your classes, your grades or your account." },
         { ul: [
@@ -216,6 +218,26 @@ export const PRIVACY = {
         ] },
         { p: "The matching and the reading are done by software, and both can be wrong. A wrong match could show another person's face clearly under your name. Facial expression isn't a reliable sign of how someone feels, and tools like this can work worse for some skin tones, ages and genders. We haven't validated its accuracy. If a result looks wrong, tell your teacher or write to us, or switch scans off for that class to delete it." },
         { p: "Outside the Philippines, the European Union's AI law bans AI that reads emotions in schools. That law doesn't govern StressCare, but it's why this is optional, shown only as an estimate, and never meant for grading." },
+      ],
+    },
+    {
+      id: "class-mood",
+      title: "Class mood",
+      blocks: [
+        { p: "A teacher can take one photo of their class to get an estimate, from facial expression, of how the faces in it looked overall: how many looked relaxed, neutral or tense, and how many couldn't be read. The result also shows a one-line summary: how the one face looked, or the group's overall mood. It's meant to help a teacher decide whether to check in with the class, for example after giving an assignment or during an exam. It isn't a stress level or a diagnosis, and teachers agree never to use it for grades or discipline." },
+        { ul: [
+          "The photo is read on the teacher's device. StressCare never receives or saves it.",
+          "There are no names, no face matching and no face setup. The app doesn't know who is in the photo, and class mood has nothing to do with class face scans.",
+          "We save the totals, the date, the moment and note the teacher picks, what the teacher confirmed before the photo and which version of the tool read it. Only that teacher can see them. Students and StressCare admins can't.",
+          "A result is shown and saved even if only one face can be read. With only a few faces, or one, the totals can point to a particular person, who is then not anonymous to the teacher. If no face can be read, nothing is shown or saved.",
+          "Before each photo, the teacher confirms in the app that they told the class and that anyone who didn't want to be included is out of the shot. If you don't want to be in it, say so or step out of the photo. That changes nothing about your grades or your account.",
+          "A teacher can't take a class mood and a class face scan of the same class within 12 hours of each other. This makes it harder to compare the two and work out the results of people who said no to class scans, but it doesn't rule it out. Teachers agree not to try.",
+          "It's only for classes where everyone is 18 or older.",
+          "The totals have no names in them, so we can't tell which part is yours. Switching class scans off, leaving a class or deleting your account doesn't change them. They stay until the teacher deletes them or the class, or the teacher's account is deleted.",
+        ] },
+        { p: "Class mood still reads faces, even though no names or photos are kept. The reading is done by software and can be wrong. Facial expression isn't a reliable sign of how someone feels, and tools like this can work worse for some skin tones, ages and genders. We haven't validated its accuracy." },
+        { p: "We rely on the teacher telling the class and on everyone being free to stay out of the photo. Our adviser and data protection officer are reviewing whether that is enough before class mood is used outside our own testing." },
+        { p: "Outside the Philippines, the European Union's AI law bans AI that reads emotions in schools. That law doesn't govern StressCare, but it's why class mood keeps no names or photos and is never meant for grading." },
       ],
     },
     {
@@ -252,7 +274,7 @@ export const PRIVACY = {
       id: "share",
       title: "Who else sees it",
       blocks: [
-        { p: "Other people: friends can see your name, email, avatar and profile tag. Group members see your name and avatar and what you post in the group. People you share a schedule with can see it, and editors can change it. Teachers and StressCare admins see class scans and sent reports only as described in the sections above." },
+        { p: "Other people: friends can see your name, email, avatar and profile tag. Group members see your name and avatar and what you post in the group. People you share a schedule with can see it, and editors can change it. Teachers see class face scans, class mood totals and sent reports only as described in the sections above. StressCare admins can see class face scans and the record of who opened them, but not class mood." },
         { p: "Services that help run the app. They only handle data to do their job:" },
         { ul: [
           "MongoDB Atlas stores the database.",
