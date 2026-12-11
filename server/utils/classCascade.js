@@ -13,17 +13,20 @@ import { forgetReportsOutsideClasses } from './sharedReports.js';
 // place, so the class scan batches add their data here and every way out (opting out, un-enrolling,
 // leaving, being removed, deleting a class or an account) deletes it.
 
-// The review photos of the scans matching `filter`. The file goes first, so it stops handing out links
-// at once (removeFiles leaves any object it can't delete yet to the sweeper); then the scan forgets it.
+// The photos of the `model` rows matching `filter`. The file goes first, so it stops handing out links
+// at once (removeFiles leaves any object it can't delete yet to the sweeper); then the row forgets it.
 // Answers how many photos went.
-export const deleteScanPhotos = async (filter, now = new Date()) => {
-    const scans = await classScanModel.find({ ...filter, photo: { $ne: null } }).select('photo').lean();
-    for (const { _id, photo } of scans) {
+const deletePhotos = async (model, filter, now = new Date()) => {
+    const rows = await model.find({ ...filter, photo: { $ne: null } }).select('photo').lean();
+    for (const { _id, photo } of rows) {
         await removeFiles({ _id: photo });
-        await classScanModel.updateOne({ _id, photo }, { $set: { photo: null, photoDeletedAt: now } });
+        await model.updateOne({ _id, photo }, { $set: { photo: null, photoDeletedAt: now } });
     }
-    return scans.length;
+    return rows.length;
 };
+
+// The review photos of the scans matching `filter`.
+export const deleteScanPhotos = (filter, now) => deletePhotos(classScanModel, filter, now);
 
 // Scans matching `filter` with their photos and results. Access log rows stay.
 export const deleteScans = async (filter) => {

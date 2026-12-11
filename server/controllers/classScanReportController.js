@@ -132,7 +132,7 @@ export const saveScan = async (req, res) => {
         }
 
         const scan = await storeScan({
-            teacherId: req.faculty._id, classId: found._id, fields, results: checked.results, photo: req.scanPhoto, now,
+            teacherId: req.faculty._id, classId: found._id, fields, results: checked.results, photo: req.classPhoto, now,
         });
         // Someone withdrew, or the class was deleted, while this was saving.
         if (!(await facultyClassModel.exists({ _id: found._id })) || !(await everyoneStillIn(found._id, match.matches))) {

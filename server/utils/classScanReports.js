@@ -94,12 +94,14 @@ export const sendScanReport = async (res, scan, { actor, actorRole }) => {
     }
 };
 
-// Answers one short-lived link to the scan's photo, logged before it's sent. 410 once the photo is gone.
-export const sendScanPhotoLink = async (res, scan, { actor, actorRole }) => {
+// Answers one short-lived link to the class photo of `doc`, whose file row has `scope` and points back at
+// it through `refKey`. `log` writes the access log row and runs before the link is sent. 404 (`noPhoto`)
+// if there never was a photo, 410 once it's gone; `failed` is what the server log says on an error.
+export const sendClassPhotoLink = async (res, { doc, scope, refKey, actor, log, noPhoto, failed }) => {
     res.set('Cache-Control', 'no-store');
-    if (!scan.photo) {
-        if (!scan.photoDeletedAt) return res.status(404).json({ success: false, message: 'This scan has no photo.' });
-        const expired = scan.photoExpiresAt && scan.photoExpiresAt <= scan.photoDeletedAt;
+    if (!doc.photo) {
+        if (!doc.photoDeletedAt) return res.status(404).json({ success: false, message: noPhoto });
+        const expired = doc.photoExpiresAt && doc.photoExpiresAt <= doc.photoDeletedAt;
         return res.status(410).json({
             success: false,
             message: expired ? `This photo was deleted after ${PHOTO_DAYS} days.` : 'This photo was deleted.',
@@ -107,13 +109,26 @@ export const sendScanPhotoLink = async (res, scan, { actor, actorRole }) => {
     }
     try {
         takeBurst(res, `links:${actor}`, getFileLimits().linkBurst);
-        const row = await fileModel.findOne({ _id: scan.photo, scan: scan._id, scope: 'classScan' });
+        const row = await fileModel.findOne({ _id: doc.photo, [refKey]: doc._id, scope });
         if (!row || !(await canRead(actor, row))) throw fileError('not_found');
         const [link] = await issueFileLinks([row], { userId: actor });
-        const subjects = await classScanResultModel.distinct('student', { scan: scan._id });
-        await logAccess({ scan, actor, actorRole, action: 'photo', subjects });
+        await log();
         res.json({ success: true, link: { url: link.url, expiresAt: link.expiresAt } });
     } catch (error) {
-        sendFileError(res, error, 'Making a class scan photo link failed');
+        sendFileError(res, error, failed);
     }
 };
+
+// The scan's photo link, for the teacher's route and the admin's.
+export const sendScanPhotoLink = (res, scan, { actor, actorRole }) => sendClassPhotoLink(res, {
+    doc: scan,
+    scope: 'classScan',
+    refKey: 'scan',
+    actor,
+    log: async () => {
+        const subjects = await classScanResultModel.distinct('student', { scan: scan._id });
+        await logAccess({ scan, actor, actorRole, action: 'photo', subjects });
+    },
+    noPhoto: 'This scan has no photo.',
+    failed: 'Making a class scan photo link failed',
+});
