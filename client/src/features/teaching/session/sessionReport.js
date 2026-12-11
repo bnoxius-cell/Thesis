@@ -48,6 +48,17 @@ function peak(samples, band, minPercent = 0) {
   return { t: best.t, count: best[band], read: readableCount(best) };
 }
 
+// Which of tense, then relaxed, moved by TREND_MIN_POINTS or more from `before` to `after` (pooled counts):
+// { band, direction: "more" | "less" }, or { band: null } when neither did.
+function bandChange(before, after) {
+  const beforeRead = readableCount(before);
+  const afterRead = readableCount(after);
+  // Cross-multiplied, so a difference of exactly TREND_MIN_POINTS isn't lost to rounding.
+  const moved = (key) => (after[key] * beforeRead - before[key] * afterRead) * 100;
+  const band = ["tense", "relaxed"].find((key) => Math.abs(moved(key)) >= TREND_MIN_POINTS * beforeRead * afterRead);
+  return band ? { band, direction: moved(band) > 0 ? "more" : "less" } : { band: null };
+}
+
 // First quarter against last quarter: { band, start, end } (faces in 10) for tense, else relaxed, when
 // it moved enough; { band: null } when neither did; null when the session is too short to compare.
 function changeOver(read) {
@@ -55,14 +66,29 @@ function changeOver(read) {
   if (size < TREND_MIN_SAMPLES) return null;
   const start = pool(read.slice(0, size));
   const end = pool(read.slice(-size));
-  const startRead = readableCount(start);
-  const endRead = readableCount(end);
-  // Cross-multiplied, so a difference of exactly TREND_MIN_POINTS isn't lost to rounding.
-  const band = ["tense", "relaxed"].find((key) => (
-    Math.abs(end[key] * startRead - start[key] * endRead) * 100 >= TREND_MIN_POINTS * startRead * endRead
-  ));
+  const { band } = bandChange(start, end);
   if (!band) return { band: null };
-  return { band, start: inTen(start[band], startRead), end: inTen(end[band], endRead) };
+  return { band, start: inTen(start[band], readableCount(start)), end: inTen(end[band], readableCount(end)) };
+}
+
+// While recording: the last minute against about CHANGE_MINUTES earlier, so a teacher sees a turn as it
+// happens. Keep this many seconds of readings for it.
+export const CHANGE_MINUTES = 5;
+export const CHANGE_KEEP_SECONDS = (CHANGE_MINUTES + 1) * 60;
+const RECENT_SECONDS = 60;
+const RECENT_MIN_SAMPLES = 2;
+
+// `samples` oldest first, ending with the latest reading. { band, direction } or { band: null } as
+// bandChange, or null until both stretches have at least RECENT_MIN_SAMPLES readings with a face read.
+export function recentChange(samples) {
+  const now = samples.at(-1)?.t;
+  if (now === undefined) return null;
+  const read = samples.filter((sample) => readableCount(sample) > 0);
+  const recent = read.filter((sample) => sample.t > now - RECENT_SECONDS);
+  const earlier = read.filter((sample) => sample.t <= now - (CHANGE_MINUTES - 1) * 60
+    && sample.t > now - CHANGE_KEEP_SECONDS);
+  if (recent.length < RECENT_MIN_SAMPLES || earlier.length < RECENT_MIN_SAMPLES) return null;
+  return bandChange(pool(earlier), pool(recent));
 }
 
 // { percent, t }: `t` is null when the only smiles were in readings with very few faces.

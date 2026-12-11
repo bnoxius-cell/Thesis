@@ -157,7 +157,7 @@ export function unreadLine(counts) {
   return unsure > readable ? `${line}. Treat this as a rough picture.` : `${line}.`;
 }
 
-// The two ways to read a class, class mood first. `path` is under /teaching/:classId, `blockedBy` the
+// The ways to read a class, class mood first. `path` is under /teaching/:classId, `blockedBy` the
 // class's save time that closes this one for a while, `after` how the screen names it.
 export const READING_OPTIONS = [
   {
@@ -173,6 +173,13 @@ export const READING_OPTIONS = [
     body: "Results by name, only for students who switched scans on for this class. Everyone else is pixelated.",
     blockedBy: "lastMoodAt",
     after: "class mood",
+  },
+  {
+    path: "session",
+    title: "Class session (recording)",
+    body: "Record the class and see how faces looked over time, with no names. The video stays on this device. Tell the class first.",
+    blockedBy: "lastScanAt",
+    after: "class scan",
   },
 ];
 
@@ -193,9 +200,17 @@ export function gapNote(end, after, now = new Date()) {
   return `Available after ${when}, ${MODE_GAP_HOURS} hours after the last ${after}.`;
 }
 
+// The class's save times, by what the card calls them. A finished session also moves lastMoodAt to its end,
+// so a session comes first and wins the tie; a scan wins a tie with a mood.
+const LAST_READINGS = [
+  ["lastSessionAt", "Last class session"],
+  ["lastScanAt", "Last class scan"],
+  ["lastMoodAt", "Last class mood"],
+];
+
 // The line on a class card: whichever way the class was read last.
-export function lastReadingLine({ lastMoodAt, lastScanAt }) {
-  if (!lastMoodAt && !lastScanAt) return "No readings yet";
-  const moodIsLast = new Date(lastMoodAt ?? 0) > new Date(lastScanAt ?? 0);
-  return moodIsLast ? `Last class mood ${dayOf(lastMoodAt)}` : `Last class scan ${dayOf(lastScanAt)}`;
+export function lastReadingLine(row) {
+  const newest = LAST_READINGS.filter(([field]) => row[field])
+    .reduce((best, entry) => (best && new Date(row[best[0]]) >= new Date(row[entry[0]]) ? best : entry), null);
+  return newest ? `${newest[1]} ${dayOf(row[newest[0]])}` : "No readings yet";
 }

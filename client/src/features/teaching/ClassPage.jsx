@@ -12,6 +12,7 @@ import { MOOD_LIST_DISCLAIMER, scanMeta } from "./copy";
 import { MoodSummary } from "./MoodTotals";
 import ReadingChooser from "./ReadingChooser";
 import { useMembers, useMoods, useScans, useTeachingClass } from "./useTeaching";
+import { useSessionHousekeeping } from "./session/sessionHousekeeping";
 import "@/shared/ui/classroom.css";
 import "./teaching.css";
 
@@ -236,6 +237,7 @@ export default function ClassPage() {
   const members = useMembers(classId);
   const scans = useScans(classId);
   const moods = useMoods(classId);
+  useSessionHousekeeping();
   // "reading" | "edit" | "delete" | null: only one of the page's dialogs is open at a time.
   const [dialog, setDialog] = useState(null);
   const closeDialog = () => setDialog(null);
