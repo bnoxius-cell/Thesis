@@ -4,18 +4,23 @@ const KEEP_DAYS = 365;
 
 export const SCAN_ACTIONS = Object.freeze(['scan', 'photo']);
 const isScanRead = function isScanRead() { return SCAN_ACTIONS.includes(this.action); };
+const isMoodPhotoRead = function isMoodPhotoRead() { return this.action === 'moodPhoto'; };
+const namesClass = function namesClass() { return isScanRead.call(this) || isMoodPhotoRead.call(this); };
 
-// Every time a teacher or an admin opens a class scan report or its photo, or a teacher opens a face check
-// report a student sent them (plan 44, section 2.5). Written by the server, never by a request. A scan read
-// names its class and scan, a sent report read names the report. `subjects` are the students it shows;
+// Every time a teacher or an admin opens a class scan report or its photo, a teacher opens a class mood
+// photo (plan 46), or a teacher opens a face check report a student sent them (plan 44, section 2.5).
+// Written by the server, never by a request. A scan read names its class and scan, a mood photo read its
+// class and mood (and no subjects: nothing links a face to a student), a sent report read names the
+// report. `subjects` are the students it shows;
 // they're pulled out when a student withdraws from scans or deletes their account, and `actor` is cleared
 // when the reader's account goes. Rows outlive the scan or report they name.
 const accessLogSchema = new mongoose.Schema({
     actor: { type: mongoose.Schema.Types.ObjectId, ref: 'user', default: null },
     actorRole: { type: String, enum: ['faculty', 'admin'], required: true },
-    action: { type: String, enum: [...SCAN_ACTIONS, 'sharedReport'], required: true },
-    class: { type: mongoose.Schema.Types.ObjectId, ref: 'facultyClass', default: null, required: isScanRead },
+    action: { type: String, enum: [...SCAN_ACTIONS, 'moodPhoto', 'sharedReport'], required: true },
+    class: { type: mongoose.Schema.Types.ObjectId, ref: 'facultyClass', default: null, required: namesClass },
     scan: { type: mongoose.Schema.Types.ObjectId, ref: 'classScan', default: null, required: isScanRead },
+    mood: { type: mongoose.Schema.Types.ObjectId, ref: 'classMood', default: null, required: isMoodPhotoRead },
     report: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'sharedReport',

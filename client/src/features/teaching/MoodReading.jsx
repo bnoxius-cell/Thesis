@@ -4,10 +4,12 @@ import { toast } from "react-toastify";
 import { Button, Card, CardsSkeleton, ConfirmDialog, LoadError } from "@/shared/ui";
 import Page from "@/app/shell/Page";
 import NotFound from "@/app/NotFound";
-import { deleteMood } from "@/shared/api/classes";
+import { deleteMood, fetchMoodPhotoLink } from "@/shared/api/classes";
 import { moodMoment } from "@/shared/lib/classScanWords";
-import { dateTimeOf } from "@/shared/lib/dates";
+import { dateTimeOf, dayOf } from "@/shared/lib/dates";
+import { moodPhotoLine } from "./copy";
 import MoodTotals from "./MoodTotals";
+import PhotoButton from "./PhotoButton";
 import { useMood, useTeachingClass } from "./useTeaching";
 import "@/shared/ui/classroom.css";
 import "./teaching.css";
@@ -54,6 +56,18 @@ export default function MoodReading() {
           <Card className="classroom-card teach-mood">
             {mood.note && <p className="teach-mood__note">{mood.note}</p>}
             <MoodTotals counts={mood.counts} />
+            <div className="classroom-row">
+              <p className="classroom-meta">{moodPhotoLine(mood)}</p>
+              {mood.photoKeptUntil && (
+                <PhotoButton
+                  fetchLink={() => fetchMoodPhotoLink(classId, moodId)}
+                  title="Class mood photo"
+                  subtitle={`Kept until ${dayOf(mood.photoKeptUntil)}. Only you can open it.`}
+                  alt="The class photo kept with this reading."
+                  onGone={reading.reload}
+                />
+              )}
+            </div>
           </Card>
           <div className="classroom-actions">
             <Button variant="ghost" className="teach-delete" onClick={() => setAsking(true)}>Delete reading</Button>
@@ -70,7 +84,7 @@ export default function MoodReading() {
         onConfirm={remove}
         onCancel={close}
       >
-        The totals and your note are deleted. This can't be undone.
+        The totals, your note and the photo are deleted. This can't be undone.
         {error && <span className="classroom-dialog-error" role="alert"> {error}</span>}
       </ConfirmDialog>
     </Page>

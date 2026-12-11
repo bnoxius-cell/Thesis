@@ -16,11 +16,13 @@
 //   const faces = await findClassFaces(photo);
 //   const readings = await readClassFaces(photo, faces);
 //   const counts = tallyMood(readings);                 moodBands.js; drop the readings
+//   const image = await buildMoodImage(photo);          the plain JPEG kept for 30 days
 //   clearPhoto(photo);
-// Only the four counts are sent (POST /api/classes/teaching/:id/moods): no picture, face or descriptor.
+// On Save the four counts and that picture are sent (POST /api/classes/teaching/:id/moods): no face or
+// descriptor.
 export { canvasFromFile, clearPhoto } from "./photo";
 export {
   detectClassFaces, findClassFaces, loadMoodModels, loadScanModels, readClassFaces, readMatchedFaces,
 } from "./scanFaces";
-export { buildReviewImage } from "./compose";
+export { buildMoodImage, buildReviewImage } from "./compose";
 export { MAX_FACES, MIN_MATCH_PX, matchRequest } from "./scanMaths";

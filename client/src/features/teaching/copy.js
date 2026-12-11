@@ -7,16 +7,16 @@ import { moodVerdict, readableCount } from "./engine/moodBands.js";
 
 // The text a teacher accepts (frame 487:665). Keep the version equal to the server's
 // FACULTY_AGREEMENT_VERSION (a test checks it) and bump both when the points change.
-export const FACULTY_AGREEMENT_VERSION = "2026-12-11";
+export const FACULTY_AGREEMENT_VERSION = "2026-12-11.2";
 export const AGREEMENT_TITLE = "Before you use faculty tools";
 export const AGREEMENT_POINTS = [
   "Use class mood and class scans only for your own classes, and only when everyone in the photo is 18 or older.",
-  "Before every class mood photo, tell the class what it is for and let anyone who does not want to be included step out of the shot. Students may also say no to class scans and to sending reports. Saying no must change nothing for them.",
+  "Before every class mood photo, tell the class what it is for and that the photo is kept for 30 days, and let anyone who does not want to be included step out of the shot. Students may also say no to class scans and to sending reports. Saying no must change nothing for them.",
   "A result is an estimate from facial expression in one photo. It can be wrong, and it is not a stress level or a diagnosis.",
-  "Never try to work out one person's result from class mood, for example by comparing it with a class scan or with another photo of almost the same group, and never write students' names in class mood notes.",
+  "Never try to work out one person's result from class mood, for example by comparing it with a class scan, by putting a class mood photo through a class scan or any other face tool, or by comparing photos of almost the same group. Never write students' names in class mood notes.",
   "Never use results for grades or discipline, or to single anyone out.",
-  "Class mood photos stay on your device and are not uploaded. Do not keep or share your own copies of class photos or of anything a student sent you. If your phone saved a copy, delete it.",
-  "Every time you open a class scan's results, its photo or a sent report, it is logged.",
+  "Class mood photos are kept for 30 days and only you can open them. If a student asks for a photo to be removed, delete that reading. Do not keep or share your own copies of class photos or of anything a student sent you. If your phone saved a copy, delete it.",
+  "Every time you open a class scan's results, a class photo or a sent report, it is logged.",
 ];
 
 // The server's limits (facultyClassModel.js, classScanModel.js).
@@ -75,9 +75,9 @@ export const reportFooter = ({ photoKeptUntil }) =>
 
 // What a teacher ticks before every photo. Keep the version equal to the server's MOOD_NOTICE_VERSION
 // (a test checks it) and bump both when the points change.
-export const MOOD_NOTICE_VERSION = "2026-12-11";
+export const MOOD_NOTICE_VERSION = "2026-12-11.2";
 export const MOOD_NOTICE_POINTS = [
-  "I told the class I'm taking a class mood photo and what it's for",
+  "I told the class I'm taking a class mood photo, what it's for, and that the photo is kept for 30 days",
   "Anyone who didn't want to be included is out of the shot",
   "Everyone in the photo is 18 or older",
 ];
@@ -87,7 +87,10 @@ export const MOOD_TIPS = [
   "Faces should look toward the camera.",
   "Closer, well lit faces read best.",
 ];
-export const MOOD_PRIVACY = "The photo is read on this device. It's never uploaded or saved.";
+export const MOOD_PRIVACY =
+  "Faces are read on this device. When you save, the photo is kept for 30 days so you can look back at it. Only you can open it.";
+export const MOOD_PHOTO_KEPT = "When you save, the photo is kept for 30 days. Only you can open it.";
+export const MOOD_DISCARD_NOTE = "If you discard it, nothing is saved.";
 export const MOOD_NOTE_HINT = "Only you see this note. Don't write students' names.";
 
 // Why a reading stopped: [title, body, button]. `gap` takes the server's own message as the body.
@@ -101,6 +104,12 @@ export const MOOD_FAILURES = {
 
 export const MOOD_DISCLAIMER = "How faces looked in this photo. An estimate from facial expression only. It can be wrong and isn't a stress level or a diagnosis. Use it to decide whether to check in with the class, never to grade or single anyone out.";
 export const MOOD_LIST_DISCLAIMER = "An estimate from facial expression. It can be wrong and isn't a stress level or a diagnosis.";
+
+// Whether a saved reading still has its photo.
+export const moodPhotoLine = ({ photoKeptUntil, photoDeleted }) => {
+  if (photoKeptUntil) return `Photo kept until ${dayOf(photoKeptUntil)}`;
+  return photoDeleted ? "Photo deleted" : "No photo kept";
+};
 
 // "14 relaxed · 9 neutral · 5 tense · 4 couldn't tell"
 export const moodLine = ({ relaxed, neutral, tense, unsure }) =>
@@ -154,7 +163,7 @@ export const READING_OPTIONS = [
   {
     path: "mood",
     title: "Class mood",
-    body: "How faces looked overall. No names or photo are saved, only totals. Everyone in the photo is read, so tell the class first.",
+    body: "How faces looked overall, with no names. The photo is kept for 30 days, only for you. Everyone in the photo is read, so tell the class first.",
     blockedBy: "lastScanAt",
     after: "class scan",
   },

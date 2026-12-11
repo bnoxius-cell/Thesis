@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "react-toastify";
 import { saveMood } from "@/shared/api/classes";
 import { MOOD_NOTICE_VERSION } from "./copy";
 import * as engine from "./engine";
@@ -14,11 +15,13 @@ const CONFIRM = { step: "confirm" };
 //   failure    { kind, message? } in "failed" (copy.js MOOD_FAILURES)
 //   saveError  a save that can be tried again, shown on the result
 //   confirm()  the notice is ticked; start(file); restart() back to "confirm", dropping everything;
-//   save({ moment, note }) -> true once the totals are kept
-// The class photo is only ever in a ref (moodRun.js) and is cleared on cancel, on leaving and after use.
+//   save({ moment, note }) -> true once the totals are kept; only then is anything sent
+// The class photo is only ever in a ref (moodRun.js) and is cleared on cancel, on leaving and after use. The
+// JPEG to keep sits in another ref until it's saved or dropped.
 export default function useClassMood(classId) {
   const [state, setState] = useState(CONFIRM);
   const photoRef = useRef(null);
+  const imageRef = useRef(null);
   const runRef = useRef(null);
   const mounted = useRef(true);
 
@@ -26,6 +29,7 @@ export default function useClassMood(classId) {
     runRef.current?.abort();
     engine.clearPhoto(photoRef.current);
     photoRef.current = null;
+    imageRef.current = null;
   }, []);
 
   useEffect(() => {
@@ -60,7 +64,10 @@ export default function useClassMood(classId) {
     });
     if (!outcome || signal.aborted) return;
     if (outcome.failure) setState({ step: "failed", failure: outcome.failure });
-    else setState({ step: "result", result: { counts: outcome.counts } });
+    else {
+      imageRef.current = outcome.image;
+      setState({ step: "result", result: { counts: outcome.counts } });
+    }
   }, [drop]);
 
   const counts = state.result?.counts;
@@ -68,16 +75,23 @@ export default function useClassMood(classId) {
     if (!counts) return false;
     setState({ step: "saving", result: { counts } });
     // The teacher can only get here after ticking every point of the notice.
-    const { data, error, code } = await saveMood(classId, {
+    const form = new FormData();
+    form.append("photo", imageRef.current, "class-mood.jpg");
+    form.append("reading", JSON.stringify({
       noticeConfirmed: true,
       noticeVersion: MOOD_NOTICE_VERSION,
       moment,
       note: note.trim(),
       counts,
       engineVersion: MOOD_ENGINE_VERSION,
-    });
+    }));
+    const { data, error, code } = await saveMood(classId, form);
     if (!mounted.current) return false;
-    if (data) return true;
+    if (data) {
+      imageRef.current = null;
+      if (!data.photoSaved) toast.info(data.message);
+      return true;
+    }
     if (code === "mode_gap") setState({ step: "failed", failure: { kind: "gap", message: error } });
     else setState({ step: "result", result: { counts }, saveError: error });
     return false;

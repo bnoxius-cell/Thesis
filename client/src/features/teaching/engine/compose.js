@@ -1,10 +1,13 @@
 import { clearPhoto } from "./photo";
 import {
-  CLEAR_PAD, MAX_REVIEW_BYTES, matchedFaces, paddedBox, pixelBlockSize, reviewScale,
+  CLEAR_PAD, MAX_MOOD_PHOTO_BYTES, MAX_MOOD_PHOTO_SIDE, MAX_REVIEW_BYTES, matchedFaces, paddedBox, pixelBlockSize,
+  reviewScale, scaleToFit,
 } from "./scanMaths";
 
-// The review image (plan 44, sections 2.3 and 3): the only picture that leaves the teacher's device.
-// The whole photo is pixelated, then only the faces the server matched are drawn back clear. A face the
+// The only two pictures that leave the teacher's device: the class scan's review image (plan 44, sections
+// 2.3 and 3) and the plain photo kept with a class mood (plan 46).
+//
+// In the review image the whole photo is pixelated, then only the faces the server matched are drawn back clear. A face the
 // detector missed is pixelated too. Canvas export carries no EXIF or location.
 
 // Tried in order until the JPEG fits the server's size limit.
@@ -12,7 +15,7 @@ const JPEG_QUALITIES = [0.85, 0.7, 0.55];
 
 const toJpeg = (canvas, quality) => new Promise((resolve, reject) => {
   canvas.toBlob(
-    (blob) => (blob ? resolve(blob) : reject(new Error("Class scan: the review image couldn't be made."))),
+    (blob) => (blob ? resolve(blob) : reject(new Error("The photo couldn't be made."))),
     "image/jpeg",
     quality,
   );
@@ -23,7 +26,7 @@ async function jpegUnder(canvas, maxBytes) {
     const blob = await toJpeg(canvas, quality);
     if (blob.size <= maxBytes) return blob;
   }
-  throw new Error("Class scan: the review image is too big to save.");
+  throw new Error("The photo is too big to save.");
 }
 
 // The photo shrunk to one pixel per block (about `block` photo pixels each way, so the blocks tile the
@@ -67,6 +70,23 @@ export async function buildReviewImage(photo, faces, matches) {
       );
     }
     return await jpegUnder(out, MAX_REVIEW_BYTES);
+  } finally {
+    clearPhoto(out);
+  }
+}
+
+// The JPEG kept with a class mood: the whole photo as it is, at most MAX_MOOD_PHOTO_SIDE on its longest side
+// and MAX_MOOD_PHOTO_BYTES in size. Nothing is drawn on it.
+export async function buildMoodImage(photo) {
+  const scale = scaleToFit(photo.width, photo.height, MAX_MOOD_PHOTO_SIDE);
+  const out = document.createElement("canvas");
+  try {
+    out.width = Math.round(photo.width * scale);
+    out.height = Math.round(photo.height * scale);
+    const context = out.getContext("2d");
+    context.imageSmoothingQuality = "high";
+    context.drawImage(photo, 0, 0, out.width, out.height);
+    return await jpegUnder(out, MAX_MOOD_PHOTO_BYTES);
   } finally {
     clearPhoto(out);
   }

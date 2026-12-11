@@ -136,6 +136,9 @@ export const saveScan = async (req, res) => {
         });
         // Someone withdrew, or the class was deleted, while this was saving.
         if (!(await facultyClassModel.exists({ _id: found._id })) || !(await everyoneStillIn(found._id, match.matches))) {
+            // A class deletion may have read the scan before its photo and results were on it.
+            if (scan.photo) await removeFiles({ _id: scan.photo });
+            await classScanResultModel.deleteMany({ scan: scan._id });
             await deleteScans({ _id: scan._id });
             await forgetToken();
             return scanAgain(res, CHOICE_CHANGED);
