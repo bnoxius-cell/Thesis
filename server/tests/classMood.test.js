@@ -104,11 +104,11 @@ describe('saving a class mood', () => {
         expect(res.body.mood.note).toBe('');
     });
 
-    test('needs 10 readable faces and takes at most 100', async () => {
+    test('needs one readable face and takes at most 100', async () => {
         const { teacher, cls } = await setUp();
-        const few = await save(teacher, cls.id, { counts: { relaxed: 3, neutral: 3, tense: 3, unsure: 30 } });
+        const few = await save(teacher, cls.id, { counts: { relaxed: 0, neutral: 0, tense: 0, unsure: 30 } });
         expect(few.status).toBe(400);
-        expect(few.body.message).toBe('Too few faces could be read to keep a result.');
+        expect(few.body.message).toBe('No face could be read well enough to keep a result.');
         expect((await save(teacher, cls.id, { counts: { relaxed: 50, neutral: 30, tense: 20, unsure: 1 } })).status).toBe(400);
         expect(await classMoodModel.countDocuments()).toBe(0);
 

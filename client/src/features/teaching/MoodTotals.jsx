@@ -1,5 +1,6 @@
 import { BANDS } from "@/shared/lib/classScanWords";
 import { moodLine, MOOD_DISCLAIMER } from "./copy";
+import { moodSummary } from "./engine/moodBands";
 import "./teaching.css";
 
 // The four bands as shares of one bar. Decorative: the counts are always written out next to it.
@@ -26,7 +27,8 @@ export default function MoodTotals({ counts }) {
   const faces = BANDS.reduce((sum, { key }) => sum + counts[key], 0);
   return (
     <>
-      <p className="classroom-item__title">{faces} faces read</p>
+      <p className="classroom-item__title">{moodSummary(counts)}</p>
+      <p className="classroom-meta">{faces === 1 ? "1 face" : `${faces} faces`} found</p>
       <MoodBar counts={counts} />
       <ul className="teach-totals">
         {BANDS.map(({ key, label }) => (

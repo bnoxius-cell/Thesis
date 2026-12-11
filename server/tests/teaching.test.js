@@ -169,8 +169,8 @@ describe('runMood', () => {
         expectPhotoDropped(mood);
     });
 
-    it('gives no counts under 10 readable faces, whatever the total', async () => {
-        const mood = moodSetup({ readable: 9, unsure: 30 });
+    it('gives no counts when no face is readable, whatever the total', async () => {
+        const mood = moodSetup({ readable: 0, unsure: 30 });
         expect(await mood.run()).toEqual({ failure: { kind: 'tooFew' } });
         expectPhotoDropped(mood);
     });
