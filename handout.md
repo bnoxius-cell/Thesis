@@ -1,6 +1,9 @@
 # Session handout
 
 
+## LATEST (2026-12-11, webcam Take photo SHIPPED; read this first)
+- `production` = 55c67b7: face check slow-device fix (teammate says it works on mobile; PC result not reported) and Take photo opens the webcam on computers (class mood and scan). Webcam capture not tried on a real camera.
+
 ## LATEST (2026-12-11, face check slow-device fix SHIPPED; read this first)
 - `production` = e43c160: no early "too slow" cut-off (needs 3 frames, up to 60 s); below 4 reads a second the score ignores blinks (blink rate still recorded, reads low). Waiting on the owner's PC test.
 - If it still fails: show the measured reads per second on the failure screen before tuning more.
