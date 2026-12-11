@@ -6,9 +6,14 @@ import { SMILE_MIN, isSmiling, tallySession } from '@/features/teaching/engine/m
 import { deviceLabel, isSafari } from '@/features/teaching/session/deviceLabel';
 import * as rules from '@/features/teaching/session/sessionRules';
 import {
-    bucketSeconds, pooledCounts, sessionSummary, timeline,
-} from '@/features/teaching/session/sessionReport';
+    CHANGE_MINUTES, bucketSeconds, pooledCounts, recentChange, sessionSummary, timeline,
+} from '@/features/teaching/session/sessionMaths';
+import {
+    SESSION_FAILURES, agoLine, changeLine, clockText, inViewLine, liveCounts, liveVerdict, roomLine,
+} from '@/features/teaching/session/sessionCopy';
+import { READING_OPTIONS, lastReadingLine } from '@/features/teaching/copy';
 import { takeSample } from '@/features/teaching/session/takeSample';
+import * as report from '@/features/teaching/session/sessionReportCopy';
 import * as videoStore from '@/features/teaching/session/videoStore';
 import { ENGINE_VERSION_PATTERN } from '../utils/classMood.js';
 import * as server from '../utils/classSession.js';
@@ -28,8 +33,10 @@ describe('session rules', () => {
     });
 
     it('picks the best format the browser can record', () => {
-        expect(rules.pickMimeType(() => true)).toBe('video/mp4;codecs=avc1');
-        expect(rules.pickMimeType((type) => type.startsWith('video/webm'))).toBe('video/webm;codecs=vp9');
+        expect(rules.pickMimeType(() => true)).toBe('video/webm;codecs=vp8');
+        expect(rules.pickMimeType((type) => type !== 'video/webm;codecs=vp8')).toBe('video/webm;codecs=vp9');
+        // Safari: MP4 only.
+        expect(rules.pickMimeType((type) => type.startsWith('video/mp4'))).toBe('video/mp4;codecs=avc1');
         expect(rules.pickMimeType((type) => type === 'video/mp4')).toBe('video/mp4');
         expect(rules.pickMimeType(() => false)).toBeNull();
     });
@@ -284,5 +291,176 @@ describe('video store with no database', () => {
     it('says it does not know how much room there is', async () => {
         expect(await videoStore.storageRoom()).toEqual({ free: null, persisted: false });
         expect(await videoStore.askPersist()).toBe(false);
+    });
+});
+
+// Batch C1: the chooser's third option, the class card line, and the live panel's words and maths.
+describe('reading chooser', () => {
+    it('offers a class session, closed for a while after a class scan', () => {
+        expect(READING_OPTIONS.map((option) => option.path)).toEqual(['mood', 'scan', 'session']);
+        const session = READING_OPTIONS.find((option) => option.path === 'session');
+        expect(session).toMatchObject({ title: 'Class session (recording)', blockedBy: 'lastScanAt', after: 'class scan' });
+    });
+
+    it('names whichever reading was last', () => {
+        const at = (day) => `2026-12-${String(day).padStart(2, '0')}T04:00:00Z`;
+        expect(lastReadingLine({ lastMoodAt: null, lastScanAt: null, lastSessionAt: null })).toBe('No readings yet');
+        expect(lastReadingLine({ lastMoodAt: at(9), lastScanAt: at(8), lastSessionAt: at(10) })).toBe('Last class session Dec 10');
+        expect(lastReadingLine({ lastMoodAt: at(11), lastScanAt: at(8), lastSessionAt: at(10) })).toBe('Last class mood Dec 11');
+        expect(lastReadingLine({ lastMoodAt: at(9), lastScanAt: at(11), lastSessionAt: at(10) })).toBe('Last class scan Dec 11');
+        // A finished session moves lastMoodAt to its end too.
+        expect(lastReadingLine({ lastMoodAt: at(10), lastScanAt: null, lastSessionAt: at(10) })).toBe('Last class session Dec 10');
+        expect(lastReadingLine({ lastMoodAt: at(10), lastScanAt: at(10) })).toBe('Last class scan Dec 10');
+    });
+});
+
+describe('recording words', () => {
+    it('says how much video fits', () => {
+        expect(roomLine(null)).toBe('About 340 MB an hour. Use your own device.');
+        expect(roomLine(45)).toBe('About 340 MB an hour. Room for about 45 minutes here. Use your own device.');
+        expect(roomLine(119)).toBe('About 340 MB an hour. Room for about 1 hour here. Use your own device.');
+        expect(roomLine(400)).toBe('About 340 MB an hour. Room for about 6 hours here. Use your own device.');
+    });
+
+    it('shows recorded time like a clock', () => {
+        expect(clockText(0)).toBe('0:00');
+        expect(clockText(768.9)).toBe('12:48');
+        expect(clockText(3725)).toBe('1:02:05');
+    });
+
+    it('has a title, body or server message, and button for every failure', () => {
+        Object.entries(SESSION_FAILURES).forEach(([kind, [title, body, button]]) => {
+            expect(title, kind).toBeTruthy();
+            expect(button, kind).toBeTruthy();
+            if (!['gap', 'already'].includes(kind)) expect(body, kind).toBeTruthy();
+        });
+    });
+});
+
+describe('live mood panel', () => {
+    it('gives a verdict only when a face was read', () => {
+        expect(liveVerdict(sample(0, 14, 1, 1, 0))).toEqual({ emoji: '😌', text: 'Most faces looked relaxed' });
+        expect(liveVerdict(sample(0, 1, 1, 5))).toEqual({ emoji: '😟', text: 'Most faces looked tense' });
+        expect(liveVerdict(sample(0, 2, 2, 2))).toEqual({ emoji: '🔀', text: 'Faces looked mixed' });
+        expect(liveVerdict(sample(0, 0, 1, 0, 3))).toEqual({ emoji: '😐', text: 'The one face read looked neutral' });
+        expect(liveVerdict(sample(0, 0, 0, 0, 3))).toEqual({ emoji: '❔', text: 'No face could be read' });
+        expect(liveVerdict(sample(0))).toEqual({ emoji: '❔', text: 'No faces in view' });
+    });
+
+    it('counts faces, never students, and never says stressed', () => {
+        const counts = sample(0, 14, 1, 1, 2, 3);
+        expect(liveCounts(counts).map(({ emoji, text }) => `${emoji} ${text}`))
+            .toEqual(['😌 14 relaxed', '😐 1 neutral', '😟 1 tense', '🙂 3 smiling', "❔ 2 couldn't tell"]);
+        expect(inViewLine(counts)).toBe('18 faces in view, 16 read.');
+        const words = [liveVerdict(counts).text, inViewLine(counts), ...liveCounts(counts).map(({ text }) => text)].join(' ');
+        expect(words).not.toMatch(/student|stress/i);
+    });
+
+    it('says how long ago the reading was', () => {
+        expect(agoLine(3)).toBe('Read just now');
+        expect(agoLine(12)).toBe('Read 12 seconds ago');
+        expect(agoLine(60)).toBe('Read 1 minute ago');
+        expect(agoLine(150)).toBe('Read 2 minutes ago');
+    });
+
+    // Readings every 15 s from t = 0 to 360: the 4 minutes before the last minute, then the last minute.
+    const readings = (early, late) => Array.from({ length: 25 }, (_, i) => sample(i * 15, ...(i * 15 > 300 ? late : early)));
+
+    it('compares the last minute with about five minutes earlier', () => {
+        expect(CHANGE_MINUTES).toBe(5);
+        expect(recentChange(readings([8, 0, 2], [5, 0, 5]))).toEqual({ band: 'tense', direction: 'more' });
+        expect(recentChange(readings([5, 0, 5], [8, 0, 2]))).toEqual({ band: 'tense', direction: 'less' });
+        expect(recentChange(readings([8, 2, 0], [5, 5, 0]))).toEqual({ band: 'relaxed', direction: 'less' });
+        expect(recentChange(readings([8, 0, 2], [7, 0, 3]))).toEqual({ band: null });
+    });
+
+    it('counts a 15 point move and not less', () => {
+        expect(recentChange(readings([17, 0, 3], [14, 0, 6]))).toEqual({ band: 'tense', direction: 'more' });
+        expect(recentChange(readings([17, 0, 3], [15, 0, 5]))).toEqual({ band: null });
+    });
+
+    it('waits until both stretches have enough readings with a face read', () => {
+        expect(recentChange([])).toBeNull();
+        expect(recentChange(readings([8, 0, 2], [5, 0, 5]).slice(-10))).toBeNull();
+        const unread = readings([0, 0, 0, 3], [5, 0, 5]);
+        expect(recentChange(unread)).toBeNull();
+    });
+
+    it('writes the comparison as a line', () => {
+        expect(changeLine(null, 5)).toBeNull();
+        expect(changeLine({ band: null }, 5)).toBe('About the same as 5 minutes ago.');
+        expect(changeLine({ band: 'tense', direction: 'more' }, 5)).toBe('More faces looked tense than 5 minutes ago.');
+        expect(changeLine({ band: 'relaxed', direction: 'less' }, 5)).toBe('Fewer faces looked relaxed than 5 minutes ago.');
+    });
+});
+
+describe('report words', () => {
+    const startedAt = new Date(2026, 11, 11, 10, 5).toISOString();
+    const ended = (video) => ({
+        state: 'ended', startedAt, seconds: 5220, totals: { relaxed: 8, neutral: 1, tense: 1, unsure: 0, smiling: 2 }, video,
+    });
+
+    it.each([[10, 'under 1 min'], [3120, '52 min'], [5220, '1 h 27 min'], [7200, '2 h']])('%i seconds is %s', (seconds, text) => {
+        expect(report.durationText(seconds)).toBe(text);
+    });
+
+    it('names the pooled verdict', () => {
+        expect(report.sessionVerdict({ relaxed: 8, neutral: 1, tense: 1, unsure: 0 }).text).toBe('Mostly relaxed');
+        expect(report.sessionVerdict({ relaxed: 1, neutral: 1, tense: 1, unsure: 0 }).text).toBe('A mixed session');
+        expect(report.sessionVerdict({ relaxed: 0, neutral: 0, tense: 0, unsure: 4 }).text).toBe('No face could be read');
+    });
+
+    it('gives each tile its percent, or a dash when no face was read', () => {
+        expect(report.tileValues({ relaxed: 14, neutral: 7, tense: 4, unsure: 3, smiling: 5 })).toEqual([
+            { band: 'relaxed', value: '56%' }, { band: 'neutral', value: '28%' },
+            { band: 'tense', value: '16%' }, { band: 'smiling', value: '20%' },
+        ]);
+        const none = report.tileValues({ relaxed: 0, neutral: 0, tense: 0, unsure: 2, smiling: 0 });
+        expect(none.map((tile) => tile.value)).toEqual(['–', '–', '–', '–']);
+    });
+
+    it('writes only the lines that apply, with clock times from the start', () => {
+        const lines = report.summaryLines(sessionSummary(session(times(12, [5, 0, 5, 0, 0]))), startedAt);
+        expect(lines).toEqual([
+            'Most of the time, about 5 of 10 faces read looked tense.',
+            'At 10:05 AM, 5 of 10 faces read looked tense, the most this session.',
+            'At 10:05 AM, 5 of 10 faces read looked relaxed, the most this session.',
+            'Faces looked about the same from start to end.',
+            'Usually 10 faces in view.',
+            'Read 12 times, about every 15 seconds.',
+        ]);
+        expect(report.summaryLines(sessionSummary([]), startedAt)).toEqual([]);
+    });
+
+    it('says which way the faces changed, and when most could not be read', () => {
+        const samples = session([...times(3, [4, 0, 6, 12, 0]), ...times(6, [10, 0, 0, 12, 0]), ...times(3, [8, 0, 2, 12, 0])]);
+        const lines = report.summaryLines(sessionSummary(samples), startedAt);
+        expect(lines).toContain('Faces looked less tense toward the end (about 6 in 10 at the start, 2 in 10 at the end).');
+        expect(lines).toContain('Most faces couldn\'t be read. Put the camera closer to the class or add light.');
+    });
+
+    it('turns timeline points into chart points', () => {
+        const [point] = report.chartPoints([{ t: 60, value: null, read: 0, unsure: 3 }], startedAt);
+        expect(point).toMatchObject({ t: 60, value: null, title: '10:06 AM', label: '10:06', emptyText: 'No face read' });
+        expect(point.details).toEqual([{ label: 'Faces read', value: 0 }, { label: "Couldn't tell", value: 3 }]);
+    });
+
+    it('says on a class row where the video is', () => {
+        const onDevice = ended({ state: 'onDevice', device: 'Safari on iPhone' });
+        expect(report.sessionRow(onDevice, true).meta).toBe('Mostly relaxed · Video on this device');
+        expect(report.sessionRow(onDevice, false).meta).toBe('Mostly relaxed · Video on Safari on iPhone');
+        expect(report.sessionRow(ended({ state: 'deleted', device: 'x' }), false).meta).toBe('Mostly relaxed · No video');
+        expect(report.sessionRow({ ...onDevice, state: 'recording' }, false)).toEqual({
+            title: 'Recording now', meta: 'Started 10:05 AM on Safari on iPhone',
+        });
+    });
+
+    it('says what deleting a report does to the video', () => {
+        const onDevice = ended({ state: 'onDevice', device: 'Chrome on Windows' });
+        expect(report.deleteReportText(onDevice, true).body).toContain('The video is deleted too.');
+        expect(report.deleteReportText(onDevice, false).note).toContain('on Chrome on Windows is deleted the next time');
+        expect(report.deleteReportText(ended({ state: 'none' }), false)).toEqual({
+            body: "The counts and your note are deleted. This can't be undone.", note: null,
+        });
     });
 });

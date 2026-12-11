@@ -100,10 +100,14 @@ export const endRecording = (sessionId, { seconds }) => inStore([RECORDINGS], "r
   withRecording(store, sessionId, (row) => store(RECORDINGS).put({ ...row, seconds, complete: true }));
 });
 
+// The recording's row, or null (also where there is no database).
+export const getRecording = async (sessionId) =>
+  (await inStore([RECORDINGS], "readonly", (store) => store(RECORDINGS).get(sessionId), null)) ?? null;
+
 // { blob, mimeType, seconds }, or null when this browser has no video for the session. The chunks stay
 // on disk: a Blob of Blobs isn't read into memory.
 export async function getVideo(sessionId) {
-  const row = await inStore([RECORDINGS], "readonly", (store) => store(RECORDINGS).get(sessionId), null);
+  const row = await getRecording(sessionId);
   if (!row) return null;
   const chunks = await inStore([CHUNKS], "readonly", (store) => store(CHUNKS).getAll(keysOf(sessionId)), []);
   if (!chunks.length) return null;

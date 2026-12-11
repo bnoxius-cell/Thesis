@@ -35,6 +35,7 @@ export default function TrendChart({
   connectGaps = false,
   emptyText,
   format,
+  onPick,
 }) {
   const { square, dashed } = SERIES[tone];
   const top = max ?? niceMax(Math.max(0, ...points.map((point) => point.value ?? 0)));
@@ -50,6 +51,7 @@ export default function TrendChart({
       xLabels={xLabels}
       emptyText={emptyText}
       format={format}
+      onPick={onPick}
     >
       {({ box, active }) => {
         const coords = points.map((point, i) => (point.value == null

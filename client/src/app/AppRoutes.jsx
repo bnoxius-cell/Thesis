@@ -43,6 +43,8 @@ const ScanFlow = lazy(() => import("@/features/teaching/ScanFlow"));
 const ScanReport = lazy(() => import("@/features/teaching/ScanReport"));
 const MoodFlow = lazy(() => import("@/features/teaching/MoodFlow"));
 const MoodReading = lazy(() => import("@/features/teaching/MoodReading"));
+const SessionReport = lazy(() => import("@/features/teaching/session/SessionReport"));
+const SessionFlow = lazy(() => import("@/features/teaching/session/SessionFlow"));
 const SentReport = lazy(() => import("@/features/teaching/SentReport"));
 const FacultyAgreement = lazy(() => import("@/features/teaching/FacultyAgreement"));
 // Development-only specimen of the shared primitives, and face check, class scan and class mood numbers for tuning.
@@ -133,6 +135,7 @@ export default function AppRoutes() {
             <Route path="/teaching/:classId" element={<ClassPage />} />
             <Route path="/teaching/:classId/scans/:scanId" element={<ScanReport />} />
             <Route path="/teaching/:classId/moods/:moodId" element={<MoodReading />} />
+            <Route path="/teaching/:classId/sessions/:sessionId" element={<SessionReport />} />
             <Route path="/teaching/reports/:reportId" element={<SentReport />} />
           </Route>
         </Route>
@@ -147,6 +150,7 @@ export default function AppRoutes() {
           <Route element={<RequireFaculty />}>
             <Route path="/teaching/:classId/scan" element={<ScanFlow />} />
             <Route path="/teaching/:classId/mood" element={<MoodFlow />} />
+            <Route path="/teaching/:classId/session" element={<SessionFlow />} />
           </Route>
         </Route>
       </Route>

@@ -439,4 +439,224 @@
       align-items: flex-start;
     }
   }
+
+  /* ---- Class session recording (Figma 47-SE-1 to 47-SE-5) ---- */
+  .classroom-card.teach-session-card {
+    gap: var(--space-3);
+  }
+  .teach-session-points {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .teach-session-points li {
+    position: relative;
+    padding-left: 18px;
+    color: var(--text-primary);
+    font: 400 var(--text-md) / 24px var(--font-ui);
+    overflow-wrap: anywhere;
+  }
+  .teach-session-points li::before {
+    content: "";
+    position: absolute;
+    top: 8px;
+    left: 0;
+    width: 8px;
+    height: 8px;
+    border-radius: var(--radius-pill);
+    background: var(--accent);
+  }
+  .teach-session-title {
+    margin: 0;
+    color: var(--text-primary);
+    font: 600 var(--text-lg) / 26px var(--font-ui);
+    overflow-wrap: anywhere;
+  }
+  /* The recording sign: the one place red marks something other than an error (plan 47, section 10). */
+  .teach-rec {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    color: var(--text-primary);
+    font: 600 var(--text-xl) / 28px var(--font-ui);
+    font-variant-numeric: tabular-nums;
+  }
+  .teach-rec:focus {
+    outline: none;
+  }
+  .teach-rec__dot {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    border-radius: var(--radius-pill);
+    background: var(--danger);
+  }
+  .teach-rec__dot--paused {
+    background: var(--text-muted);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .teach-rec__dot:not(.teach-rec__dot--paused) {
+      animation: live-breathe 2s ease-in-out infinite;
+    }
+  }
+  .teach-session-preview {
+    position: relative;
+    height: 360px;
+    overflow: hidden;
+    border-radius: var(--radius-lg);
+    background: var(--surface-2);
+  }
+  .teach-session-preview video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .teach-session-preview__note {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    padding: var(--space-5);
+    background: var(--surface-2);
+    color: var(--text-secondary);
+    font: 400 var(--text-md) / 24px var(--font-ui);
+    text-align: center;
+  }
+  .teach-session-alert {
+    margin: 0;
+    padding: 20px;
+    border-radius: var(--radius-lg);
+    background: var(--watch-soft);
+    color: var(--text-primary);
+    font: 400 var(--text-sm) / 20px var(--font-ui);
+  }
+  /* The live mood panel: the latest reading as totals, under the preview. */
+  .teach-live__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  .teach-live__head .teach-verdict__eyebrow {
+    margin: 0;
+  }
+  .teach-live__verdict {
+    margin: 0;
+    color: var(--text-primary);
+    font: 600 var(--text-2xl) / 32px var(--font-ui);
+    overflow-wrap: anywhere;
+  }
+  .teach-live .teach-bar {
+    flex: none;
+    height: 10px;
+  }
+  .teach-live__counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--text-secondary);
+    font: 500 var(--text-sm) / 20px var(--font-ui);
+    font-variant-numeric: tabular-nums;
+  }
+  /* On a phone the live panel has to show under the preview without scrolling. */
+  @media (max-width: 720px) {
+    .teach-session-preview {
+      height: 200px;
+    }
+    .teach-live__verdict {
+      font-size: var(--text-xl);
+      line-height: 28px;
+    }
+  }
+
+  /* ---- Class session report (Figma 47-SE-6): one 720px column ---- */
+  .teach-report {
+    max-width: 720px;
+  }
+  .teach-report__note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-2);
+  }
+  .teach-report__note .classroom-text {
+    min-width: 0;
+  }
+  .teach-report__tiles {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .teach-report__tiles .stat-tile {
+    height: 100%;
+    padding: var(--space-3);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+  }
+  .teach-report__tiles .stat-tile__label {
+    font-size: var(--text-sm);
+    line-height: 20px;
+  }
+  .teach-report__tiles .stat-tile__value {
+    font-size: var(--text-2xl);
+    line-height: 32px;
+  }
+  .teach-report__tiles [data-band="relaxed"] .stat-tile__value {
+    color: var(--good);
+  }
+  .teach-report__tiles [data-band="neutral"] .stat-tile__value {
+    color: var(--text-secondary);
+  }
+  .teach-report__tiles [data-band="tense"] .stat-tile__value {
+    color: var(--watch);
+  }
+  .teach-report__tiles [data-band="smiling"] .stat-tile__value {
+    color: var(--accent);
+  }
+  .teach-report__chart {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+  .teach-advice.teach-report__honesty {
+    gap: var(--space-3);
+    padding: 20px;
+    border-radius: var(--radius-lg);
+  }
+  .teach-report__honesty p {
+    margin: 0;
+    font: 400 var(--text-sm) / 20px var(--font-ui);
+  }
+  .teach-report__video {
+    display: block;
+    width: 100%;
+    height: 300px;
+    border-radius: var(--radius-lg);
+    background: var(--surface-2);
+    object-fit: contain;
+  }
+  .teach-report__elsewhere {
+    display: block;
+    margin-top: var(--space-3);
+  }
+  @media (max-width: 720px) {
+    .teach-report__tiles {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .teach-report__video {
+      height: 170px;
+    }
+  }
 }

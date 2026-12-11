@@ -15,5 +15,9 @@ export default {
     { tag: "improved", text: "Our Privacy Policy and Terms now explain kept class mood photos. You'll be asked to accept them." },
     { tag: "fixed", text: "The face check now works on slower laptops and phones instead of stopping as too slow." },
     { tag: "fixed", text: "On a computer, Take photo for a class now opens your webcam instead of asking for a file." },
+    { tag: "new", text: "Teachers can record a class session to see how relaxed or tense faces looked over time. The video stays on their device." },
+    { tag: "new", text: "Before recording, your teacher confirms the class knows. You can ask to stay out of view, and that changes nothing for you." },
+    { tag: "new", text: "Your class page shows how many class sessions your teacher recorded." },
+    { tag: "improved", text: "Our Privacy Policy and Terms now explain class session recordings. You'll be asked to accept them." },
   ],
 };

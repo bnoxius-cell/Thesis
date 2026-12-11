@@ -18,6 +18,7 @@ const KEY_MOVES = {
 //   label       names the whole chart for a screen reader
 //   seriesLabel names `value`; `emptyText` stands in where it is null; `format` shows a number
 //   max         the top of the y axis; xLabels false is for the upper chart of two sharing an x-axis
+//   onPick      optional (index) => void, called on a click or tap on a slot, and Enter or Space on the active one
 //   children    ({ box, active }) => the SVG marks
 export default function ChartFrame({
   label,
@@ -29,6 +30,7 @@ export default function ChartFrame({
   xLabels = true,
   emptyText = "No data",
   format = String,
+  onPick,
   children,
 }) {
   const frame = useRef(null);
@@ -39,12 +41,21 @@ export default function ChartFrame({
   const valueText = (point) => (point.value == null ? point.emptyText ?? emptyText : format(point.value));
   const detailLabels = (points[0]?.details ?? []).map((detail) => detail.label);
 
+  const slotUnder = (event) => slotAt(event.clientX - frame.current.getBoundingClientRect().left, count, box);
   const pointAt = (event) => {
-    const slot = slotAt(event.clientX - frame.current.getBoundingClientRect().left, count, box);
+    const slot = slotUnder(event);
     setActive(slot < 0 ? null : slot);
+  };
+  const pick = (event) => {
+    const slot = slotUnder(event);
+    if (slot >= 0) onPick(slot);
   };
   const onKeyDown = (event) => {
     if (event.key === "Escape") return setActive(null);
+    if (onPick && active !== null && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      return onPick(active);
+    }
     const move = KEY_MOVES[event.key];
     if (!move || count === 0) return undefined;
     event.preventDefault();
@@ -67,6 +78,8 @@ export default function ChartFrame({
         onPointerMove={pointAt}
         onPointerDown={pointAt}
         onPointerLeave={() => setActive(null)}
+        onClick={onPick && pick}
+        data-pick={onPick ? "" : undefined}
         onKeyDown={onKeyDown}
         onFocus={(event) => event.target.matches(":focus-visible") && setActive(count - 1)}
         onBlur={() => setActive(null)}

@@ -7,16 +7,18 @@ import { moodVerdict, readableCount } from "./engine/moodBands.js";
 
 // The text a teacher accepts (frame 487:665). Keep the version equal to the server's
 // FACULTY_AGREEMENT_VERSION (a test checks it) and bump both when the points change.
-export const FACULTY_AGREEMENT_VERSION = "2026-12-11.2";
+export const FACULTY_AGREEMENT_VERSION = "2026-12-11.3";
 export const AGREEMENT_TITLE = "Before you use faculty tools";
 export const AGREEMENT_POINTS = [
-  "Use class mood and class scans only for your own classes, and only when everyone in the photo is 18 or older.",
+  "Use class mood, class sessions and class scans only for your own classes, and only when everyone in view is 18 or older.",
   "Before every class mood photo, tell the class what it is for and that the photo is kept for 30 days, and let anyone who does not want to be included step out of the shot. Students may also say no to class scans and to sending reports. Saying no must change nothing for them.",
-  "A result is an estimate from facial expression in one photo. It can be wrong, and it is not a stress level or a diagnosis.",
-  "Never try to work out one person's result from class mood, for example by comparing it with a class scan, by putting a class mood photo through a class scan or any other face tool, or by comparing photos of almost the same group. Never write students' names in class mood notes.",
+  "Before every class session recording, tell the class you're recording video and why, and let anyone who doesn't want to be recorded sit out of view. Keep StressCare on screen while you record; never record secretly.",
+  "A result is an estimate from facial expression in a photo or a recording. It can be wrong, and it is not a stress level or a diagnosis.",
+  "Never try to work out one person's result from class mood or from a class session, for example by comparing it with a class scan, by putting a class mood photo through a class scan or any other face tool, or by comparing photos of almost the same group. Never write students' names in class mood notes.",
   "Never use results for grades or discipline, or to single anyone out.",
   "Class mood photos are kept for 30 days and only you can open them. If a student asks for a photo to be removed, delete that reading. Do not keep or share your own copies of class photos or of anything a student sent you. If your phone saved a copy, delete it.",
   "Every time you open a class scan's results, a class photo or a sent report, it is logged.",
+  "Class session videos stay in the browser on the device you recorded with. Use your own device, don't copy, share or upload them, and delete them when you no longer need them or if a student asks.",
 ];
 
 // The server's limits (facultyClassModel.js, classScanModel.js).
@@ -157,7 +159,7 @@ export function unreadLine(counts) {
   return unsure > readable ? `${line}. Treat this as a rough picture.` : `${line}.`;
 }
 
-// The two ways to read a class, class mood first. `path` is under /teaching/:classId, `blockedBy` the
+// The ways to read a class, class mood first. `path` is under /teaching/:classId, `blockedBy` the
 // class's save time that closes this one for a while, `after` how the screen names it.
 export const READING_OPTIONS = [
   {
@@ -173,6 +175,13 @@ export const READING_OPTIONS = [
     body: "Results by name, only for students who switched scans on for this class. Everyone else is pixelated.",
     blockedBy: "lastMoodAt",
     after: "class mood",
+  },
+  {
+    path: "session",
+    title: "Class session (recording)",
+    body: "Record the class and see how faces looked over time, with no names. The video stays on this device. Tell the class first.",
+    blockedBy: "lastScanAt",
+    after: "class scan",
   },
 ];
 
@@ -193,9 +202,17 @@ export function gapNote(end, after, now = new Date()) {
   return `Available after ${when}, ${MODE_GAP_HOURS} hours after the last ${after}.`;
 }
 
+// The class's save times, by what the card calls them. A finished session also moves lastMoodAt to its end,
+// so a session comes first and wins the tie; a scan wins a tie with a mood.
+const LAST_READINGS = [
+  ["lastSessionAt", "Last class session"],
+  ["lastScanAt", "Last class scan"],
+  ["lastMoodAt", "Last class mood"],
+];
+
 // The line on a class card: whichever way the class was read last.
-export function lastReadingLine({ lastMoodAt, lastScanAt }) {
-  if (!lastMoodAt && !lastScanAt) return "No readings yet";
-  const moodIsLast = new Date(lastMoodAt ?? 0) > new Date(lastScanAt ?? 0);
-  return moodIsLast ? `Last class mood ${dayOf(lastMoodAt)}` : `Last class scan ${dayOf(lastScanAt)}`;
+export function lastReadingLine(row) {
+  const newest = LAST_READINGS.filter(([field]) => row[field])
+    .reduce((best, entry) => (best && new Date(row[best[0]]) >= new Date(row[entry[0]]) ? best : entry), null);
+  return newest ? `${newest[1]} ${dayOf(row[newest[0]])}` : "No readings yet";
 }

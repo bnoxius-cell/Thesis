@@ -26,6 +26,9 @@
     border-radius: var(--radius-md);
     touch-action: pan-y;
   }
+  .chart__frame[data-pick] {
+    cursor: pointer;
+  }
   .chart__svg {
     display: block;
   }

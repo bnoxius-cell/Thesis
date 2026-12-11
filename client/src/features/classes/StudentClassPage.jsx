@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
-import { Button, CardsSkeleton, ConfirmDialog, LoadError } from "@/shared/ui";
+import { Button, Card, CardsSkeleton, ConfirmDialog, LoadError } from "@/shared/ui";
 import Page from "@/app/shell/Page";
 import NotFound from "@/app/NotFound";
 import { leaveClass } from "@/shared/api/classes";
-import { LEAVE_EFFECT } from "./copy";
+import { LEAVE_EFFECT, sessionsNote } from "./copy";
 import OptInCard from "./OptInCard";
 import ResultsCard from "./ResultsCard";
 import { CLASSES_PATH } from "./paths";
@@ -79,6 +79,11 @@ export default function StudentClassPage() {
         {classes.status === "failed" && <LoadError message={classes.error} onRetry={classes.reload} />}
         {row && (
           <>
+            {row.sessions && (
+              <Card className="classroom-card">
+                <p className="classroom-text">{sessionsNote(row.sessions)}</p>
+              </Card>
+            )}
             <OptInCard row={row} onChanged={optInChanged} />
             <ResultsCard results={results} />
             <LeaveClass row={row} />
