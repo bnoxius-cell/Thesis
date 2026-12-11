@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { Card } from "@/shared/ui";
 import { TrendChart } from "@/shared/ui/charts";
-import { timeline } from "./sessionReport";
+import { timeline } from "./sessionMaths";
 import { TIMELINE_SERIES, chartPoints } from "./sessionReportCopy";
 
 const percent = (value) => `${value}%`;

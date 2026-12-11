@@ -4,7 +4,7 @@
 // reading is ever kept here: only the counts of each reading.
 import { detachCamera, stopCamera } from "../../facecheck/engine/camera.js";
 import { AWAY_MINUTES, FLUSH_SECONDS, LOW_ROOM_BYTES, MAX_SESSION_MINUTES, MIN_SAMPLE_GAP_SECONDS, SAMPLE_SECONDS } from "./sessionRules.js";
-import { CHANGE_KEEP_SECONDS } from "./sessionReport.js";
+import { CHANGE_KEEP_SECONDS } from "./sessionMaths.js";
 import { takeSample } from "./takeSample.js";
 import { createVideoWriter } from "./videoWriter.js";
 import { storageRoom } from "./videoStore.js";

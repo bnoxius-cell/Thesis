@@ -149,7 +149,7 @@ export function agoLine(seconds) {
   return `Read ${minutes === 1 ? "1 minute" : `${minutes} minutes`} ago`;
 }
 
-// sessionReport.js recentChange's answer as a line, or null when there isn't enough to compare yet.
+// sessionMaths.js recentChange's answer as a line, or null when there isn't enough to compare yet.
 export function changeLine(change, minutes) {
   if (!change) return null;
   const ago = `than ${minutes} minutes ago`;

@@ -9,7 +9,7 @@ import {
     addChunk, addPending, deleteVideo, dropPending, endRecording, storageRoom,
 } from '@/features/teaching/session/videoStore.js';
 import { createSampleQueue } from '@/features/teaching/session/sampleQueue.js';
-import { closeSession } from '@/features/teaching/session/closeSession.js';
+import { closeSession, onSessionClosed } from '@/features/teaching/session/closeSession.js';
 import { createSessionRecorder } from '@/features/teaching/session/sessionRecorder.js';
 import { SESSION_FAILURES, nothingReadMessage } from '@/features/teaching/session/sessionCopy.js';
 import { AWAY_MINUTES, MAX_BATCH } from '@/features/teaching/session/sessionRules.js';
@@ -103,6 +103,18 @@ describe('sample queue', () => {
 describe('closing a session', () => {
     const queue = (answer) => ({ drain: vi.fn().mockResolvedValue(answer) });
     const close = (answer, seconds) => closeSession({ classId: 'c', sessionId: 's', queue: queue(answer), seconds });
+
+    it('tells listeners once a session has ended, not when it failed', async () => {
+        const listener = vi.fn();
+        const stop = onSessionClosed(listener);
+        await close('failed');
+        expect(listener).not.toHaveBeenCalled();
+        await close('gone');
+        expect(listener).toHaveBeenCalledTimes(1);
+        stop();
+        await close('gone');
+        expect(listener).toHaveBeenCalledTimes(1);
+    });
 
     it('changes nothing when the last readings could not be sent', async () => {
         expect(await close('failed')).toBe('failed');

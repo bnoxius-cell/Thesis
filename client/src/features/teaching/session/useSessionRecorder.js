@@ -50,7 +50,7 @@ async function checkRoom() {
 //   startError   a refused start the teacher can try again, shown on "ready"
 //   seconds      recorded time, pauses left out
 //   recent       the counts of the last few minutes' readings ({ t, relaxed, neutral, tense, unsure,
-//                smiling }, oldest first; sessionReport.js CHANGE_KEEP_SECONDS), empty before the first
+//                smiling }, oldest first; sessionMaths.js CHANGE_KEEP_SECONDS), empty before the first
 //   videoNote    { stoppedAt } when the video stopped for room, { notKept: true } when it couldn't be kept
 //   failure      { kind, message? } in "failed" (sessionCopy.js SESSION_FAILURES)
 //   sessionId    once the server has the session

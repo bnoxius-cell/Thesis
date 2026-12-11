@@ -24,12 +24,13 @@ export const CHUNK_MS = 5000;
 export const MIN_ROOM_MINUTES = 30;
 // With less than this left while recording, the video stops and the readings go on.
 export const LOW_ROOM_BYTES = 50 * 1024 * 1024;
-// Video formats to record in, best first.
+// Video formats to record in, best first. WebM leads because Chrome hands over MP4 about 14 s late, so a tab
+// closed early would keep an empty video; Safari has only MP4.
 export const MIME_TYPES = Object.freeze([
-  "video/mp4;codecs=avc1",
-  "video/webm;codecs=vp9",
   "video/webm;codecs=vp8",
+  "video/webm;codecs=vp9",
   "video/webm",
+  "video/mp4;codecs=avc1",
   "video/mp4",
 ]);
 

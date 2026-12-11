@@ -12,7 +12,7 @@ import {
   START_LABEL, START_WITHOUT_VIDEO_LABEL, STARTING_LINE, STOP_CONFIRM, VIDEO_NOT_KEPT, VIDEO_STAYS, agoLine, changeLine,
   clockText, failureHeading, inViewLine, liveCounts, liveVerdict, roomLine, videoStoppedLine,
 } from "./sessionCopy";
-import { CHANGE_MINUTES, recentChange } from "./sessionReport";
+import { CHANGE_MINUTES, recentChange } from "./sessionMaths";
 import { SESSION_NOTE_MAX } from "./sessionRules";
 import useSessionRecorder from "./useSessionRecorder";
 import "@/shared/ui/classroom.css";

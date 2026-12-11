@@ -12,10 +12,10 @@ import SessionVideo from "./SessionVideo";
 import { forgetRecorded } from "./recordedHere";
 import { deleteLocalSession } from "./sessionCleanup";
 import { NOTE_HINT, NOTE_LABEL, SESSION_BANDS } from "./sessionCopy";
-import { pooledCounts, sessionSummary } from "./sessionReport";
+import { sessionSummary } from "./sessionMaths";
 import {
-  DELETE_VIDEO, HONESTY_TEXT, HONESTY_TITLE, STILL_RECORDING, TILE_BANDS, deleteReportText, reportTimes, reportTitle,
-  sessionVerdict, summaryLines, unreadLine,
+  DELETE_VIDEO, HONESTY_TEXT, HONESTY_TITLE, STILL_RECORDING, deleteReportText, reportTimes, reportTitle,
+  sessionVerdict, summaryLines, tileValues, unreadLine,
 } from "./sessionReportCopy";
 import { SESSION_NOTE_MAX } from "./sessionRules";
 import useSessionVideo from "./useSessionVideo";
@@ -75,9 +75,8 @@ function Note({ classId, session, onSaved }) {
 }
 
 function Overall({ totals }) {
-  const { read, shares, smilingPercent, unsure } = pooledCounts(totals);
+  const { unsure } = totals;
   const verdict = sessionVerdict(totals);
-  const percents = { ...shares, smiling: smilingPercent };
   return (
     <Card as="section" className="classroom-card teach-session-card">
       <h2 className="teach-verdict__eyebrow">Overall</h2>
@@ -85,13 +84,13 @@ function Overall({ totals }) {
         <span aria-hidden="true">{verdict.emoji}</span> {verdict.text}
       </p>
       <div className="teach-report__tiles">
-        {TILE_BANDS.map((band) => {
+        {tileValues(totals).map(({ band, value }) => {
           const [emoji, word] = SESSION_BANDS[band];
           return (
             <div key={band} data-band={band}>
               <StatTile
                 label={<><span aria-hidden="true">{emoji}</span> {word}</>}
-                value={read ? `${percents[band]}%` : "–"}
+                value={value}
               />
             </div>
           );

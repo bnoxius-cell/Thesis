@@ -7,7 +7,7 @@ import { deviceLabel, isSafari } from '@/features/teaching/session/deviceLabel';
 import * as rules from '@/features/teaching/session/sessionRules';
 import {
     CHANGE_MINUTES, bucketSeconds, pooledCounts, recentChange, sessionSummary, timeline,
-} from '@/features/teaching/session/sessionReport';
+} from '@/features/teaching/session/sessionMaths';
 import {
     SESSION_FAILURES, agoLine, changeLine, clockText, inViewLine, liveCounts, liveVerdict, roomLine,
 } from '@/features/teaching/session/sessionCopy';
@@ -33,8 +33,10 @@ describe('session rules', () => {
     });
 
     it('picks the best format the browser can record', () => {
-        expect(rules.pickMimeType(() => true)).toBe('video/mp4;codecs=avc1');
-        expect(rules.pickMimeType((type) => type.startsWith('video/webm'))).toBe('video/webm;codecs=vp9');
+        expect(rules.pickMimeType(() => true)).toBe('video/webm;codecs=vp8');
+        expect(rules.pickMimeType((type) => type !== 'video/webm;codecs=vp8')).toBe('video/webm;codecs=vp9');
+        // Safari: MP4 only.
+        expect(rules.pickMimeType((type) => type.startsWith('video/mp4'))).toBe('video/mp4;codecs=avc1');
         expect(rules.pickMimeType((type) => type === 'video/mp4')).toBe('video/mp4');
         expect(rules.pickMimeType(() => false)).toBeNull();
     });
@@ -406,6 +408,15 @@ describe('report words', () => {
         expect(report.sessionVerdict({ relaxed: 8, neutral: 1, tense: 1, unsure: 0 }).text).toBe('Mostly relaxed');
         expect(report.sessionVerdict({ relaxed: 1, neutral: 1, tense: 1, unsure: 0 }).text).toBe('A mixed session');
         expect(report.sessionVerdict({ relaxed: 0, neutral: 0, tense: 0, unsure: 4 }).text).toBe('No face could be read');
+    });
+
+    it('gives each tile its percent, or a dash when no face was read', () => {
+        expect(report.tileValues({ relaxed: 14, neutral: 7, tense: 4, unsure: 3, smiling: 5 })).toEqual([
+            { band: 'relaxed', value: '56%' }, { band: 'neutral', value: '28%' },
+            { band: 'tense', value: '16%' }, { band: 'smiling', value: '20%' },
+        ]);
+        const none = report.tileValues({ relaxed: 0, neutral: 0, tense: 0, unsure: 2, smiling: 0 });
+        expect(none.map((tile) => tile.value)).toEqual(['–', '–', '–', '–']);
     });
 
     it('writes only the lines that apply, with clock times from the start', () => {

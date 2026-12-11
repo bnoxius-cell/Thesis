@@ -5,6 +5,7 @@ import { dateTimeOf, timeOf } from "../../../shared/lib/dates.js";
 import { facesText } from "../copy.js";
 import { moodVerdict } from "../engine/moodBands.js";
 import { SESSION_BANDS } from "./sessionCopy.js";
+import { pooledCounts } from "./sessionMaths.js";
 
 export const HONESTY_TITLE = "What this can and can't tell";
 export const HONESTY_TEXT = "An estimate from facial expression only. It can be wrong and isn't a stress level or a diagnosis. Relaxed means no sign of tension was seen, not that someone felt calm. Smiling is a smile, not happiness. Each reading counts the faces in view at that moment, so the same person is counted many times. Use it to decide whether to check in with the class, never to grade or single anyone out.";
@@ -44,13 +45,21 @@ export const unreadLine = (count) => (count === 1 ? "1 reading couldn't be read"
 
 export const TILE_BANDS = ["relaxed", "neutral", "tense", "smiling"];
 
+// The tiles' values as [{ band, value }] in TILE_BANDS order; a dash when no face was read.
+export function tileValues(totals) {
+  const { shares, smilingPercent } = pooledCounts(totals);
+  const percents = Object.fromEntries(shares.map(({ band, percent }) => [band, percent]));
+  percents.smiling = smilingPercent;
+  return TILE_BANDS.map((band) => ({ band, value: percents[band] == null ? "–" : `${percents[band]}%` }));
+}
+
 export const TIMELINE_SERIES = [
   { key: "relaxed", label: "Looked relaxed (%)", tone: "good", height: 96 },
   { key: "tense", label: "Looked tense (%)", tone: "accent", height: 96 },
   { key: "smiling", label: "Smiling (%)", tone: "violet", height: 80 },
 ];
 
-// sessionReport.js timeline() points as chart points: clock times from the start of the recording.
+// sessionMaths.js timeline() points as chart points: clock times from the start of the recording.
 export function chartPoints(series, startedAt) {
   const start = new Date(startedAt).getTime();
   return series.map(({ t, value, read, unsure }) => {
@@ -86,7 +95,7 @@ function unreadShareLine(unread) {
   return `${share} couldn't be read. Put the camera closer to the class or add light.`;
 }
 
-// "What stood out": sessionReport.js sessionSummary() as the lines that apply, in order.
+// "What stood out": sessionMaths.js sessionSummary() as the lines that apply, in order.
 export function summaryLines(summary, startedAt) {
   const start = new Date(startedAt).getTime();
   const at = (t) => timeOf(start + t * 1000);
