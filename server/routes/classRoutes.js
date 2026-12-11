@@ -11,9 +11,11 @@ import {
 import {
     saveScan, listScans, getScan, getScanPhotoLink, removeScan, listMyResults,
 } from '../controllers/classScanReportController.js';
-import { saveMood, listMoods, getMood, removeMood } from '../controllers/classMoodController.js';
+import {
+    saveMood, listMoods, getMood, getMoodPhotoLink, removeMood,
+} from '../controllers/classMoodController.js';
 import { listReceived, getReceived } from '../controllers/faceReportController.js';
-import { classScanUpload } from '../utils/classScanUpload.js';
+import { classMoodUpload, classScanUpload } from '../utils/classScanUpload.js';
 
 // Faculty classes (plan 44). Teacher routes live on their own router behind requireFaculty, so a new one
 // can't forget the check; only accepting the agreement skips the agreement part of it.
@@ -31,9 +33,10 @@ teachingRouter.get('/:id/scans', listScans);
 teachingRouter.get('/:id/scans/:scanId', getScan);
 teachingRouter.post('/:id/scans/:scanId/photo-link', getScanPhotoLink);
 teachingRouter.delete('/:id/scans/:scanId', removeScan);
-teachingRouter.post('/:id/moods', saveMood);
+teachingRouter.post('/:id/moods', ...classMoodUpload, saveMood);
 teachingRouter.get('/:id/moods', listMoods);
 teachingRouter.get('/:id/moods/:moodId', getMood);
+teachingRouter.post('/:id/moods/:moodId/photo-link', getMoodPhotoLink);
 teachingRouter.delete('/:id/moods/:moodId', removeMood);
 
 // Face check reports students sent this teacher.

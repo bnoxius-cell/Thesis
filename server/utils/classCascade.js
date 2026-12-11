@@ -28,6 +28,16 @@ const deletePhotos = async (model, filter, now = new Date()) => {
 // The review photos of the scans matching `filter`.
 export const deleteScanPhotos = (filter, now) => deletePhotos(classScanModel, filter, now);
 
+// The photos of the class moods matching `filter`; the totals stay.
+export const deleteMoodPhotos = (filter, now) => deletePhotos(classMoodModel, filter, now);
+
+// Class moods matching `filter` with their photos. Answers how many went.
+export const deleteMoods = async (filter) => {
+    await deleteMoodPhotos(filter);
+    const { deletedCount } = await classMoodModel.deleteMany(filter);
+    return deletedCount;
+};
+
 // Scans matching `filter` with their photos and results. Access log rows stay.
 export const deleteScans = async (filter) => {
     const ids = (await classScanModel.find(filter).select('_id').lean()).map(({ _id }) => _id);
@@ -110,7 +120,7 @@ export const deleteClasses = async (filter) => {
     const ids = classes.map(({ _id }) => _id);
     const { deletedCount } = await facultyClassModel.deleteMany({ _id: { $in: ids } });
     await forgetClassScans(ids);
-    await classMoodModel.deleteMany({ class: { $in: ids } });
+    await deleteMoods({ class: { $in: ids } });
     const members = await classMemberModel.find({ class: { $in: ids } }).select('class student').lean();
     await classMemberModel.deleteMany({ class: { $in: ids } });
     await forgetReportsOutsideClasses(teacherPairs(members, classes));

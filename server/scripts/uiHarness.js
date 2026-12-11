@@ -17,6 +17,7 @@ import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { startFakeGemini } from '../tests/helpers/fakeGemini.js';
 import { REVIEWER, TARGETED, isTargetedPrompt } from '../tests/helpers/reviewerAnswers.js';
+import { makeJpeg } from '../tests/helpers/fileFixtures.js';
 
 process.env.JWT_SECRET = 'ui-harness-secret';
 process.env.CLIENT_URL = 'http://localhost:5174';
@@ -74,9 +75,13 @@ const login = async (email) => {
         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: 'Password123' }),
     });
     const cookie = res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+    // A FormData body goes as multipart; anything else as JSON.
     return async (path, method = 'GET', body) => {
+        const form = body instanceof FormData;
         const r = await fetch(`${base}${path}`, {
-            method, headers: { 'content-type': 'application/json', cookie }, body: body ? JSON.stringify(body) : undefined,
+            method,
+            headers: form ? { cookie } : { 'content-type': 'application/json', cookie },
+            body: form || !body ? body : JSON.stringify(body),
         });
         return r.json();
     };
@@ -256,7 +261,9 @@ for (let weeksBack = 1; weeksBack <= 10; weeksBack++) {
     }
 }
 
-// A class the teacher runs, with two students in it and three class mood readings.
+// A class the teacher runs, with two students in it and three class mood readings. Their photos are a
+// JPEG header with no picture in it, so the viewer shows a broken image; a reading taken in the app has a
+// real one.
 const teacherApi = await login('teacher@student.fatima.edu.ph');
 const { class: it301 } = await teacherApi('/api/classes/teaching', 'POST', { name: 'IT 301', section: 'BSIT 3-1' });
 for (const studentApi of [joseApi, liaApi]) await studentApi('/api/classes/join', 'POST', { code: it301.joinCode });
@@ -266,9 +273,12 @@ const moodReadings = [
     ['after', '', { relaxed: 18, neutral: 9, tense: 2, unsure: 1 }],
 ];
 for (const [moment, note, counts] of moodReadings) {
-    const saved = await teacherApi(`/api/classes/teaching/${it301.id}/moods`, 'POST', {
+    const form = new FormData();
+    form.append('reading', JSON.stringify({
         noticeConfirmed: true, noticeVersion: MOOD_NOTICE_VERSION, moment, note, counts, engineVersion: 'harness',
-    });
+    }));
+    form.append('photo', new Blob([makeJpeg(1600, 1200)], { type: 'image/jpeg' }), 'class-mood.jpg');
+    const saved = await teacherApi(`/api/classes/teaching/${it301.id}/moods`, 'POST', form);
     // Only a 201 answers with the reading.
     if (!saved.mood) throw new Error(`Seeding a class mood failed: ${saved.message}`);
 }

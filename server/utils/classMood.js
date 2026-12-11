@@ -10,6 +10,9 @@ export const MOOD_NOTICE_VERSION = '2026-12-11';
 // point to one person.
 export const MIN_READ_FACES = 1;
 export const MAX_MOOD_FACES = 100;
+// The plain class photo kept with a reading for PHOTO_DAYS (plan 46).
+export const MAX_MOOD_PHOTO_BYTES = 1024 * 1024;
+export const MAX_MOOD_PHOTO_SIDE = 1600;
 export const MOOD_BANDS = Object.freeze(['relaxed', 'neutral', 'tense', 'unsure']);
 // A class scan and a class mood of one class this close together could be subtracted from each other,
 // which would expose the students who said no to scans.

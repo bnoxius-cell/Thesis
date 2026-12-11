@@ -6,11 +6,13 @@ import mongoose from 'mongoose';
 const fileSchema = new mongoose.Schema({
     owner: { type: mongoose.Schema.Types.ObjectId, ref: 'user', required: true },
     // chat: a group's message. library: the student's own files (General, a subject or a folder), owner only.
-    // classScan: a class scan's review photo (plan 44), owned by the teacher who took it.
-    scope: { type: String, enum: ['chat', 'library', 'classScan'], required: true },
+    // classScan: a class scan's review photo (plan 44), classMood: a class mood's plain photo (plan 46), each
+    // owned by the teacher who took it.
+    scope: { type: String, enum: ['chat', 'library', 'classScan', 'classMood'], required: true },
     group: { type: mongoose.Schema.Types.ObjectId, ref: 'group', default: null },
     message: { type: mongoose.Schema.Types.ObjectId, ref: 'groupMessage', default: null },
     scan: { type: mongoose.Schema.Types.ObjectId, ref: 'classScan', default: null },
+    mood: { type: mongoose.Schema.Types.ObjectId, ref: 'classMood', default: null },
     // A library file lives in one place: a subject, a folder, or neither (General).
     subject: { type: mongoose.Schema.Types.ObjectId, ref: 'subject', default: null },
     folder: { type: mongoose.Schema.Types.ObjectId, ref: 'fileFolder', default: null },

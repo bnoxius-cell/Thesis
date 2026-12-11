@@ -36,7 +36,7 @@ import sharedReportModel from '../models/sharedReportModel.js';
 import { PSSResponse, WHOResponse } from '../models/Survey.js';
 import { removeFiles } from './storedFiles.js';
 import {
-    deleteClasses, deleteScans, forgetStudentInScans, removeMemberships, unenrolStudent,
+    deleteClasses, deleteMoods, deleteScans, forgetStudentInScans, removeMemberships, unenrolStudent,
 } from './classCascade.js';
 
 // Every place a student's id is stored. `field` is the path to the id inside the model
@@ -87,9 +87,9 @@ export const USER_DATA = [
     // they took as a teacher, with results and photos.
     { model: classScanResultModel, field: 'student', how: 'delete', cleanup: ({ student }) => forgetStudentInScans(student) },
     { model: classScanModel, field: 'faculty', how: 'delete', cleanup: (filter) => deleteScans(filter) },
-    // Class mood totals they saved as a teacher. Totals name no student, so a student's deletion has
-    // nothing to forget there.
-    { model: classMoodModel, field: 'faculty', how: 'delete' },
+    // Class moods they saved as a teacher, with their photos. Nothing in them names a student, so a
+    // student's deletion has nothing to forget there.
+    { model: classMoodModel, field: 'faculty', how: 'delete', cleanup: (filter) => deleteMoods(filter) },
     // Face check reports they sent a teacher, and the ones sent to them as a teacher.
     { model: sharedReportModel, field: 'student', how: 'delete' },
     { model: sharedReportModel, field: 'faculty', how: 'delete' },

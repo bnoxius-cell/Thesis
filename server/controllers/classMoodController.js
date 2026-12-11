@@ -1,19 +1,27 @@
 import facultyClassModel from '../models/facultyClassModel.js';
 import classMoodModel, { MOOD_MOMENTS, MOOD_NOTE_MAX } from '../models/classMoodModel.js';
+import accessLogModel from '../models/accessLogModel.js';
 import {
     ENGINE_VERSION_PATTERN, MOOD_BANDS, MOOD_NOTICE_VERSION, moodCountsFrom, moodGapRefusal, totalCount,
 } from '../utils/classMood.js';
-import { hit } from '../utils/rateLimit.js';
+import { PHOTO_DAYS } from '../utils/classScan.js';
+import { deleteMoods } from '../utils/classCascade.js';
+import { photoKeptUntil, sendClassPhotoLink } from '../utils/classScanReports.js';
+import { filesAvailability } from '../utils/fileLimits.js';
+import { sendFileError } from '../utils/fileResponse.js';
+import { removeFiles, storeFile } from '../utils/storedFiles.js';
 import { isId, refusal, serverError } from '../utils/httpErrors.js';
 import { NO_CLASS, claimMode, fail, ownClass, textFrom } from './classController.js';
 
-// Anonymous class mood (plan 45). Teacher routes run behind requireFaculty and find readings only through
-// the teacher's own class. The server only gets totals: no photo, face or student. It can't check that a
-// photo was taken or the class told, so a reading is the teacher's own note, seen by nobody else.
+// Anonymous class mood (plans 45 and 46). Teacher routes run behind requireFaculty and find readings only
+// through the teacher's own class. The server gets the totals and the plain photo, which it keeps
+// PHOTO_DAYS; never a face, a per-face reading or a student. It can't check that the class was told or that
+// the totals match the photo, so a reading is the teacher's own note, seen by nobody else.
 
 const NO_READING = 'Reading not found.';
-const SAVE_RATE = { limit: 5, windowMs: 60 * 1000 };
+const RELOAD = 'Reload the page and take the photo again.';
 const LIST_LIMIT = 200;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 // The reading a teacher sent: { fields } or a refusal.
 const moodFieldsFrom = (body) => {
@@ -25,7 +33,7 @@ const moodFieldsFrom = (body) => {
     const note = textFrom(body.note, { label: 'note', max: MOOD_NOTE_MAX, required: false, allowEmpty: true });
     if (note.error) return refusal(note.error);
     if (typeof body.engineVersion !== 'string' || !ENGINE_VERSION_PATTERN.test(body.engineVersion)) {
-        return refusal('Reload the page and take the photo again.');
+        return refusal(RELOAD);
     }
     const checked = moodCountsFrom(body.counts);
     if (checked.error) return checked;
@@ -33,22 +41,58 @@ const moodFieldsFrom = (body) => {
     return { fields: { moment, note: note.value ?? '', counts: checked.counts, noticeVersion, engineVersion } };
 };
 
-const moodView = ({ _id, createdAt, moment, note, counts }) => ({
-    id: String(_id),
-    createdAt,
-    moment,
-    note,
-    counts: Object.fromEntries(MOOD_BANDS.map((band) => [band, counts[band]])),
-    total: totalCount(counts),
+// The upload's `reading` field is the JSON of the reading. Multer fields are strings, so nothing (least of
+// all noticeConfirmed) is taken from a field of its own.
+const readingFrom = (body) => {
+    try {
+        return moodFieldsFrom(JSON.parse(body?.reading));
+    } catch {
+        return refusal(RELOAD);
+    }
+};
+
+const moodView = (mood) => ({
+    id: String(mood._id),
+    createdAt: mood.createdAt,
+    moment: mood.moment,
+    note: mood.note,
+    counts: Object.fromEntries(MOOD_BANDS.map((band) => [band, mood.counts[band]])),
+    total: totalCount(mood.counts),
+    photoKeptUntil: photoKeptUntil(mood),
+    photoDeleted: Boolean(mood.photoDeletedAt),
 });
 
-// POST /api/classes/teaching/:id/moods { noticeConfirmed, noticeVersion, moment, note?, counts,
-// engineVersion }: keeps one reading's totals.
-export const saveMood = async (req, res) => {
-    if (!hit(`class-mood:${req.faculty._id}`, SAVE_RATE).ok) {
-        return fail(res, 429, 'Too many readings. Wait a minute and try again.');
+// The reading's row and its photo (unless files are off). If storing fails, what was already written is
+// taken back, so a failed save leaves nothing behind.
+const storeMood = async ({ teacherId, classId, fields, photo }) => {
+    const mood = await classMoodModel.create({ class: classId, faculty: teacherId, ...fields });
+    let file = null;
+    try {
+        if (filesAvailability().on) {
+            file = await storeFile({
+                ownerId: teacherId,
+                scope: 'classMood',
+                refs: { mood: mood._id },
+                file: { buffer: photo.buffer, name: 'class-mood.jpg', ext: 'jpg', mimeType: 'image/jpeg', width: photo.width, height: photo.height },
+                now: mood.createdAt,
+            });
+            mood.photo = file._id;
+            mood.photoExpiresAt = new Date(mood.createdAt.getTime() + PHOTO_DAYS * DAY_MS);
+            await mood.save();
+        }
+        return mood;
+    } catch (error) {
+        if (file) await removeFiles({ _id: file._id });
+        await deleteMoods({ _id: mood._id });
+        throw error;
     }
-    const { fields, error, status } = moodFieldsFrom(req.body);
+};
+
+// POST /api/classes/teaching/:id/moods (multipart: photo, the JPEG; reading, the JSON of { noticeConfirmed,
+// noticeVersion, moment, note?, counts, engineVersion }; see utils/classScanUpload.js): keeps one reading's
+// totals and its photo. A refused reading writes nothing.
+export const saveMood = async (req, res) => {
+    const { fields, error, status } = readingFrom(req.body);
     if (error) return fail(res, status, error);
     try {
         const found = await ownClass(req, req.params.id);
@@ -60,16 +104,21 @@ export const saveMood = async (req, res) => {
             if (!current) return fail(res, 404, NO_CLASS);
             return res.status(409).json(moodGapRefusal(current.lastScanAt));
         }
-        const mood = await classMoodModel.create({ class: found._id, faculty: req.faculty._id, ...fields });
+        const mood = await storeMood({ teacherId: req.faculty._id, classId: found._id, fields, photo: req.classPhoto });
         const { matchedCount } = await facultyClassModel.updateOne({ _id: found._id }, { $max: { lastMoodAt: mood.createdAt } });
         // The class was deleted while this was saving.
         if (!matchedCount) {
-            await classMoodModel.deleteOne({ _id: mood._id });
+            await deleteMoods({ _id: mood._id });
             return fail(res, 404, NO_CLASS);
         }
-        res.status(201).json({ success: true, mood: moodView(mood) });
+        res.status(201).json({
+            success: true,
+            mood: moodView(mood),
+            photoSaved: Boolean(mood.photo),
+            ...(!mood.photo && { message: "Files are off right now, so the photo wasn't kept. The totals were saved." }),
+        });
     } catch (err) {
-        serverError(res, 'Saving a class mood failed', err);
+        sendFileError(res, err, 'Saving a class mood failed');
     }
 };
 
@@ -106,8 +155,23 @@ export const getMood = onOwnMood(
     'Loading a class mood failed',
 );
 
-// DELETE /api/classes/teaching/:id/moods/:moodId. The class's gap stays: the teacher already saw it.
+// POST /api/classes/teaching/:id/moods/:moodId/photo-link: one short-lived link, logged. Only the teacher
+// gets here: admins can't open class mood photos (plan 46 Q1).
+export const getMoodPhotoLink = onOwnMood((req, res, mood) => sendClassPhotoLink(res, {
+    doc: mood,
+    scope: 'classMood',
+    refKey: 'mood',
+    actor: req.faculty._id,
+    log: () => accessLogModel.create({
+        actor: req.faculty._id, actorRole: 'faculty', action: 'moodPhoto', class: mood.class, mood: mood._id, subjects: [],
+    }),
+    noPhoto: 'This reading has no photo.',
+    failed: 'Making a class mood photo link failed',
+}), 'Loading a class mood failed');
+
+// DELETE /api/classes/teaching/:id/moods/:moodId, with its photo. The class's gap stays: the teacher
+// already saw it.
 export const removeMood = onOwnMood(async (req, res, mood) => {
-    await classMoodModel.deleteOne({ _id: mood._id });
+    await deleteMoods({ _id: mood._id });
     res.json({ success: true });
 }, 'Deleting a class mood failed');
