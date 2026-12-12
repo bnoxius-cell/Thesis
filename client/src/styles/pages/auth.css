@@ -174,13 +174,6 @@
     font-weight: 400;
     cursor: pointer;
   }
-  .auth-form .remember-me input {
-    width: 18px;
-    height: 18px;
-    padding: 0;
-    margin: 0;
-    accent-color: var(--accent);
-  }
   .link-button {
     min-height: 44px;
     padding: 0;
