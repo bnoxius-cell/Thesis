@@ -1339,12 +1339,7 @@ input[type="range"] {
   color: var(--text-secondary);
 }
 .terms-check input {
-  width: 18px !important;
-  height: 18px;
-  padding: 0;
-  margin-top: 2px;
-  flex-shrink: 0;
-  accent-color: var(--sage);
+  margin-top: 0;
 }
 .terms-check a {
   color: var(--sage);
