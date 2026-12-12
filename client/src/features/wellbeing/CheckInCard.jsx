@@ -3,8 +3,7 @@ import { Button, Card, Chip } from "@/shared/ui";
 import { daysAgoText } from "@/shared/lib/dates";
 import { QUESTIONNAIRES } from "@/features/checkin/questionnaires";
 import { resultWords } from "@/features/checkin/resultWords";
-import { CHECKIN_RETAKE_DAYS } from "@/utils/workload";
-import { daysLabel, surveyDue } from "@/features/checkin/surveyDue";
+import { surveyDue } from "@/features/checkin/surveyDue";
 import HistoryLine from "./HistoryLine";
 import "./checkin-cards.css";
 
@@ -17,7 +16,7 @@ export default function CheckInCard({ kind, user, history, now }) {
   const score = user?.[scoreField] ?? null;
   const last = user?.[lastField] || null;
   const taken = score !== null && last !== null;
-  const { due, blocked, retakeInDays } = surveyDue(kind, user, now);
+  const { due } = surveyDue(kind, user, now);
 
   return (
     <Card as="article" className="wellbeing-checkin" aria-labelledby={`wellbeing-checkin-${kind}`}>
@@ -40,15 +39,11 @@ export default function CheckInCard({ kind, user, history, now }) {
       </div>
       <Button
         variant="secondary"
-        disabled={blocked}
         to={`/wellbeing/check-in/${kind}`}
-        state={blocked ? undefined : { from: pathname + search + hash }}
+        state={{ from: pathname + search + hash }}
       >
-        {blocked ? `Check in again in ${daysLabel(retakeInDays)}` : "Check in"}
+        Check in
       </Button>
-      {blocked && (
-        <p className="wellbeing-checkin__subtitle">You can't retake it within {CHECKIN_RETAKE_DAYS} days.</p>
-      )}
     </Card>
   );
 }

@@ -3,14 +3,10 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/shared/ui";
 import NotFound from "@/app/NotFound";
 import usePageTitle from "@/app/usePageTitle";
-import useNow from "@/shared/hooks/useNow";
-import { useAuth } from "@/pages/authentication/AuthContext";
 import CheckInGate from "./CheckInGate";
 import CheckInQuestion from "./CheckInQuestion";
 import CheckInResult from "./CheckInResult";
-import RetakeNotice from "./RetakeNotice";
 import { isCheckInKind, QUESTIONNAIRES } from "./questionnaires";
-import { daysLabel, surveyDue } from "./surveyDue";
 import useCheckIn from "./useCheckIn";
 import "./checkin.css";
 
@@ -20,11 +16,6 @@ function CheckInFlow({ questionnaire }) {
   const flow = useCheckIn(questionnaire.kind);
   const { step, answers, saving, error, score, savedId } = flow;
   const saved = score !== null;
-  const { userData } = useAuth();
-  const now = useNow();
-  const timing = surveyDue(questionnaire.kind, userData, now);
-  // Said before the first question, so nobody answers them all only to be refused.
-  const blocked = !saved && !saving && timing.blocked;
   usePageTitle(`${questionnaire.name} check-in`);
 
   // Back to the page the student came from, or Wellbeing when they opened the link directly.
@@ -49,16 +40,7 @@ function CheckInFlow({ questionnaire }) {
       </header>
       <div className="checkin-main">
         {saved && <CheckInResult questionnaire={questionnaire} score={score} savedId={savedId} />}
-        {blocked && (
-          <div className="checkin-column checkin-column--enter">
-            <RetakeNotice status={timing} user={userData} now={now} titleAs="h1" />
-            <div className="checkin-actions">
-              <Button variant="secondary" disabled>Check in again in {daysLabel(timing.retakeInDays)}</Button>
-              <Button variant="ghost" onClick={exit}>Go back</Button>
-            </div>
-          </div>
-        )}
-        {!saved && !blocked && step === -1 && (
+        {!saved && step === -1 && (
           <CheckInGate
             questionnaire={questionnaire}
             ticks={flow.ticks}
@@ -69,7 +51,7 @@ function CheckInFlow({ questionnaire }) {
             onExit={exit}
           />
         )}
-        {!saved && !blocked && step >= 0 && (
+        {!saved && step >= 0 && (
           <CheckInQuestion
             questionnaire={questionnaire}
             step={step}

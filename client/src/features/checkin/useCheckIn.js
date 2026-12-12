@@ -53,8 +53,6 @@ export default function useCheckIn(kind) {
     }
     if (failure) {
       setError(failure);
-      // Taken elsewhere in the meantime: reload the account so the screen shows the wait.
-      if (code === "retake_blocked") getUserData();
       return;
     }
     setScore(data.score);
