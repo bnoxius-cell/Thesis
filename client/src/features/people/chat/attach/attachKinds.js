@@ -47,12 +47,11 @@ export const ATTACH_KINDS = [
     detail: (subject) => subject.code || "",
   },
   {
-    // The list doesn't say whether a reviewer still has its file's name; the server refuses those on send.
     key: "reviewer",
     label: "Reviewer",
     noun: "reviewers",
     load: fetchReviewers,
-    items: ({ reviewers }) => reviewers.filter((r) => r.status === "ready" && r.questionCount > 0),
+    items: ({ reviewers }) => reviewers.filter((r) => r.shareable && r.status === "ready" && r.questionCount > 0),
     detail: (reviewer) => joined(reviewer.course, plural(reviewer.questionCount, "question")),
   },
   {

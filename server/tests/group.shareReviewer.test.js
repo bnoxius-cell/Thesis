@@ -144,6 +144,14 @@ describe('sharing a reviewer', () => {
         expect(refused.body.message).toMatch(/name/i);
 
         expect(await groupMessageModel.countDocuments()).toBe(0);
+
+        // The list says so up front, so the picker can leave them out.
+        const named = await makeReviewer(alice, { autoTitle: false });
+        const listed = (await alice.get('/api/reviewers')).body.reviewers;
+        const shareable = (reviewer) => listed.find((r) => r._id === String(reviewer._id)).shareable;
+        expect(shareable(named)).toBe(true);
+        expect(shareable(unnamed)).toBe(false);
+        expect(shareable(extending)).toBe(false);
     });
 
     test('an outsider gets 404 for sharing into the group', async () => {

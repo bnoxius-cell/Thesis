@@ -127,6 +127,8 @@ const listItem = (r) => ({
     questionCount: r.questionCount ?? r.questions?.length ?? 0,
     topicCount: r.topicCount ?? r.topics?.length ?? 0,
     version: r.version,
+    // False while a share would be refused for its name or for extra questions still being written.
+    shareable: !r.autoTitle && r.targeted?.status !== 'processing',
     requestedAt: r.requestedAt,
     generatedAt: r.generatedAt,
     createdAt: r.createdAt,
