@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Plus, Send } from "lucide-react";
 import { IconButton } from "@/shared/ui";
 import useMediaQuery from "@/shared/hooks/useMediaQuery";
@@ -19,12 +19,26 @@ export default function Composer({ label, placeholder, onSend, onSendCard }) {
   const [picker, setPicker] = useState(null); // { anchor, keyboard } while it is open
   const phone = useMediaQuery("(max-width: 719.98px)");
   const box = useRef(null);
+  const picked = useRef(false);
 
   useLayoutEffect(() => {
     const el = box.current;
     el.style.height = "auto";
     el.style.height = `${el.scrollHeight + 2}px`; // scrollHeight leaves out the 1px borders
   }, [draft]);
+
+  // After a pick the next Enter should send, not reopen the picker, so the box takes focus. Not on phones,
+  // where that would raise the keyboard. An effect, because closing the picker first puts focus back on +.
+  useEffect(() => {
+    if (picker || !picked.current) return;
+    picked.current = false;
+    box.current.focus({ preventScroll: true });
+  }, [picker]);
+
+  const pick = (next) => {
+    setStaged(next);
+    picked.current = !phone;
+  };
 
   const submit = async () => {
     const text = draft.trim();
@@ -105,7 +119,7 @@ export default function Composer({ label, placeholder, onSend, onSendCard }) {
           phone={phone}
           anchor={picker.anchor}
           keyboard={picker.keyboard}
-          onPick={setStaged}
+          onPick={pick}
           onClose={() => setPicker(null)}
         />
       )}
