@@ -3,13 +3,13 @@
 Read this, then `roadmap.md` (ordered open work) and `next-prompt.md` (only if it exists). Subagents skip all three unless told. Rewrite this file, don't append; 60 lines at most. History: `.claude/docs/archive/` (2026-11-13, 2026-11-14, 2026-12-13).
 
 ## State (2026-12-13, end of day)
-- `production` = `main` = d755db7: browser PDF reading (plan 48), its two edge bugs, subject-page reviewer list styles, legal 2026-12-13. 2895 server tests passed on 9ab1fa1; the styles fix after it was build-checked only.
+- `production` = 6577c89 (owner pushed 2026-12-14): chats and sharing Release 1, on top of the 2026-12-13 PDF work. Deploys not confirmed.
 - Not confirmed: the Render and Vercel deploys, a browser look at the style fix, real Gemini on a large upload (owner's 4 files, 230 pages showed "Making it"), a real phone.
 - Re-defense is January 2027.
 
 ## Chats and sharing (plan 49, owner 2026-12-13 "do it all")
-- Release 1 (A1 to C2) is merged, not on `production`: Chats rename, + picker, `#` search, exam and event cards, counts, Shared tab, legal 2026-12-14, What's new note 2026-12-14.
-- Next: owner pushes `production`, then D1 file shares (builder-opus + code-reviewer and security-review). 2927 server tests pass. Unsorted-query order matters: see the index comments in taskModel and scheduleModel. Owner answers are at the end of plan section 6 (polls show who voted).
+- Release 1 (A1 to C2) is on `production`: Chats rename, + picker, `#` search, exam and event cards, counts, Shared tab, legal 2026-12-14, What's new note 2026-12-14.
+- Next: D1 file shares (builder-opus + code-reviewer and security-review). 2927 server tests pass. Unsorted-query order matters: see the index comments in taskModel and scheduleModel. Owner answers are at the end of plan section 6 (polls show who voted).
 
 ## Thesis paper
 - Newest: `Downloads/StressCare_ver7.docx` = ver6 (`TO_PRINT_StressCare_ver6.pdf`) plus section 4.4.1 (algorithm comparison), Tables 13-14, later tables now 15-23, four new references. Live Google Doc not updated.
