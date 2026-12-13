@@ -1,4 +1,4 @@
-/* The + picker and the staged item (Figma F49-1). */
+/* The + picker and the staged item (Figma F49-1), and the "#" suggestions (F49-2). */
 @layer pages {
   /* ---- Popover: a dialog with no scrim, pinned above the + button ---- */
   .attach-overlay {
@@ -232,7 +232,95 @@
     color: var(--text-secondary);
   }
 
+  /* ---- "#" suggestions, above the composer and in line with the message box. No animation. ---- */
+  .attach-suggest {
+    position: absolute;
+    bottom: calc(100% - var(--space-2)); /* 8px above what's in the composer, past its top padding */
+    /* In line with the box: past the composer's padding, a button and the gap on each side. A narrow chat
+       panel lets it start over the +, so it has room without reaching past the box over Send. */
+    right: calc(var(--space-5) + 44px + var(--space-3));
+    left: clamp(var(--space-5), 100% - 2 * (var(--space-5) + 44px + var(--space-3)) - 320px,
+      var(--space-5) + 44px + var(--space-3));
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    max-width: 480px;
+    container-type: inline-size;
+    max-height: min(448px, 50dvh); /* eight rows */
+    padding: var(--space-2);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    box-shadow: var(--shadow-2);
+  }
+  .attach-suggest__list {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .attach-suggest .attach-row--item {
+    padding-inline: var(--space-3);
+  }
+  /* One highlight: the pointer moves it, so hover doesn't paint a second one. */
+  .attach-suggest .attach-row:not([aria-selected="true"]) {
+    background: transparent;
+  }
+  .attach-suggest .attach-row[aria-selected="true"] {
+    background: var(--accent-soft);
+  }
+  .attach-suggest .attach-row[aria-selected="true"] .attach-text__detail,
+  .attach-suggest .attach-row[aria-selected="true"] .attach-suggest__kind {
+    color: var(--text-secondary);
+  }
+  .attach-suggest .attach-text__title,
+  .attach-suggest .attach-text__detail {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .attach-suggest__kind {
+    flex: none;
+    color: var(--text-muted);
+    font: 400 var(--text-xs) / 18px var(--font-ui);
+  }
+  .attach-suggest__none {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 var(--space-3);
+    color: var(--text-secondary);
+    font: 400 var(--text-sm) / 20px var(--font-ui);
+    overflow-wrap: anywhere;
+  }
+  /* The composer's padding shrinks here (chat.css), and the list takes its full width. */
+  @media (max-width: 1023px) {
+    .attach-suggest {
+      right: max(var(--space-4), env(safe-area-inset-right));
+      bottom: calc(100% - var(--space-1));
+      left: max(var(--space-4), env(safe-area-inset-left));
+      max-width: none;
+    }
+  }
+
+  /* Too narrow for the kind's name; the row's icon still shows it. */
+  @container (max-width: 319.98px) {
+    .attach-suggest__kind {
+      display: none;
+    }
+  }
+
   @media (max-width: 719.98px) {
+    .attach-suggest {
+      max-height: 240px;
+    }
+    .attach-suggest__kind {
+      display: none;
+    }
     .attach-row--kind {
       min-height: 48px;
     }

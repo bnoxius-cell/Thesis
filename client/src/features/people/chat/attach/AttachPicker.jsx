@@ -4,8 +4,9 @@ import { IconButton, Modal, ModalShell } from "@/shared/ui";
 import { searchEntries } from "@/app/shell/searchIndex";
 import { SHARE_KINDS } from "@/features/share";
 import { ATTACH_KINDS } from "./attachKinds";
-import useAttachSources from "./useAttachSources";
-import { AttachEmpty, AttachError, AttachItems, AttachSkeleton } from "./AttachResults";
+import useAttachSources, { kindStates } from "./useAttachSources";
+import AttachList from "./AttachList";
+import { AttachEmpty, AttachError, AttachSkeleton } from "./AttachResults";
 import "./attach.css";
 
 const TITLE = "Share something";
@@ -157,7 +158,7 @@ function KindItems({ kind, source, query, onRetry, onPick }) {
   if (source.entries.length === 0) return <AttachEmpty>No {kind.noun} ready to share yet.</AttachEmpty>;
   const shown = query.trim() ? searchEntries(source.entries, query, Infinity) : source.entries;
   if (shown.length === 0) return <AttachEmpty>Nothing matches that search.</AttachEmpty>;
-  return <AttachItems entries={shown} onPick={onPick} />;
+  return <AttachList entries={shown} onPick={onPick} />;
 }
 
 // What matches across every kind, under its kind's name.
@@ -166,16 +167,14 @@ function FoundItems({ sources, query, onRetry, onPick }) {
     kind,
     entries: searchEntries(sources[kind.key]?.entries ?? [], query, Infinity),
   })).filter((group) => group.entries.length > 0);
-  const states = ATTACH_KINDS.map((kind) => sources[kind.key]?.status ?? "loading");
-  const loading = states.includes("loading");
-  const failed = states.includes("failed");
+  const { loading, failed } = kindStates(sources);
 
   return (
     <>
       {groups.map(({ kind, entries }) => (
         <section key={kind.key} className="attach-group" aria-label={kind.label}>
           <h3 className="attach-group__head">{kind.label}</h3>
-          <AttachItems entries={entries} withIcon onPick={onPick} />
+          <AttachList entries={entries} withIcon onPick={onPick} />
         </section>
       ))}
       {loading && groups.length === 0 && <AttachSkeleton label="Searching your items" />}
