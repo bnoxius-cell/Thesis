@@ -4,13 +4,15 @@ import { CircleCheck, RotateCcw, Users } from "lucide-react";
 import { Button, Chip } from "@/shared/ui";
 import useNow from "@/shared/hooks/useNow";
 import { ErrorNote } from "@/features/share";
+import { shortDate } from "../chatTime";
 import { SHARE_CARDS } from "./shareCards";
 
 // Something a person posted in the chat as a card (Figma SH-2): a task, a reviewer, a subject, a deck, a timetable, an exam or an event. The reader gets
 // one button that makes their own copy. Working, failed (with the reason and "Try again") and done show on the card
 // itself. The sender's own card has no button. What each kind says and calls is in shareCards.js.
 //   plan   { groupId, onAdded } from the group view
-export default function ShareCard({ message, mine, sender, plan }) {
+//   row    the compact layout of the Shared tab (Figma F49-4): who and when under the text, the button beside it
+export default function ShareCard({ message, mine, sender, plan, row = false }) {
   const card = SHARE_CARDS[message.type];
   const now = useNow();
   const [work, setWork] = useState({ busy: false, error: "", saved: null, justAdded: false });
@@ -19,6 +21,7 @@ export default function ShareCard({ message, mine, sender, plan }) {
   const by = mine ? "you" : sender?.name ?? message.schedule?.ownerName ?? "someone";
   const chip = card.chip?.(message, now);
   const rows = card.rows?.(message) ?? [];
+  const added = message.added?.count > 0 ? `${message.added.count} of ${message.added.of} added this` : "";
 
   const add = async () => {
     setWork((prev) => ({ ...prev, busy: true, error: "" }));
@@ -38,7 +41,7 @@ export default function ShareCard({ message, mine, sender, plan }) {
   // The sender's own copy carries the share tag too, so a card with a "Shared by you" line shows that, not "added".
   if (message.addedByMe && !(mine && card.own)) {
     const open = card.open;
-    footer = card.inline ? (
+    footer = card.inline && !row ? (
       <Chip tone="good" className="people-card__done">{card.done}</Chip>
     ) : (
       <div className={`people-card__added ${work.justAdded ? "is-settling" : ""}`.trim()} role="status">
@@ -51,6 +54,8 @@ export default function ShareCard({ message, mine, sender, plan }) {
         )}
       </div>
     );
+  } else if (mine && row) {
+    footer = <p className="people-card__by-you">Shared by you</p>;
   } else if (mine) {
     footer = card.own && (
       <p className="people-card__own">
@@ -72,6 +77,28 @@ export default function ShareCard({ message, mine, sender, plan }) {
           {label}
         </Button>
       </>
+    );
+  }
+
+  if (row) {
+    const meta = [mine ? "You" : sender?.name ?? "Someone", shortDate(message.createdAt), added].filter(Boolean).join(" · ");
+    return (
+      <li className="people-card people-card--row">
+        <div className="people-card__main">
+          <span className="people-card__tile">
+            <Icon size={20} aria-hidden="true" />
+          </span>
+          <div className="people-card__text">
+            <p className="people-card__title">{title}</p>
+            <p className="people-card__detail">
+              {[eyebrow, card.detail?.(message) ?? card.sub(message, by)].filter(Boolean).join(" · ")}
+            </p>
+            <p className="people-card__sub">{meta}</p>
+            {chip && <Chip tone={chip.tone}>{chip.label}</Chip>}
+          </div>
+        </div>
+        {footer && <div className="people-card__action">{footer}</div>}
+      </li>
     );
   }
 
@@ -114,6 +141,7 @@ export default function ShareCard({ message, mine, sender, plan }) {
       {chip && <Chip tone={chip.tone}>{chip.label}</Chip>}
       {card.note && <p className="people-card__note">{card.note}</p>}
       {footer}
+      {added && <p className="people-card__count">{added}</p>}
     </div>
   );
 }

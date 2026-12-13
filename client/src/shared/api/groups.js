@@ -33,6 +33,11 @@ export const sendMessage = (groupId, text) => post(`/api/groups/${groupId}/messa
 // with `code: "family_filter"` and a message that is safe to show.
 export const shareToGroup = (groupId, body) => post(`/api/groups/${groupId}/messages`, body);
 
+// The cards posted in a group's chat, newest first: { messages, hasMore }. `kind` is one of the server's
+// filters ("all", "tasks", "study", "events"); `before` is the oldest message id already shown.
+export const fetchShared = (groupId, { kind, before }) =>
+  get(`/api/groups/${groupId}/shared?kind=${kind}${before ? `&before=${before}` : ""}`);
+
 // Saves a groupmate's shared reviewer card into the student's own Study: { saved: { type, _id, title } }. A
 // second save answers 409 "It's already in your Study."
 export const saveFromMessage = (groupId, messageId) => post(`/api/groups/${groupId}/messages/${messageId}/save`);

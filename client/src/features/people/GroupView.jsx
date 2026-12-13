@@ -8,6 +8,7 @@ import MessageList from "./chat/MessageList";
 import GroupHeader from "./GroupHeader";
 import GroupInfoDialog from "./GroupInfoDialog";
 import GroupPlan from "./plan/GroupPlan";
+import GroupShared from "./shared/GroupShared";
 import GroupNotFound from "./GroupNotFound";
 import useGroupChat from "./useGroupChat";
 import "./people-group.css";
@@ -15,8 +16,8 @@ import "./people-group.css";
 // A long group name would wrap the placeholder and grow the box.
 const shortName = (name) => (name.length > 16 ? `${name.slice(0, 15)}…` : name);
 
-// One open group: its head, then the chat or the Plan tab. The chat keeps polling behind
-// Plan, so coming back to Chat finds it up to date. Mount it with the group id as its `key`.
+// One open group: its head, then the chat, Plan or Shared tab. The chat keeps polling behind
+// the others, so coming back to Chat finds it up to date. Mount it with the group id as its `key`.
 // `desktop` picks the wide layout (the name is an h2 under the page's h1) or the phone screen.
 export default function GroupView({ group, tab, desktop, onChanged }) {
   const navigate = useNavigate();
@@ -47,9 +48,9 @@ export default function GroupView({ group, tab, desktop, onChanged }) {
         id="people-group-panel"
         aria-labelledby={`people-group-tab-${tab}`}
       >
-        {tab === "plan" ? (
-          <GroupPlan group={group} />
-        ) : (
+        {tab === "plan" && <GroupPlan group={group} />}
+        {tab === "shared" && <GroupShared plan={plan} myId={userData?._id} chatItems={chat.items} />}
+        {tab === "chat" && (
           <>
             <PinnedNote pinned={group.pinned} />
             <MessageList items={chat.items} myId={userData?._id} status={chat.status} error={chat.error} onRetry={chat.retry} plan={plan} />

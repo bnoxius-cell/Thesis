@@ -18,8 +18,8 @@ const tombstone = (m, change) => ({
 });
 
 // Folds one poll answer into the messages on screen. Messages already shown are skipped (answers
-// can overlap), and `changes` turn a message someone removed into its tombstone. Reactions in
-// `changes` are ignored: no frame draws them yet.
+// can overlap), and `changes` turn a message someone removed into its tombstone, or copy a card's
+// `live` state (its added count) onto it. Reactions in `changes` are ignored: no frame draws them yet.
 export function mergeIncoming(prev, { messages = [], changes = [] }, { fresh }) {
   const known = new Set(prev.map((m) => m._id));
   const added = messages.filter((m) => !known.has(m._id)).map((m) => (fresh ? { ...m, fresh: true } : m));
@@ -28,6 +28,11 @@ export function mergeIncoming(prev, { messages = [], changes = [] }, { fresh }) 
   const removed = new Map(changes.filter((c) => c.deleted).map((c) => [c._id, c]));
   if (removed.size) {
     next = next.map((m) => (removed.has(m._id) && !m.deleted ? tombstone(m, removed.get(m._id)) : m));
+  }
+
+  const live = new Map(changes.filter((c) => c.live).map((c) => [c._id, c.live]));
+  if (live.size) {
+    next = next.map((m) => (live.has(m._id) && !m.deleted ? { ...m, ...live.get(m._id) } : m));
   }
   return next;
 }

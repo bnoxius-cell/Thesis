@@ -95,9 +95,13 @@
     color: var(--text-primary);
     font: 600 var(--text-sm) / 20px var(--font-ui);
   }
-  .people-card__sub {
+  .people-card__sub,
+  .people-card__count {
     color: var(--text-muted);
     font: 400 var(--text-xs) / 18px var(--font-ui);
+  }
+  .people-card__count {
+    margin: 0;
   }
   /* The newer layout (task, reviewer): a small tile and the kind in capitals, then the name. */
   .people-card__head {
