@@ -5,7 +5,7 @@ The only list of open work, in order (reorganized 2026-11-14). Owner priority #1
 Every batch: branch off `main`, builder runs `npm test` in `server/` and `npm run build` in `client/`, tester after, merge. "Start" is the builder to start with; step up only after a failed test. "Figma" means the frame is drawn (design skills loaded) and approved by the owner before the builder starts. Every push to `production` needs a What's new note first.
 
 ## Chats and sharing (owner 2026-12-13, "do it all")
-Plan `.claude/docs/plans/49-chats-and-sharing-plan.md`, releases 1 to 5 in order. A1 to A3 (+ picker, # search) , B1 (card registry), B2 and B3 (exam and event cards), C1 (counts and Shared list, server) done; frames F49-1 to F49-4 drawn; next C2, then the Release 1 gate.
+Plan `.claude/docs/plans/49-chats-and-sharing-plan.md`, releases 1 to 5 in order. A1 to A3 (+ picker, # search) , B1 (card registry), B2 and B3 (exam and event cards), C1 and C2 (counts and Shared tab) done; Release 1 is on main, waiting for the owner to push `production`; next D1 (files).
 
 ## PRIORITY NOW (owner 2026-12-09, panel revisions after the defense): ONLY these five, everything else is pushed back
 Plan: `.claude/docs/plans/42-panel-revisions-plan.md` (planner writing it 2026-12-09). Nothing outside this list gets built until all five are done, including everything under the older headings below.

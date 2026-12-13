@@ -38,6 +38,7 @@ const countdownChip = (date, now) => {
 //   head         optional (message) => { icon, eyebrow }, for a type whose two depend on what was shared
 //   closed       optional (message, now) => true once it is too late to add, so no button is drawn
 //   title, sub   the card's two text lines, from the message (and who sent it, for the timetable)
+//   detail       optional (message) => the line without the sender, for a Shared tab row; `sub` otherwise
 //   chip         optional { label, tone } under the text, from the message and the current time
 //   rows         optional (message) => [{ icon, text }] short lines under the text (a subject's class times)
 //   note         optional line above the button
@@ -52,8 +53,10 @@ export const SHARE_CARDS = {
     field: "schedule",
     icon: CalendarDays,
     inline: true,
+    eyebrow: "Timetable",
     title: (m) => m.schedule.title,
     sub: (m, by) => `${entriesText(m.schedule.entries ?? [])}, shared by ${by}`,
+    detail: (m) => entriesText(m.schedule.entries ?? []),
     action: "Add to my plan",
     busy: "Adding...",
     done: "In your plan",
@@ -76,7 +79,7 @@ export const SHARE_CARDS = {
     done: "In your plan",
     toast: "Added to your plan.",
     alreadyIs409: true,
-    add: (plan, m) => importSharedTask(m.task.shareTag),
+    add: (plan, m) => importSharedTask(m.task.shareTag, { groupId: plan.groupId, messageId: m._id }),
   },
   event: {
     field: "event",

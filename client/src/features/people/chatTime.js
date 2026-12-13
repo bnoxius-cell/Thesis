@@ -4,6 +4,9 @@ export const clockTime = (iso) =>
 
 const sameDay = (a, b) => a.toDateString() === b.toDateString();
 
+// "Dec 11" for a list that spans many days.
+export const shortDate = (iso) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
 // The chip between days in a chat: "Today", "Yesterday", or "Mon, Oct 24".
 export function dayLabel(iso, now = new Date()) {
   const date = new Date(iso);

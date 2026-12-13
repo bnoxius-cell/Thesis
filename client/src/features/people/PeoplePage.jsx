@@ -13,17 +13,19 @@ import "./chat/chat.css";
 import "./chat/chat-cards.css";
 
 const WIDE = "(min-width: 1024px)"; // where the sidebar appears and the two panes fit
+// The open group's tab for each ?tab= value; anything else is the chat.
+const GROUP_TABS = { plan: "plan", upcoming: "plan", shared: "shared" };
 
 // People (Figma 64:2 desktop, 67:818 phone): Groups | Friends tabs, then the tab's body. The Groups
-// tab is the list and the open group's chat; /people/groups/:groupId opens that group, and
-// ?tab=plan its Plan tab (the old ?tab=upcoming opens it too). On a phone an open group is a screen of its own. The Friends tab
+// tab is the list and the open group's chat; /people/groups/:groupId opens that group,
+// ?tab=plan its Plan tab (the old ?tab=upcoming opens it too) and ?tab=shared its shared cards. On a phone an open group is a screen of its own. The Friends tab
 // is FriendsPane.
 export default function PeoplePage({ tab = "groups" }) {
   const { groupId } = useParams();
   const [params] = useSearchParams();
   const desktop = useMediaQuery(WIDE);
   const groups = useGroups();
-  const groupTab = ["plan", "upcoming"].includes(params.get("tab")) ? "plan" : "chat";
+  const groupTab = GROUP_TABS[params.get("tab")] ?? "chat";
   const { open } = useGlobalAdd();
   const onNewGroup = () => open("group");
   const onJoinGroup = () => open("join");

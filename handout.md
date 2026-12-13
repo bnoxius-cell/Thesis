@@ -8,10 +8,8 @@ Read this, then `roadmap.md` (ordered open work) and `next-prompt.md` (only if i
 - Re-defense is January 2027.
 
 ## Chats and sharing (plan 49, owner 2026-12-13 "do it all")
-- Merged, not on `production`: A1 (Groups tab is now Chats), A2 (+ picker), A3 (`#` search; tester passed twice).
-- B1 (server card registry in `server/utils/chatCards/`) merged, 2900 tests pass.
-- B2, B3 (exam and event cards) and C1 (counts, Shared list, server; reviewed) merged; 2922 server tests pass.
-- Next: C2 (frames F49-3, F49-4 drawn), then the Release 1 gate (What's new note, owner pushes). Owner answers are at the end of plan section 6 (polls show who voted).
+- Release 1 (A1 to C2) is merged, not on `production`: Chats rename, + picker, `#` search, exam and event cards, counts, Shared tab, legal 2026-12-14, What's new note 2026-12-14.
+- Next: owner pushes `production`, then D1 file shares (builder-opus + code-reviewer and security-review). 2927 server tests pass. Unsorted-query order matters: see the index comments in taskModel and scheduleModel. Owner answers are at the end of plan section 6 (polls show who voted).
 
 ## Thesis paper
 - Newest: `Downloads/StressCare_ver7.docx` = ver6 (`TO_PRINT_StressCare_ver6.pdf`) plus section 4.4.1 (algorithm comparison), Tables 13-14, later tables now 15-23, four new references. Live Google Doc not updated.

@@ -16,7 +16,7 @@ const taskSchema = new mongoose.Schema({
     completedAt: { type: Date, default: null },
 }, { timestamps: true });
 
-// Chat cards count which members have a copy of a shared task.
-taskSchema.index({ owner: 1, shareTag: 1 });
+// Chat cards count which members have a copy of a shared task. Owner alone, so unsorted reads stay in creation order.
+taskSchema.index({ owner: 1 });
 
 export default mongoose.models.task || mongoose.model('task', taskSchema);

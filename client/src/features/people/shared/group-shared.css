@@ -1,0 +1,146 @@
+/* A group's Shared tab (Figma F49-4: desktop 498:1531, empty 498:1778, phone 498:1956): filter chips, then
+   the chat's cards in their compact row layout. The panel scrolls inside the group's card. */
+@layer pages {
+  .group-shared {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-height: 0;
+    padding: var(--space-4) var(--space-5) var(--space-5);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .group-shared__filters {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .group-shared__filter {
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    color: var(--text-secondary);
+    font: 500 var(--text-sm) / 20px var(--font-ui);
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform var(--dur-1) var(--ease-out);
+  }
+  .group-shared__filter[aria-checked="true"] {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .group-shared__filter:active {
+    transform: scale(0.97);
+  }
+  .group-shared__filter:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .group-shared__loading,
+  .group-shared__results,
+  .group-shared__list {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .group-shared__skeleton {
+    flex: none;
+    border-radius: var(--radius-lg);
+  }
+  .group-shared__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .group-shared__results,
+  .group-shared__empty {
+    animation: ui-fade-in 160ms var(--ease-out);
+  }
+  .group-shared__empty {
+    flex: 1 0 auto;
+    justify-content: center;
+  }
+  .group-shared__more {
+    align-self: center;
+  }
+
+  .people-card.people-card--row {
+    flex-direction: row;
+    align-items: center;
+    width: 100%;
+    padding: var(--space-3) var(--space-4);
+  }
+  .people-card__main {
+    display: flex;
+    flex: 1 1 0;
+    align-items: flex-start;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+  .people-card--row .people-card__text {
+    flex: 1 1 0;
+    align-items: flex-start;
+    gap: var(--space-1);
+  }
+  .people-card__detail {
+    margin: 0;
+    color: var(--text-secondary);
+    font: 400 var(--text-xs) / 18px var(--font-ui);
+    overflow-wrap: anywhere;
+  }
+  .people-card__action {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: var(--space-2);
+    max-width: 45%;
+  }
+  .people-card__by-you {
+    margin: 0;
+    color: var(--text-muted);
+    font: 400 var(--text-xs) / 18px var(--font-ui);
+  }
+
+  @media (max-width: 1023px) {
+    .group-shared {
+      padding: var(--space-3) max(var(--space-4), env(safe-area-inset-right))
+        calc(var(--space-6) + env(safe-area-inset-bottom)) max(var(--space-4), env(safe-area-inset-left));
+    }
+    .group-shared__filter {
+      min-height: 44px;
+    }
+    .group-shared__more {
+      align-self: stretch;
+    }
+    .people-card.people-card--row {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .people-card__main {
+      flex: none;
+    }
+    .people-card__action {
+      max-width: none;
+    }
+    /* The meta line already says "You". */
+    .people-card__action:has(> .people-card__by-you) {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .group-shared__results,
+    .group-shared__empty {
+      animation: none;
+    }
+    .group-shared__filter {
+      transition: none;
+    }
+  }
+}

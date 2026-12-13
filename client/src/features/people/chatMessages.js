@@ -18,8 +18,8 @@ const tombstone = (m, change) => ({
 });
 
 // Folds one poll answer into the messages on screen. Messages already shown are skipped (answers
-// can overlap), and `changes` turn a message someone removed into its tombstone. Reactions in
-// `changes` are ignored: no frame draws them yet.
+// can overlap), and `changes` turn a message someone removed into its tombstone, or copy a card's
+// `live` state (its added count) onto it. Reactions in `changes` are ignored: no frame draws them yet.
 export function mergeIncoming(prev, { messages = [], changes = [] }, { fresh }) {
   const known = new Set(prev.map((m) => m._id));
   const added = messages.filter((m) => !known.has(m._id)).map((m) => (fresh ? { ...m, fresh: true } : m));
@@ -29,7 +29,20 @@ export function mergeIncoming(prev, { messages = [], changes = [] }, { fresh }) 
   if (removed.size) {
     next = next.map((m) => (removed.has(m._id) && !m.deleted ? tombstone(m, removed.get(m._id)) : m));
   }
+
+  const live = new Map(changes.filter((c) => c.live).map((c) => [c._id, c.live]));
+  if (live.size) {
+    next = next.map((m) => (live.has(m._id) && !m.deleted ? { ...m, ...live.get(m._id) } : m));
+  }
   return next;
+}
+
+// Folds a poll answer into a list that only follows messages it already holds (the Shared tab): a
+// message the poll delivers whole replaces the held copy, `changes` apply as in the chat, and nothing
+// is added.
+export function mergeHeld(prev, { messages = [], changes = [] }) {
+  const latest = new Map(messages.map((m) => [m._id, m]));
+  return mergeIncoming(prev.map((m) => latest.get(m._id) ?? m), { changes }, { fresh: false });
 }
 
 // Puts the server's copy of a message we just sent into the list, keeping the key it had while
