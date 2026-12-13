@@ -14,6 +14,7 @@ const hoursText = (hours) => (hours >= 5 ? "5 h or more" : `about ${hours} h`);
 // What the + picker can attach, in the order it lists them. Pure data: a new kind is one entry here and one
 // in SHARE_KINDS (same key), which gives its icon, title, staged line and request body.
 //   label   the row in the list of kinds
+//   name    what one item is called, at the end of a "#" suggestion
 //   noun    used in "Search tasks", "No tasks ready to share yet."
 //   load    the API call
 //   items   the answer's items that can be shared, in the shape SHARE_KINDS[key] takes
@@ -22,6 +23,7 @@ export const ATTACH_KINDS = [
   {
     key: "task",
     label: "Task or deadline",
+    name: "Task",
     noun: "tasks",
     load: fetchTasks,
     items: ({ tasks }) =>
@@ -33,6 +35,7 @@ export const ATTACH_KINDS = [
   {
     key: "timetable",
     label: "Class timetable",
+    name: "Timetable",
     noun: "timetables",
     load: fetchTimetables,
     items: ({ schedules }) => schedules.filter((s) => s.role === "owner" && !s.group && s.entryCount > 0),
@@ -41,6 +44,7 @@ export const ATTACH_KINDS = [
   {
     key: "subject",
     label: "Subject",
+    name: "Subject",
     noun: "subjects",
     load: fetchSubjects,
     items: ({ subjects }) => subjects,
@@ -49,6 +53,7 @@ export const ATTACH_KINDS = [
   {
     key: "reviewer",
     label: "Reviewer",
+    name: "Reviewer",
     noun: "reviewers",
     load: fetchReviewers,
     items: ({ reviewers }) => reviewers.filter((r) => r.shareable && r.status === "ready" && r.questionCount > 0),
@@ -57,6 +62,7 @@ export const ATTACH_KINDS = [
   {
     key: "deck",
     label: "Flashcard deck",
+    name: "Flashcard deck",
     noun: "decks",
     load: fetchFlashcards,
     items: ({ decks }) => decks.filter((deck) => deck.cards > 0),

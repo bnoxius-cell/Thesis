@@ -8,6 +8,12 @@ const toEntry = (kind, item) => {
   return { key: `${kind.key}-${id}`, kind: kind.key, item, label: SHARE_KINDS[kind.key].title(item), sub: kind.detail(item) };
 };
 
+// Whether any kind is still on its way, or didn't arrive. One not asked for yet counts as loading.
+export function kindStates(sources) {
+  const states = ATTACH_KINDS.map((kind) => sources[kind.key]?.status ?? "loading");
+  return { loading: states.includes("loading"), failed: states.includes("failed") };
+}
+
 // The picker's lists, each fetched the first time it is shown.
 //   sources  by kind key: { status: "loading" | "ready" | "failed", entries }; none until asked for
 //   load     load(kind) fetches it, unless it is loading or loaded. Calling it again retries a failure

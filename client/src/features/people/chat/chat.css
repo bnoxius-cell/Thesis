@@ -121,6 +121,7 @@
 
   /* ---- Composer ---- */
   .people-composer {
+    position: relative; /* the "#" list hangs above it */
     display: flex;
     flex: none;
     flex-wrap: wrap; /* a staged card takes its own line above the box */
