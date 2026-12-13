@@ -16,7 +16,7 @@ export default function GroupHeader({ group, tab, desktop, onInfo }) {
   ];
   return (
     <header className="people-head">
-      {!desktop && <IconButton to="/people" icon={ArrowLeft} label="Back to groups" />}
+      {!desktop && <IconButton to="/people" icon={ArrowLeft} label="Back to chats" />}
       <PeopleAvatar name={group.name} src={group.icon} className="people-head__avatar" />
       <div className="people-head__id">
         {createElement(desktop ? "h2" : "h1", { className: "people-head__name" }, group.name)}

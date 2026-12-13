@@ -27,7 +27,7 @@ export default function PhoneChat({ data, groupId, tab }) {
     body = (
       <EmptyState
         icon={UsersRound}
-        title="Couldn't load your groups"
+        title="Couldn't load your chats"
         titleAs="h1"
         actions={<Button variant="secondary" onClick={reload}>Try again</Button>}
       >

@@ -67,7 +67,7 @@ export const GUIDE_TOPICS = [
   },
   {
     key: "people",
-    title: "Groups and friends",
+    title: "Chats and friends",
     steps: [
       `Open People, then tap + Add and choose ${addRow("group")}. Share its join code with your classmates.`,
       `Got a code? Choose ${addRow("join")} and enter it.`,

@@ -10,7 +10,7 @@ import NotificationRow from "./NotificationRow";
 const FILTERS = [
   { value: "all", label: "All" },
   { value: "unread", label: "Unread" },
-  { value: "groups", label: "Groups" },
+  { value: "groups", label: "Chats" },
 ];
 const KEEP = {
   all: () => true,

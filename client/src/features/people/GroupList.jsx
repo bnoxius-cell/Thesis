@@ -7,7 +7,7 @@ import "./people-list.css";
 
 function ListSkeleton() {
   return (
-    <div className="people-list__loading" role="status" aria-label="Loading your groups">
+    <div className="people-list__loading" role="status" aria-label="Loading your chats">
       {[0, 1, 2, 3].map((i) => <Skeleton key={i} height="68px" className="people-list__skeleton" />)}
     </div>
   );
@@ -36,8 +36,8 @@ export default function GroupList({ groups, status, error, onRetry, activeId }) 
             <input
               type="search"
               className="people-search"
-              placeholder="Search groups"
-              aria-label="Search groups"
+              placeholder="Search chats"
+              aria-label="Search chats"
               autoComplete="off"
               enterKeyHint="search"
               value={query}
