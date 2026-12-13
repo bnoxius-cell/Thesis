@@ -21,12 +21,13 @@ export default function SourceDropZone({ entries, onAdd, onRemove, disabled = fa
   const { over, dropProps } = useFileDrop({ onFiles: onAdd, disabled });
   const filled = entries.length > 0;
 
-  // A removed row takes the keyboard's place with it: move focus to what is left to press.
+  // A removed row takes the keyboard's place with it: move focus to what is left to press. After a removal
+  // that leaves the zone busy, this waits, and leaves focus alone if it has been put somewhere since.
   useEffect(() => {
-    if (!removed.current) return;
+    if (!removed.current || disabled) return;
     removed.current = false;
-    (addRef.current ?? inputRef.current)?.focus({ preventScroll: true });
-  }, [entries.length]);
+    if (document.activeElement === document.body) (addRef.current ?? inputRef.current)?.focus({ preventScroll: true });
+  }, [entries.length, disabled]);
 
   const input = (
     <input

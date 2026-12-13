@@ -9,7 +9,7 @@ import {
     BODY_OVERHEAD_BYTES, MAX_PICTURES, MAX_SOURCES, MAX_SOURCE_BYTES, MAX_SOURCES_BYTES, SourceError, bodyDeadlineMs, sendSourceError,
     slotlessReads, sourceSlots,
 } from '../utils/reviewerSource.js';
-import { allowBurst } from '../utils/fileResponse.js';
+import { sendFileError, takeBurst } from '../utils/fileResponse.js';
 import { getFileLimits } from '../utils/fileLimits.js';
 import { addHits } from '../utils/rateLimit.js';
 
@@ -25,6 +25,25 @@ const refuse = (res, error) => {
     closeAfterAnswer(res);
     sendSourceError(res, error);
 };
+
+// For turning down an upload our own page sends (busy, or too many tries). Closing with part of the
+// body unread resets the connection, and the browser then reports a network error instead of the
+// answer. So the body is thrown away as it comes, never kept, and `answer` runs once it is all in. A
+// sender slower than an accepted upload may be (bodyDeadlineMs) is answered and cut off then. Only for
+// use after bodyCap, which limits how much there is to read.
+const answerAfterBody = (req, res, answer) => {
+    closeAfterAnswer(res);
+    const finish = () => {
+        clearTimeout(deadline);
+        if (!res.headersSent) answer();
+    };
+    const deadline = setTimeout(finish, bodyDeadlineMs(Number(req.headers['content-length'])));
+    req.once('end', finish);
+    res.once('close', () => clearTimeout(deadline));
+    req.resume();
+};
+
+const refuseAfterBody = (req, res, error) => answerAfterBody(req, res, () => sendSourceError(res, error));
 
 // The length is checked up front, so a body that is too big is never buffered. Node holds the
 // sender to the length it announced, and a chunked body has none to check, so it is refused.
@@ -44,9 +63,11 @@ const burstKey = (req) => `reviewer:${req.userId}`;
 // Counted before the body is read. A file refused as unreadable costs no daily charge, so this is
 // what stops a student from making the server unpack file after file.
 const reviewerBurst = (req, res, next) => {
-    closeAfterAnswer(res);
-    if (!allowBurst(res, burstKey(req), getFileLimits().reviewerBurst)) return;
-    res.removeHeader('Connection');
+    try {
+        takeBurst(res, burstKey(req), getFileLimits().reviewerBurst);
+    } catch (error) {
+        return answerAfterBody(req, res, () => sendFileError(res, error));
+    }
     next();
 };
 
@@ -69,9 +90,9 @@ const chargeStalledUpload = (req) => {
 // (createReviewer refuses anything else as busy_you).
 const takeSourceSlot = (req, res, next) => {
     const holdsOne = sourceSlots.holds(req.userId);
-    if (holdsOne && Number(req.headers['content-length']) > SLOTLESS_BODY_BYTES) return refuse(res, new SourceError('busy_you'));
+    if (holdsOne && Number(req.headers['content-length']) > SLOTLESS_BODY_BYTES) return refuseAfterBody(req, res, new SourceError('busy_you'));
     const release = (holdsOne ? slotlessReads : sourceSlots).take(req.userId);
-    if (!release) return refuse(res, new SourceError(holdsOne ? 'busy_you' : 'busy'));
+    if (!release) return refuseAfterBody(req, res, new SourceError(holdsOne ? 'busy_you' : 'busy'));
     res.locals.slotHeldElsewhere = holdsOne;
     const slot = { release, started: false, closed: false, kept: false };
     res.locals.sourceSlot = slot;
@@ -152,8 +173,8 @@ const uploadSources = (req, res, next) => {
 
 const reviewerRouter = express.Router();
 
-// userAuth runs first so nobody signed out gets a file buffered; the size, burst and slot checks come
-// before multer reads anything.
+// userAuth runs first so nobody signed out gets a file buffered; the size, burst and slot checks are
+// decided before multer reads anything.
 reviewerRouter.post('/', userAuth, bodyCap, reviewerBurst, takeSourceSlot, uploadSources, holdingSourceSlot(createReviewer));
 reviewerRouter.get('/', userAuth, getReviewers);
 

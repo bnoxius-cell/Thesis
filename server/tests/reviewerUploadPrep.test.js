@@ -2,7 +2,7 @@ import { describe, test, expect, vi, beforeEach } from 'vitest';
 import { randomBytes } from 'node:crypto';
 import stripOfficeMedia from '../../client/src/features/files/stripOfficeMedia.js';
 import shrinkPhoto from '../../client/src/features/files/shrinkPhoto.js';
-import prepareSources from '../../client/src/features/study/prepareSources.js';
+import prepareSources, { refillPictures } from '../../client/src/features/study/prepareSources.js';
 import readPdf from '../../client/src/features/study/readPdf.js';
 import { extractDocxText, extractPptxText } from '../utils/officeText.js';
 import { MIN_SOURCE_CHARS } from '../utils/pdfText.js';
@@ -185,5 +185,105 @@ describe('prepareSources', () => {
 
     test('nothing in, nothing out', async () => {
         expect(await prepare([])).toEqual({ prepared: [], problems: [] });
+    });
+
+    test('a read PDF keeps its file and the room it was read with', async () => {
+        vi.mocked(readPdf).mockResolvedValue(entry('a.pdf', 2));
+        const pdf = { name: 'a.pdf', size: MB };
+
+        const { prepared } = await prepare([pdf]);
+
+        expect(prepared[0].original).toBe(pdf);
+        expect(prepared[0].room).toEqual({ count: 60, bytes: 40 * MB });
+    });
+});
+
+describe('refillPictures', () => {
+    const FULL = { count: 60, bytes: 40 * MB };
+    // A listed PDF that was read with `room`, took `pictures` picture pages and had `leftOut` more.
+    const listed = (id, { pictures = 0, leftOut = 0, room = FULL, pictureSize = 1, size = 100 } = {}) => ({
+        id,
+        file: {
+            readPdf: true, name: `${id}.pdf`, size, originalSize: size, leftOut, room, original: { name: `${id}.pdf` },
+            pictures: Array.from({ length: pictures }, (_, i) => ({ page: i + 1, blob: { size: pictureSize } })),
+        },
+    });
+    // What reading it again answers: as many of `total` picture pages as the room takes.
+    const reads = (total) => async (original, { room }) => {
+        const taken = Math.min(total, room.count);
+        return listed(0, { pictures: taken, leftOut: total - taken }).file;
+    };
+    const refill = (entries, signal = new AbortController().signal) => refillPictures(entries, { signal, onProgress: () => {} });
+    const counts = (entries) => entries.map(({ file }) => file.pictures?.length);
+
+    beforeEach(() => {
+        vi.mocked(readPdf).mockReset();
+    });
+
+    test('a PDF that found no room is read again once it is freed, keeping its place and id', async () => {
+        vi.mocked(readPdf).mockImplementation(reads(70));
+        const second = listed(2, { leftOut: 70, room: { count: 0, bytes: 40 * MB } });
+        const notes = { id: 3, file: file(makeDocx(LINES), 'notes.docx') };
+
+        const after = await refill([second, notes]);
+
+        expect(after.map((e) => e.id)).toEqual([2, 3]);
+        expect(after[0].file.pictures).toHaveLength(60);
+        expect(after[0].file.original).toBe(second.file.original);
+        expect(after[0].file.room.count).toBe(60);
+        expect(after[1]).toBe(notes);
+        expect(vi.mocked(readPdf).mock.calls[0][0]).toBe(second.file.original);
+    });
+
+    test('the freed room goes down the list, each PDF getting what the others leave', async () => {
+        vi.mocked(readPdf).mockImplementationOnce(reads(50)).mockImplementationOnce(reads(30));
+
+        const after = await refill([
+            listed(1, { leftOut: 50, room: { count: 0, bytes: 40 * MB } }),
+            listed(2, { leftOut: 30, room: { count: 0, bytes: 40 * MB } }),
+        ]);
+
+        expect(counts(after)).toEqual([50, 10]);
+    });
+
+    test('nothing is read again when no PDF left pages out or a removal freed nothing for it', async () => {
+        const whole = listed(1, { pictures: 4 });
+        const full = listed(2, { pictures: 56, leftOut: 5, room: { count: 56, bytes: 40 * MB } });
+        const photo = { id: 3, file: file(makePng(), 'p.png') };
+
+        await refill([whole, listed(4, { leftOut: 3, room: FULL })]);
+        await refill([whole, full]);
+        await refill([photo]);
+
+        expect(readPdf).not.toHaveBeenCalled();
+    });
+
+    test('the pictures are held to what the other files leave of the upload', async () => {
+        vi.mocked(readPdf).mockImplementation(reads(20));
+        const big = { id: 1, file: { name: 'big.docx', size: 50 * MB } };
+        const other = { id: 2, file: { name: 'other.docx', size: 25 * MB } };
+
+        await refill([big, other, listed(3, { leftOut: 20, room: { count: 0, bytes: 0 } })]);
+
+        expect(vi.mocked(readPdf).mock.calls[0][1].room).toEqual({ count: 60, bytes: 5 * MB - 100 });
+    });
+
+    test.each([[{ fallback: true }], [{ problem: 'locked' }]])('a PDF that reads as %o this time stays as it was', async (answer) => {
+        vi.mocked(readPdf).mockResolvedValue(answer);
+        const before = listed(1, { leftOut: 5, room: { count: 0, bytes: 40 * MB } });
+
+        expect(await refill([before])).toEqual([before]);
+    });
+
+    test('once the dialog is closed nothing else is read', async () => {
+        const controller = new AbortController();
+        vi.mocked(readPdf).mockImplementation(async () => {
+            controller.abort();
+            return null;
+        });
+        const entries = [1, 2].map((id) => listed(id, { leftOut: 5, room: { count: 0, bytes: 40 * MB } }));
+
+        expect(await refill(entries, controller.signal)).toEqual(entries);
+        expect(readPdf).toHaveBeenCalledTimes(1);
     });
 });

@@ -3,7 +3,7 @@ import { Button, Field, Modal, Segment, SelectButton } from "@/shared/ui";
 import useMediaQuery from "@/shared/hooks/useMediaQuery";
 import SourceDropZone from "./SourceDropZone";
 import StoredFilesPicker from "./StoredFilesPicker";
-import prepareSources from "./prepareSources";
+import prepareSources, { refillPictures } from "./prepareSources";
 import useCreateReviewer from "./useCreateReviewer";
 import useSubjectSources from "./useSubjectSources";
 import {
@@ -15,6 +15,7 @@ import {
   problemsMessage,
   questionTypeOptions,
   readNotes,
+  refillRoom,
   takeSources,
 } from "./reviewerForm";
 import NewSubjectNameField from "./NewSubjectNameField";
@@ -100,22 +101,33 @@ export default function NewReviewerDialog({
 
   useEffect(() => () => reading.current?.abort(), []);
 
-  const addFiles = async (picked) => {
-    clearError();
+  // Runs a job that reads the picked files, with the form busy. Answers null if the dialog closed meanwhile.
+  const whileReading = async (job) => {
     setPreparing(true);
     reading.current = new AbortController();
     const { signal } = reading.current;
-    const { prepared, problems } = await prepareSources(picked, { entries, signal, onProgress: setReadingPage });
-    if (signal.aborted) return;
+    const result = await job({ signal, onProgress: setReadingPage });
+    if (signal.aborted) return null;
     setPreparing(false);
-    const taken = takeSources(entries, prepared);
-    setEntries(taken.entries);
-    setPickError(problemsMessage([...problems, ...taken.problems]));
+    return result;
   };
-  const removeFile = (id) => {
-    if (preparing) return; // addFiles builds its list from the one it started with, so a removal now would come back
+
+  const addFiles = async (picked) => {
+    clearError();
+    const read = await whileReading((options) => prepareSources(picked, { entries, ...options }));
+    if (!read) return;
+    const taken = takeSources(entries, read.prepared);
+    setEntries(taken.entries);
+    setPickError(problemsMessage([...read.problems, ...taken.problems]));
+  };
+  const removeFile = async (id) => {
+    if (preparing) return; // the running job builds its list from the one it started with, so a removal now would come back
     setPickError("");
-    setEntries((current) => current.filter((entry) => entry.id !== id));
+    const left = entries.filter((entry) => entry.id !== id);
+    setEntries(left);
+    if (!left.some((entry) => refillRoom(left, entry))) return;
+    const refilled = await whileReading((options) => refillPictures(left, options));
+    if (refilled) setEntries(refilled);
   };
   const toggleStored = (id) => {
     clearError();

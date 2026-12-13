@@ -80,7 +80,8 @@ export const unreadPdfProblem = (file) =>
 // A plain message naming the file when it can't be used, or "" when it can.
 //
 // `file` is a File, or a PDF the browser has already read: { readPdf: true, name, size (what will be
-// sent), originalSize, pages, pageTexts, pictures: [{ page, blob }], leftOut, truncated }.
+// sent), originalSize, pages, pageTexts, pictures: [{ page, blob }], leftOut, truncated, original (the
+// File), room (the picture room it was read with) }.
 export function sourceProblem(file) {
   if (file.readPdf) return pdfSizeProblem(file.name, file.originalSize);
   if (!SOURCE_EXTS.includes(extensionOf(file.name))) {
@@ -152,6 +153,20 @@ export function pictureRoom(entries) {
     count: Math.max(0, MAX_PICTURES - sumBy(used, (pictures) => pictures.count)),
     bytes: Math.max(0, MAX_PICTURE_BYTES - sumBy(used, (pictures) => pictures.bytes)),
   };
+}
+
+// The room to read a listed PDF again with, after a removal: { count, bytes } when it left picture pages
+// out and could now take more than it was read with, else null.
+export function refillRoom(entries, { id, file }) {
+  if (!file.readPdf || !file.leftOut) return null;
+  const others = entries.filter((entry) => entry.id !== id);
+  const room = pictureRoom(others);
+  const used = picturesOf(file);
+  // Its pictures also have to fit next to the other files and its own text.
+  const spare = MAX_SOURCES_BYTES - totalBytes(others.map((entry) => entry.file)) - (file.size - used.bytes);
+  const bytes = Math.min(room.bytes, Math.max(0, spare));
+  const grew = room.count > file.room.count || bytes > file.room.bytes;
+  return grew && room.count > used.count && bytes > used.bytes ? { count: room.count, bytes } : null;
 }
 
 // The neutral lines under the list about PDFs the browser read: picture pages there was no room for,

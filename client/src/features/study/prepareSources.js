@@ -2,7 +2,7 @@ import { extensionOf } from "../files/fileRules.js";
 import shrinkPhoto from "../files/shrinkPhoto.js";
 import stripOfficeMedia from "../files/stripOfficeMedia.js";
 import readPdf from "./readPdf.js";
-import { pdfSizeProblem, pictureRoom, unreadPdfProblem } from "./reviewerForm.js";
+import { pdfSizeProblem, pictureRoom, refillRoom, unreadPdfProblem } from "./reviewerForm.js";
 
 // Makes each file picked for a reviewer as small as its text needs, one after another so only one is
 // unpacked in memory at a time: Word and PowerPoint lose their pictures, big photos shrink, a PDF is
@@ -35,8 +35,24 @@ export default async function prepareSources(files, { entries, signal, onProgres
       if (unread) problems.push(unread);
       else prepared.push(file);
     } else {
-      prepared.push(read);
+      prepared.push({ ...read, original: file, room });
     }
   }
   return { prepared, problems };
+}
+
+// After a removal, reads again the listed PDFs that can now take more picture pages (refillRoom), one
+// after another from the top, so the first gets the freed room first. Answers the list with the same ids
+// in the same order; a PDF that can't be read this time stays as it was.
+export async function refillPictures(entries, { signal, onProgress }) {
+  const list = [...entries];
+  for (let i = 0; i < list.length && !signal.aborted; i += 1) {
+    const room = refillRoom(list, list[i]);
+    if (!room) continue;
+    const { id, file } = list[i];
+    const read = await readPdf(file.original, { room, signal, onProgress });
+    onProgress(null);
+    if (read?.readPdf) list[i] = { id, file: { ...read, original: file.original, room } };
+  }
+  return list;
 }

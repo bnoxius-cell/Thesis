@@ -1,5 +1,6 @@
 import { describe, test, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import http from 'node:http';
+import net from 'node:net';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import request from 'supertest';
@@ -24,7 +25,7 @@ import { reloadFileLimits, setFileLimitsForTests } from '../utils/fileLimits.js'
 import { setFileStoreForTests } from '../utils/fileStore.js';
 import { createMemoryStore } from '../utils/fileStores/memoryStore.js';
 import { removeFiles, storeFile } from '../utils/storedFiles.js';
-import { resetRateLimits } from '../utils/rateLimit.js';
+import { addHits, resetRateLimits } from '../utils/rateLimit.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import { validRegisterPayload } from './helpers/fixtures.js';
 import { registerVerified } from './helpers/signUp.js';
@@ -240,6 +241,29 @@ const withBodySettings = async (settings, work) => {
 };
 // Every body gets `ms` to arrive, whatever its length.
 const fixedDeadline = (ms) => ({ bodyFloorMs: ms, bodyMaxMs: ms });
+
+// Sends the whole of a big body before reading a byte of the answer, as a browser does. A server that
+// closes with some of it unread resets the connection, which rejects here.
+const postLikeABrowser = (user, bytes) => new Promise((resolve, reject) => {
+    const token = jwt.sign({ id: String(user._id) }, process.env.JWT_SECRET);
+    const socket = net.connect(port, '127.0.0.1');
+    socket.pause();
+    socket.on('error', reject);
+    socket.write([
+        'POST /api/reviewers HTTP/1.1', 'Host: 127.0.0.1', `Cookie: token=${token}`,
+        'Content-Type: multipart/form-data; boundary=x', `Content-Length: ${bytes}`, '', '',
+    ].join('\r\n'));
+    socket.write(Buffer.alloc(bytes, 'a'), (error) => {
+        if (error) return reject(error);
+        let raw = '';
+        socket.on('data', (chunk) => { raw += chunk; });
+        socket.on('end', () => {
+            const [head, body] = raw.split('\r\n\r\n');
+            resolve({ status: Number(head.split(' ')[1]), body: JSON.parse(body) });
+        });
+        socket.resume();
+    });
+});
 
 // --- Word and PowerPoint ---
 
@@ -1216,8 +1240,8 @@ describe('a double submit', () => {
         const other = await send(agent, { fields: { notes: 'Osmosis moves water across a membrane. '.repeat(15) } });
         expect(other.status).toBe(409);
         expect(other.body).toMatchObject({ code: 'busy_you', message: "You're already making a reviewer. Try again once it has finished reading." });
-        // Too big to read without a slot: refused before the body.
-        const big = await rawPost(user, { 'content-length': String(2 * MIB) });
+        // Too big to read without a slot: refused and thrown away unread.
+        const big = await postLikeABrowser(user, 2 * MIB);
         expect(big.status).toBe(409);
         expect(big.body.code).toBe('busy_you');
 
@@ -1342,6 +1366,54 @@ describe('jobs holding file bytes', () => {
         held[1]();
         held[1]();
         expect(sourceSlots.inUse()).toBe(0);
+    });
+
+    test.each([
+        ['busy_you', 409, async (user) => [sourceSlots.take(user._id)]],
+        ['busy', 503, async () => [sourceSlots.take('someone'), sourceSlots.take('someone else')]],
+        ['slow_down', 429, async (user) => {
+            useLimits({ reviewerBurst: { limit: 1, windowMs: 60_000 } });
+            addHits(`reviewer:${user._id}`, { limit: 1, windowMs: 60_000 }, 1);
+            return [];
+        }],
+    ])('a big upload refused as %s still gets that answer once it has been sent', async (code, status, arrange) => {
+        const { user } = await signUp();
+        const held = await arrange(user);
+        try {
+            const res = await postLikeABrowser(user, 20 * MIB);
+            expect(res).toMatchObject({ status, body: { success: false, code } });
+        } finally {
+            held.forEach((release) => release());
+        }
+        await noReviewerMade();
+    });
+
+    test('a refused upload is answered when its body is in, and one that never finishes at its deadline', async () => {
+        const { user } = await signUp();
+        const held = [sourceSlots.take('someone'), sourceSlots.take('someone else')];
+        try {
+            const whole = openRaw(user, { 'content-length': '10' }, '12345');
+            let answer;
+            whole.answered.then((res) => { answer = res; });
+            await tick(100);
+            expect(answer).toBeUndefined();
+            whole.req.end('67890');
+            expect((await whole.answered).body.code).toBe('busy');
+            await whole.serverClosed;
+            whole.done();
+
+            await withBodySettings(fixedDeadline(200), async () => {
+                const stalled = openRaw(user, { 'content-length': '5000' }, partialNotes);
+                const res = await stalled.answered;
+                expect(res.body.code).toBe('busy');
+                expect(res.headers.connection).toBe('close');
+                await stalled.serverClosed;
+                stalled.done();
+            });
+        } finally {
+            held.forEach((release) => release());
+        }
+        await noReviewerMade();
     });
 
     test('a signed-out request gets the sign-in answer, not "busy", and takes no slot', async () => {

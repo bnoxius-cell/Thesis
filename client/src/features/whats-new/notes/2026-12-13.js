@@ -2,6 +2,7 @@ export default {
   title: "Bigger PDFs, help contacts and tick boxes",
   items: [
     { tag: "fixed", text: "Pasted notes with unusual spacing no longer slow down reviewer making." },
+    { tag: "fixed", text: "If you start a second reviewer while one is still being read, you now see why instead of a connection error." },
     { tag: "new", text: "You can now find the OLFU Online Concierge and the NCMH crisis hotline in your help contacts." },
     { tag: "improved", text: "Tick boxes, like the ones for agreeing to terms, look cleaner and are easier to see." },
     { tag: "new", text: "Reviewers can now read the pictures in your PDFs, like slides that are mostly images, on up to 60 pages." },
