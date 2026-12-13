@@ -9,6 +9,7 @@ export const fields = ['task'];
 // Tasks are matched by share tag, which every copy of the same task carries.
 export const copies = [taskModel, 'shareTag'];
 export const copyKey = (message) => message.task.shareTag;
+export const liveFields = ['task.shareTag'];
 
 export const build = async (userId, taskId) => {
     const task = isId(taskId) ? await taskModel.findOne({ _id: taskId, owner: userId }) : null;

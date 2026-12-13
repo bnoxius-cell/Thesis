@@ -15,7 +15,8 @@ import { forgetGroupChoices } from '../utils/classChoices.js';
 import { removeGroupData } from '../utils/groupCascade.js';
 import { groupLink, peopleLink } from '../utils/appLinks.js';
 import { uniqueJoinCode } from '../utils/joinCodes.js';
-import { CHAT_CARDS } from '../utils/chatCards/index.js';
+import { CHAT_CARDS, cardContext, hasCopy, addedCounts } from '../utils/chatCards/index.js';
+import { touchCard } from '../utils/chatCards/touch.js';
 
 const MAX_MESSAGE_LENGTH = 1000;
 const INITIAL_MESSAGE_LIMIT = 50;
@@ -25,6 +26,16 @@ const MAX_CHANGES = 200;
 const CHANGES_OVERLAP_MS = 5000;
 const MAX_REACTION_KINDS = 20;
 const REACTION_RATE = { limit: 120, windowMs: 60 * 1000 };
+const CARD_RATE = { limit: 30, windowMs: 60 * 1000 };
+const SHARED_PAGE_SIZE = 30;
+// The Shared list's filters: which message types each one shows. No filter shows every card.
+const SHARED_FILTERS = {
+    tasks: ['task'],
+    study: ['reviewer', 'subject', 'deck', 'pack'],
+    events: ['event', 'invite', 'schedule'],
+    files: ['file'],
+    polls: ['poll'],
+};
 
 const MAX_NAME_LENGTH = 60;
 const MAX_DESCRIPTION_LENGTH = 140;
@@ -35,6 +46,7 @@ const UPCOMING_GRACE_MS = 24 * 60 * 60 * 1000; // the client hides what is befor
 const CARDS = Object.values(CHAT_CARDS);
 const HIDDEN_FIELDS = CARDS.flatMap((card) => card.hidden ?? []);
 const CARD_FIELDS = [...CARDS.flatMap((card) => card.fields), ...HIDDEN_FIELDS];
+const CHANGE_FIELDS = ['type', 'sender', 'reactions', 'deletedByAdmin', ...CARDS.flatMap((card) => card.liveFields ?? [])].join(' ');
 
 // Same shape getGroups returns, so the client can drop an updated group straight into its list.
 const populateGroup = (query) => query
@@ -72,36 +84,25 @@ const serializeReactions = (reactions, userId) => Object.entries(reactions || {}
     return { emoji, count: userIds.length, userIds, mine: userIds.includes(String(userId)) };
 });
 
-// What a poll sends for a message the client already has: its new reactions, or that it was removed.
-const serializeChange = (message, userId) => {
+// What a poll sends for a message the client already has: its new reactions and card state, or that it
+// was removed.
+const serializeChange = (message, userId, context) => {
     const plain = message.toObject({ flattenMaps: true });
     const deleted = plain.type === 'deleted';
+    const live = CHAT_CARDS[plain.type]?.live?.(plain, context);
     return {
         _id: plain._id,
         reactions: serializeReactions(plain.reactions, userId),
         deleted,
         ...(deleted && { type: 'deleted', deletedByAdmin: plain.deletedByAdmin }),
+        ...(live && { live }),
     };
 };
 
-const messageToken = (message) => `message:${message._id}`;
-
-// What a member's own copy of this card would remember it by.
-const copyKeyOf = (message) => (CHAT_CARDS[message.type].copyKey ?? messageToken)(message);
-
-// The keys of the cards among `messages` that the user already has a copy of, by card type.
-const findCopies = async (messages, userId) => new Map(await Promise.all(CARDS.map(async ({ type, copies: [model, field] }) => {
-    const keys = messages.filter((m) => m.type === type).map(copyKeyOf);
-    const found = keys.length
-        ? await model.find({ owner: userId, [field]: { $in: keys } }).select(field).lean()
-        : [];
-    return [type, new Set(found.flatMap((copy) => copy[field]))];
-})));
-
-// Adds `addedByMe` to card messages so the chat can show "In your schedule" instead of offering them again,
-// turns reactions into an ordered list, and shrinks deleted messages to a tombstone.
-const serializeMessages = async (messages, userId) => {
-    const added = await findCopies(messages, userId);
+// Adds `addedByMe` to card messages so the chat can show "In your schedule" instead of offering them again
+// and `added` for how many others did, turns reactions into an ordered list, and shrinks deleted messages to a tombstone.
+const serializeMessages = async (messages, userId, group) => {
+    const context = await cardContext(messages, group);
 
     return messages.map((message) => {
         const plain = message.toObject({ flattenMaps: true });
@@ -118,7 +119,10 @@ const serializeMessages = async (messages, userId) => {
             };
         }
         plain.reactions = serializeReactions(plain.reactions, userId);
-        if (CHAT_CARDS[plain.type]) plain.addedByMe = added.get(plain.type).has(copyKeyOf(plain));
+        if (CHAT_CARDS[plain.type]?.copies) {
+            plain.addedByMe = hasCopy(plain, userId, context);
+            plain.added = addedCounts(plain, context);
+        }
         return plain;
     });
 };
@@ -331,7 +335,7 @@ export const getUpcoming = async (req, res) => {
         });
         newestPerTask.sort((a, b) => a.task.dueDate - b.task.dueDate);
 
-        const serialized = await serializeMessages(newestPerTask.slice(0, UPCOMING_LIMIT), req.userId);
+        const serialized = await serializeMessages(newestPerTask.slice(0, UPCOMING_LIMIT), req.userId, group);
         const deadlines = serialized.map((m) => ({
             _id: m._id,
             task: m.task,
@@ -441,8 +445,8 @@ export const removeMember = async (req, res) => {
 
 // GET /:groupId/messages          -> most recent messages, oldest first
 // GET /:groupId/messages?after=id -> only messages newer than `id` (used for polling)
-// Add &since=<ISO time> (the previous response's serverTime) to also get `changes`: reactions
-// and deletes on messages up to `after`, which the polling client already has.
+// Add &since=<ISO time> (the previous response's serverTime) to also get `changes`: reactions, deletes
+// and card state on messages up to `after`, which the polling client already has.
 export const getMessages = async (req, res) => {
     try {
         const group = await loadGroupForMember(req, res);
@@ -489,7 +493,7 @@ export const getMessages = async (req, res) => {
 
         const body = {
             success: true,
-            messages: await serializeMessages(messages, req.userId),
+            messages: await serializeMessages(messages, req.userId, group),
             readNotifications,
             serverTime: serverTime.toISOString(),
         };
@@ -501,13 +505,47 @@ export const getMessages = async (req, res) => {
             })
                 .sort({ updatedAt: -1 })
                 .limit(MAX_CHANGES)
-                .select('type reactions deletedByAdmin');
-            body.changes = changed.map((message) => serializeChange(message, req.userId));
+                .select(CHANGE_FIELDS);
+            const context = await cardContext(changed, group);
+            body.changes = changed.map((message) => serializeChange(message, req.userId, context));
         }
         res.json(body);
     } catch (error) {
         console.error('Get messages error:', error);
         res.status(500).json({ success: false, message: 'Could not load messages.' });
+    }
+};
+
+// GET /:groupId/shared?kind=&before=  Members only. The cards posted in the chat, newest first, a page at a
+// time. `before` is the oldest id the client already has.
+export const getShared = async (req, res) => {
+    try {
+        const group = await loadGroupForMember(req, res);
+        if (!group) return;
+
+        const { kind = 'all', before } = req.query;
+        if (kind !== 'all' && !Object.hasOwn(SHARED_FILTERS, kind)) {
+            return res.status(400).json({ success: false, message: "That filter isn't available." });
+        }
+        if (before !== undefined && !isId(before)) return res.status(404).json({ success: false, message: 'Message not found' });
+
+        // One more than a page, to know whether there is another.
+        const found = await groupMessageModel.find({
+            group: group._id,
+            type: kind === 'all' ? { $nin: ['text', 'deleted'] } : { $in: SHARED_FILTERS[kind] },
+            ...(before && { _id: { $lt: before } }),
+        })
+            .sort({ _id: -1 })
+            .limit(SHARED_PAGE_SIZE + 1)
+            .populate('sender', 'name avatar');
+
+        res.json({
+            success: true,
+            messages: await serializeMessages(found.slice(0, SHARED_PAGE_SIZE), req.userId, group),
+            hasMore: found.length > SHARED_PAGE_SIZE,
+        });
+    } catch (error) {
+        serverError(res, 'getShared error', error);
     }
 };
 
@@ -527,6 +565,9 @@ export const sendMessage = async (req, res) => {
 
         const card = CARDS.find(({ bodyKey }) => req.body[bodyKey]);
         if (card) {
+            if (!hit(`card:${req.userId}`, CARD_RATE).ok) {
+                return res.status(429).json({ success: false, message: 'Slow down a little.' });
+            }
             const built = await card.build(req.userId, req.body[card.bodyKey], { group });
             if (built.error) return res.status(built.status).json({ success: false, message: built.error });
             Object.assign(messageData, built.fields);
@@ -544,7 +585,7 @@ export const sendMessage = async (req, res) => {
 
         const message = await groupMessageModel.create(messageData);
         await message.populate('sender', 'name avatar');
-        const [serialized] = await serializeMessages([message], req.userId);
+        const [serialized] = await serializeMessages([message], req.userId, group);
 
         const senderName = message.sender?.name || 'Someone';
         const share = CHAT_CARDS[message.type]?.notice(message);
@@ -644,7 +685,7 @@ export const deleteMessage = async (req, res) => {
                 { returnDocument: 'after' }
             ) || await groupMessageModel.findById(message._id); // deleted a moment ago by someone else
         }
-        res.json({ success: true, message: (await serializeMessages([tombstone], req.userId))[0] });
+        res.json({ success: true, message: (await serializeMessages([tombstone], req.userId, group))[0] });
     } catch (error) {
         serverError(res, 'deleteMessage error', error);
     }
@@ -671,6 +712,7 @@ export const saveFromMessage = async (req, res) => {
         const saved = await save(message, req.userId);
         if (!saved) return res.status(409).json(ALREADY_SAVED);
         if (saved.error) return res.status(saved.status).json({ success: false, message: saved.error });
+        await touchCard({ _id: message._id });
         res.status(201).json({ success: true, saved });
     } catch (error) {
         serverError(res, 'saveFromMessage error', error);
