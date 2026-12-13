@@ -1,5 +1,5 @@
-import { BookOpen, CalendarDays, Clock, FileText, Layers, ListChecks } from "lucide-react";
-import { taskDueText } from "@/features/details/detailText";
+import { BookOpen, Calendar, CalendarDays, ClipboardCheck, Clock, FileText, Layers, ListChecks } from "lucide-react";
+import { kindName, shortDay, taskDueText, timeSpan } from "@/features/details/detailText";
 import { timeRangeText } from "@/features/plan/entryTime";
 import { deckHref, FLASHCARDS_TAB } from "@/features/flashcards/flashcardLinks";
 import { saveFromMessage } from "@/shared/api/groups";
@@ -22,11 +22,21 @@ const classTimeText = (time) => {
 // Due soon reads as a warning, past due as a problem, anything further out as plain information.
 const dueTone = (days) => (days < 0 ? "danger" : days < 7 ? "watch" : "neutral");
 
+// The countdown on an exam or event. A date that has gone by is information, not something overdue.
+const countdownChip = (date, now) => {
+  const { days } = dueChip(date, now);
+  if (days < 0) return { label: "Passed", tone: "neutral" };
+  const label = days === 0 ? "Today" : days === 1 ? "Tomorrow" : `In ${days} days`;
+  return { label, tone: dueTone(days) };
+};
+
 // How each shared card looks and what its button does, by message type (Figma SH-2; the timetable keeps 64:302).
 //   field        where the snapshot sits on the message
 //   icon         the lucide icon on the card's tile
 //   inline       the timetable's older layout: icon beside the name, no kind label, a chip once added
 //   eyebrow      the kind label above the name (every layout but inline)
+//   head         optional (message) => { icon, eyebrow }, for a type whose two depend on what was shared
+//   closed       optional (message, now) => true once it is too late to add, so no button is drawn
 //   title, sub   the card's two text lines, from the message (and who sent it, for the timetable)
 //   chip         optional { label, tone } under the text, from the message and the current time
 //   rows         optional (message) => [{ icon, text }] short lines under the text (a subject's class times)
@@ -67,6 +77,20 @@ export const SHARE_CARDS = {
     toast: "Added to your plan.",
     alreadyIs409: true,
     add: (plan, m) => importSharedTask(m.task.shareTag),
+  },
+  event: {
+    field: "event",
+    head: (m) => ({ icon: m.event.kind === "exam" ? ClipboardCheck : Calendar, eyebrow: kindName(m.event.kind) }),
+    own: true,
+    title: (m) => m.event.title,
+    sub: (m) => [shortDay(m.event.date), timeSpan(m.event.startTime, m.event.endTime), m.event.location].filter(Boolean).join(" · "),
+    chip: (m, now) => countdownChip(m.event.date, now),
+    closed: (m, now) => dueChip(m.event.date, now).days < 0,
+    action: "Add to my plan",
+    busy: "Adding...",
+    done: "In your plan",
+    toast: "Added to your plan.",
+    add: (plan, m) => importSharedTimetable(plan.groupId, m._id, [m.event._id]),
   },
   reviewer: {
     field: "reviewer",

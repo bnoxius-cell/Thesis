@@ -1,7 +1,7 @@
 import ShareCard from "./ShareCard";
 import { SHARE_CARDS } from "./shareCards";
 
-// One message. A shared task, reviewer or timetable is a card (shareCards.js); a message someone removed
+// One message. Something shared (a task, a reviewer, an exam...) is a card (shareCards.js); a message someone removed
 // shows as a quiet note; anything else is a bubble of text.
 export default function MessageBubble({ message, mine, sender, plan }) {
   if (message.deleted) {

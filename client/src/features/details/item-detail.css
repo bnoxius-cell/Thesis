@@ -373,5 +373,12 @@
     .item-footer__edit:first-child {
       grid-column: 1 / -1;
     }
+    .item-footer--thirds {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .item-footer--thirds .item-footer__share {
+      order: 0;
+      grid-column: auto;
+    }
   }
 }

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { BookOpen, CalendarDays, Clock, FileText, MapPin, Shapes, Timer, Video } from "lucide-react";
+import { BookOpen, CalendarDays, Clock, FileText, MapPin, Shapes, Share, Timer, Video } from "lucide-react";
 import { toast } from "react-toastify";
 import { createSubject } from "@/shared/api/subjects";
 import { Button, Chip } from "@/shared/ui";
@@ -14,8 +14,8 @@ import { entryIsLive, entrySubject, planDayHref, repeatText, subjectHref } from 
 
 // A class, activity, exam or event in the details window (Figma D2), on day `iso`. The week overview's entries
 // carry the timetable they come from and whether the student may change them (`scheduleTitle`, `canEdit`);
-// when `canEdit` is false the window says so instead of drawing Edit and Delete. `onEdit` and `onDelete`
-// are passed only when the student can use them, and a missing one draws no button. `focus` ("edit" or
+// when `canEdit` is false the window says so instead of drawing Edit and Delete. `onShare`, `onEdit` and
+// `onDelete` are passed only when the student can use them, and a missing one draws no button. `focus` ("edit" or
 // "delete") puts focus on that button when the window comes back from its dialog.
 // A class of a timetable shared with the student (it carries `myChoice`) also shows what they chose for it, and
 // when the page gave a `choice` (useClassChoice) the ways to change that: see useEntryLayer. On such a class
@@ -23,7 +23,7 @@ import { entryIsLive, entrySubject, planDayHref, repeatText, subjectHref } from 
 // A class that is none of the student's subjects (Figma CT-F3 429:1682, viewer 429:2249) says so and offers "Make
 // it a subject": it creates one named like the class, tells the page (`onSubjectMade` reads the week and subjects
 // again, which links the class by name) and the window then offers "Open subject" in its place.
-export default function EntryDetails({ entry, iso, subjects, context, choice, onClose, onBack, returnFocusRef, focus, onEdit, onDelete, onSubjectMade }) {
+export default function EntryDetails({ entry, iso, subjects, context, choice, onClose, onBack, returnFocusRef, focus, onShare, onEdit, onDelete, onSubjectMade }) {
   const editRef = useRef(null);
   const deleteRef = useRef(null);
   const now = useNow();
@@ -66,6 +66,10 @@ export default function EntryDetails({ entry, iso, subjects, context, choice, on
           Delete
         </Button>
       )}
+      share={onShare && (
+        <Button variant="secondary" icon={Share} className="item-footer__share" onClick={() => onShare(entry)}>Share</Button>
+      )}
+      thirds={Boolean(onShare && onEdit && onDelete)}
       edit={(!layer || layer.isCopy) && canChange && onEdit && (
         <Button ref={editRef} variant="secondary" className="item-footer__edit" onClick={() => onEdit(entry, handlers)}>
           Edit

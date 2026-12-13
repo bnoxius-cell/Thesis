@@ -28,11 +28,12 @@ export default function ItemDetailDialog({ title, subtitle, onClose, onBack, foo
 // The buttons under the details, in the same order everywhere (plan 25 R3): Delete at the left, then Share, Edit,
 // then the go-to button. Each one is passed in only when the student may use it, so a missing one just
 // isn't drawn. `note` is the muted line that takes the place of Edit and Delete on a read-only item.
-// On a phone the go-to button goes on top at full width, then Share, with Delete and Edit as two halves under it.
-export function DetailFooter({ note, remove, share, edit, primary }) {
+// On a phone the go-to button goes on top at full width, then Share, with Delete and Edit as two halves under it,
+// or with `thirds` (Figma F49-3d) Delete, Share and Edit side by side under it.
+export function DetailFooter({ note, remove, share, edit, primary, thirds }) {
   if (!note && !remove && !share && !edit && !primary) return null;
   return (
-    <div className="item-footer">
+    <div className={`item-footer ${thirds ? "item-footer--thirds" : ""}`.trim()}>
       {note && (
         <p className="item-footer__note">
           <Eye size={16} aria-hidden="true" />
