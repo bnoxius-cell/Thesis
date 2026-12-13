@@ -123,6 +123,25 @@ describe('added counts on cards', () => {
     });
 });
 
+describe('a card that cannot be marked as changed', () => {
+    test('is logged, and the copy is still reported as added', async () => {
+        const { alice, bob, group } = await setup();
+        const task = await shareTask(alice, group);
+        const reviewer = await shareReviewer(alice, group);
+        const timetable = await shareTimetable(alice, group);
+        const update = vi.spyOn(groupMessageModel, 'updateOne').mockRejectedValue(new Error('db down'));
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        expect((await importTask(bob, task, { groupId: group._id, messageId: task._id })).status).toBe(200);
+        expect((await save(bob, group, reviewer)).status).toBe(201);
+        expect((await importTimetable(bob, group, timetable)).status).toBe(201);
+        expect(log.mock.calls.filter(([label]) => label === 'touchCard error:')).toHaveLength(3);
+
+        update.mockRestore();
+        log.mockRestore();
+    });
+});
+
 describe('live changes', () => {
     // The poll looks a little further back than `since`, so the message is aged past that first.
     const poll = async (agent, group, last, since) => (await agent.get(`/api/groups/${group._id}/messages`)
