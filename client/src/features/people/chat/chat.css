@@ -123,10 +123,34 @@
   .people-composer {
     display: flex;
     flex: none;
+    flex-wrap: wrap; /* a staged card takes its own line above the box */
     align-items: flex-end;
-    gap: var(--space-3);
+    gap: var(--space-2) var(--space-3);
     padding: var(--space-4) var(--space-5);
     border-top: 1px solid var(--border);
+  }
+  /* The + (Figma F49-1) is as tall as the box, and turns into an x while the picker is open. */
+  .people-composer__add .ui-icon-btn__face {
+    width: 44px;
+    height: 44px;
+    border-color: var(--border-input);
+    background: var(--surface);
+  }
+  .people-composer__add[aria-expanded="true"] .ui-icon-btn__face {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .people-composer__add svg {
+    transition: transform 150ms var(--ease-out);
+  }
+  .people-composer__add[aria-expanded="true"] svg {
+    transform: rotate(45deg);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .people-composer__add:hover:not([aria-expanded="true"]) .ui-icon-btn__face {
+      background: var(--surface-2);
+    }
   }
   .people-composer__box {
     display: block;
@@ -193,6 +217,7 @@
   /* Phone (67:939): a hairline above, the foot of the screen clear of the home bar. */
   @media (max-width: 1023px) {
     .people-composer {
+      column-gap: var(--space-2);
       padding: var(--space-3) max(var(--space-4), env(safe-area-inset-right))
         max(var(--space-4), env(safe-area-inset-bottom)) max(var(--space-4), env(safe-area-inset-left));
     }

@@ -1,0 +1,263 @@
+/* The + picker and the staged item (Figma F49-1). */
+@layer pages {
+  /* ---- Popover: a dialog with no scrim, pinned above the + button ---- */
+  .attach-overlay {
+    display: block;
+    padding: 0;
+    background: transparent;
+    animation: none;
+  }
+  .attach-popover {
+    position: absolute;
+    width: 320px;
+    max-width: calc(100vw - 16px);
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-2);
+    transform-origin: bottom left;
+    animation: attach-pop-in 150ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .attach-popover[data-keyboard] {
+    animation: none;
+  }
+  .attach-popover[data-closing] {
+    animation: attach-pop-out 100ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+  }
+
+  /* ---- Phone sheet ---- */
+  .attach-sheet.ui-modal--sheet {
+    max-height: 90%;
+    animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  /* The list scrolls on its own, so the search box stays put. */
+  .attach-picker {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-height: 0;
+    outline: none;
+  }
+  .attach-head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .attach-head__title {
+    margin: 0;
+    color: var(--text-primary);
+    font: 600 var(--text-sm) / 20px var(--font-ui);
+  }
+  .attach-search {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-2);
+    box-sizing: border-box;
+    height: 44px;
+    padding: 0 12px;
+    border: 2px solid transparent;
+    border-radius: var(--radius-pill);
+    background: var(--surface-2);
+    color: var(--text-muted);
+  }
+  .attach-search:focus-within {
+    border-color: var(--accent);
+  }
+  .attach-search .attach-search__input {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-primary);
+    font: 400 var(--text-sm) / 20px var(--font-ui);
+    outline: none;
+  }
+  .attach-search__input::placeholder {
+    color: var(--text-muted);
+    opacity: 1;
+  }
+
+  .attach-list {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .attach-group {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .attach-group__head {
+    margin: 0;
+    padding: 10px 10px 4px;
+    color: var(--text-muted);
+    font: 600 var(--text-xs) / 16px var(--font-ui);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .attach-row {
+    display: flex;
+    flex: none;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-3);
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--text-primary);
+    text-align: left;
+    cursor: pointer;
+  }
+  .attach-row--kind {
+    min-height: 40px;
+    font: 500 var(--text-sm) / 20px var(--font-ui);
+  }
+  .attach-row--item {
+    min-height: 52px;
+    padding-block: 6px;
+  }
+  .attach-row:active {
+    background: var(--surface-2);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .attach-row:hover {
+      background: var(--surface-2);
+    }
+  }
+  .attach-row:focus-visible {
+    background: var(--accent-soft);
+    outline-offset: -2px;
+  }
+  .attach-row__icon {
+    flex: none;
+    color: var(--accent);
+  }
+  .attach-row__label {
+    flex: 1 1 auto;
+  }
+  .attach-row__chevron {
+    flex: none;
+    color: var(--text-muted);
+  }
+
+  .attach-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .attach-text__title {
+    color: var(--text-primary);
+    font: 600 var(--text-sm) / 20px var(--font-ui);
+  }
+  .attach-text__detail {
+    color: var(--text-muted);
+    font: 400 var(--text-xs) / 18px var(--font-ui);
+  }
+  /* The muted grey is too faint on the highlighted row. */
+  .attach-row:focus-visible .attach-text__detail {
+    color: var(--text-secondary);
+  }
+
+  .attach-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-2) 10px;
+  }
+  .attach-note {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+    margin: 0;
+    padding: var(--space-6) var(--space-4);
+    color: var(--text-secondary);
+    font: 400 var(--text-sm) / 20px var(--font-ui);
+    text-align: center;
+  }
+  .attach-note p {
+    margin: 0;
+  }
+  .attach-note__icon {
+    color: var(--danger);
+  }
+
+  /* ---- Staged item, on its own line above the box ---- */
+  .attach-staged {
+    display: flex;
+    flex: 0 0 100%;
+    align-items: center;
+    gap: var(--space-3);
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 56px;
+    padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+    border-radius: var(--radius-lg);
+    background: var(--surface-2);
+    animation: attach-staged-in 160ms var(--ease-out);
+  }
+  .attach-staged__tile {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-md);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .attach-staged .attach-text__detail {
+    color: var(--text-secondary);
+  }
+
+  @media (max-width: 719.98px) {
+    .attach-row--kind {
+      min-height: 48px;
+    }
+    /* 16px keeps iOS from zooming the page when the box is tapped. */
+    .attach-search .attach-search__input {
+      font-size: var(--text-md);
+    }
+  }
+
+  @keyframes attach-pop-in {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
+  @keyframes attach-pop-out {
+    to {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
+  @keyframes attach-staged-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+}

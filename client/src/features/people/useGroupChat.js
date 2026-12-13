@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-toastify";
-import { fetchMessages, sendMessage } from "@/shared/api/groups";
+import { fetchMessages, sendMessage, shareToGroup } from "@/shared/api/groups";
 import usePolling from "@/shared/hooks/usePolling";
 import { mergeIncoming, mergeSent } from "./chatMessages";
 
@@ -14,6 +14,8 @@ const QUIET_AFTER_MS = [60000, 5 * 60000];
 //   status   "loading" | "ready" | "failed" | "gone" (the group is no longer there for this student)
 //   send     send(text) shows the message at once and answers { ok }. On failure the row goes away
 //            and a toast says why, so the caller can put the text back in the box
+//   sendCard  sendCard(body) posts one of the student's items as a card (see shareToGroup) and answers
+//            { ok }. On failure a toast gives the server's words
 //   retry    tries the first load again
 //   markAdded  markAdded(messageId) flags a shared task, reviewer or timetable card as added to the student's own data
 // It polls every 3 seconds while the tab is in front and the chat is active, then slows down. `onRead` runs when the server has just marked
@@ -87,6 +89,17 @@ export default function useGroupChat(groupId, { me, onRead }) {
     return { ok: true };
   }, [groupId, me, markActive]);
 
+  const sendCard = useCallback(async (body) => {
+    markActive();
+    const res = await shareToGroup(groupId, body);
+    if (!res.data) {
+      toast.error(res.error);
+      return { ok: false };
+    }
+    setMessages((prev) => mergeSent(prev, res.data.message));
+    return { ok: true };
+  }, [groupId, markActive]);
+
   // A shared card turns into its done state ("In your plan", "Saved to Study") once its copy is in. Polls don't carry that flag.
   const markAdded = useCallback((messageId) => {
     setMessages((prev) => prev.map((m) => (m._id === messageId ? { ...m, addedByMe: true } : m)));
@@ -98,5 +111,5 @@ export default function useGroupChat(groupId, { me, onRead }) {
   }, [poll]);
 
   const items = useMemo(() => [...messages, ...pending], [messages, pending]);
-  return { items, status, error, send, retry, markAdded };
+  return { items, status, error, send, sendCard, retry, markAdded };
 }
