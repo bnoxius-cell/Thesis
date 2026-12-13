@@ -1722,7 +1722,11 @@ describe('a PDF read in the browser', () => {
     const readsPages = (answer = (pages) => pages.map(readText), seen = {}) => async (req) => {
         if (req.schema !== TRANSCRIBE_PAGES_SCHEMA) return { data: aiOutput(), model: 'gemini-test' };
         const at = (seen.progress ??= []).push(null) - 1;
-        seen.progress[at] = (await reviewerModel.findOne().select('progress').lean()).progress;
+        // No call returns before the first one's read, so a later batch can't move the count under it.
+        const read = reviewerModel.findOne().select('progress').lean().then((doc) => doc.progress);
+        seen.first ??= read;
+        seen.progress[at] = await read;
+        await seen.first;
         const result = answer(req.files.map(pageOf));
         if (result instanceof Error) throw result;
         return { data: { pages: result }, model: 'gemini-test' };
