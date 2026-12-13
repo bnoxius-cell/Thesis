@@ -1,8 +1,10 @@
 import { useCallback, useRef, useState } from "react";
 import useNow from "@/shared/hooks/useNow";
 import { canShareTask, isStoredTask } from "@/shared/lib/taskRules";
+import { isUpcomingOneOff } from "@/shared/lib/entryRules";
 import { useShareToGroup } from "@/features/share";
 import { useClassChoice } from "@/features/plan/shared";
+import { toISODate } from "@/utils/scheduleUtils";
 import TaskDetails from "./TaskDetails";
 import EntryDetails from "./EntryDetails";
 import DayWindow from "./DayWindow";
@@ -21,8 +23,8 @@ const isPrepTask = (task) => task.isExam || String(task._id).startsWith("exam:")
 // dialog came and went. `onEditTask`, `onDeleteTask`, `onEditEntry` and `onDeleteEntry` are optional; each one is
 // called with the item and `{ close, reopen }` (close this window; reopen it on an item, focus on
 // its "edit" or "delete" button), and without it the
-// window draws no such button. Every task of theirs also gets Share, which opens "Share to a group" over the window
-// (the dialog is part of `dialog`). Edit and Delete are drawn only for a task with a real id, and for an entry the
+// window draws no such button. Every task of theirs, and every upcoming one-off exam or event in their own timetables,
+// also gets Share, which opens "Share to a group" over the window (the dialog is part of `dialog`). Edit and Delete are drawn only for a task with a real id, and for an entry the
 // student can change (`canEdit`).
 // `onChanged` is how a page that shows the week takes news of a change to the student's own choices on a class of
 // a timetable shared with them (hide it, keep their own version, ...): it reads its week again. Without it the
@@ -122,6 +124,7 @@ export default function useItemDetail({
         onBack={day ? backToDay : undefined}
         returnFocusRef={row}
         focus={item.focus}
+        onShare={item.entry.own && isUpcomingOneOff(item.entry, toISODate(now)) ? (entry) => sharing.open("event", entry) : undefined}
         onEdit={replacingEntry(onEditEntry)}
         onDelete={replacingEntry(onDeleteEntry)}
         onSubjectMade={onChanged}

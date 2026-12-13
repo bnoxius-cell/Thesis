@@ -6,7 +6,7 @@ import useNow from "@/shared/hooks/useNow";
 import { ErrorNote } from "@/features/share";
 import { SHARE_CARDS } from "./shareCards";
 
-// Something a person posted in the chat as a card (Figma SH-2): a task, a reviewer, a subject, a deck or a timetable. The reader gets
+// Something a person posted in the chat as a card (Figma SH-2): a task, a reviewer, a subject, a deck, a timetable, an exam or an event. The reader gets
 // one button that makes their own copy. Working, failed (with the reason and "Try again") and done show on the card
 // itself. The sender's own card has no button. What each kind says and calls is in shareCards.js.
 //   plan   { groupId, onAdded } from the group view
@@ -14,7 +14,7 @@ export default function ShareCard({ message, mine, sender, plan }) {
   const card = SHARE_CARDS[message.type];
   const now = useNow();
   const [work, setWork] = useState({ busy: false, error: "", saved: null, justAdded: false });
-  const Icon = card.icon;
+  const { icon: Icon, eyebrow } = card.head?.(message) ?? card;
   const title = card.title(message);
   const by = mine ? "you" : sender?.name ?? message.schedule?.ownerName ?? "someone";
   const chip = card.chip?.(message, now);
@@ -58,7 +58,7 @@ export default function ShareCard({ message, mine, sender, plan }) {
         <span>Shared by you. Groupmates add their own copy.</span>
       </p>
     );
-  } else {
+  } else if (!card.closed?.(message, now)) {
     footer = (
       <>
         {work.error && <ErrorNote>{work.error}</ErrorNote>}
@@ -93,7 +93,7 @@ export default function ShareCard({ message, mine, sender, plan }) {
             <span className="people-card__tile">
               <Icon size={20} aria-hidden="true" />
             </span>
-            <span className="people-card__eyebrow">{card.eyebrow}</span>
+            <span className="people-card__eyebrow">{eyebrow}</span>
           </div>
           <div className="people-card__text">
             <p className="people-card__title">{title}</p>

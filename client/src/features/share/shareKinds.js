@@ -1,5 +1,5 @@
-import { BookOpen, CalendarDays, FileText, Layers, ListChecks } from "lucide-react";
-import { taskDueText } from "@/features/details/detailText";
+import { BookOpen, CalendarDays, ClipboardCheck, FileText, Layers, ListChecks } from "lucide-react";
+import { clock, kindName, shortDay, taskDueText } from "@/features/details/detailText";
 
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -24,6 +24,14 @@ export const SHARE_KINDS = {
     body: (timetable) => ({ scheduleId: timetable._id }),
     title: (timetable) => timetable.title,
     line: (timetable) => `Timetable · ${count(timetable.entryCount ?? 0, "entry", "entries")}`,
+  },
+  // A one-off exam or event: an entry plus the `scheduleId` and `entryId` it lives under.
+  event: {
+    icon: ClipboardCheck,
+    blurb: "Your groupmates get a copy to add to their own plan. Later changes stay with you.",
+    body: ({ scheduleId, entryId }) => ({ entry: { scheduleId, entryId } }),
+    title: (entry) => entry.title,
+    line: (entry) => `${kindName(entry.kind)} · ${shortDay(entry.date)}, ${clock(entry.startTime)}`,
   },
   reviewer: {
     icon: FileText,

@@ -1,15 +1,33 @@
 import { fetchFlashcards } from "@/shared/api/flashcards";
 import { fetchReviewers } from "@/shared/api/reviewers";
-import { fetchTimetables } from "@/shared/api/schedules";
+import { fetchTimetable, fetchTimetables } from "@/shared/api/schedules";
 import { fetchSubjects } from "@/shared/api/subjects";
 import { fetchTasks } from "@/shared/api/tasks";
-import { taskDueText } from "@/features/details/detailText";
+import { clock, kindName, shortDay, taskDueText } from "@/features/details/detailText";
 import { plural } from "@/shared/lib/plural";
 import { canShareTask } from "@/shared/lib/taskRules";
+import { isUpcomingOneOff } from "@/shared/lib/entryRules";
+import { toISODate } from "@/utils/scheduleUtils";
 
 const joined = (...parts) => parts.filter(Boolean).join(" · ");
 
 const hoursText = (hours) => (hours >= 5 ? "5 h or more" : `about ${hours} h`);
+
+const isOwnTimetable = (timetable) => timetable.role === "owner" && !timetable.group;
+
+// The list of timetables comes without entries, so each of the student's own is read for its exams and events.
+async function loadOwnEntries() {
+  const list = await fetchTimetables();
+  if (!list.data) return list;
+  const owned = list.data.schedules.filter((s) => isOwnTimetable(s) && s.entryCount > 0);
+  const answers = await Promise.all(owned.map((s) => fetchTimetable(s._id)));
+  const failed = answers.find((res) => !res.data);
+  if (failed) return failed;
+  const entries = answers.flatMap(({ data: { schedule } }) =>
+    schedule.entries.map((entry) => ({ ...entry, scheduleId: schedule._id, entryId: entry._id })),
+  );
+  return { data: { entries } };
+}
 
 // What the + picker can attach, in the order it lists them. Pure data: a new kind is one entry here and one
 // in SHARE_KINDS (same key), which gives its icon, title, staged line and request body.
@@ -38,8 +56,22 @@ export const ATTACH_KINDS = [
     name: "Timetable",
     noun: "timetables",
     load: fetchTimetables,
-    items: ({ schedules }) => schedules.filter((s) => s.role === "owner" && !s.group && s.entryCount > 0),
+    items: ({ schedules }) => schedules.filter((s) => isOwnTimetable(s) && s.entryCount > 0),
     detail: (timetable) => `${timetable.entryCount} ${timetable.entryCount === 1 ? "entry" : "entries"}`,
+  },
+  {
+    key: "event",
+    label: "Exam or event",
+    name: "Exam or event",
+    noun: "exams or events",
+    load: loadOwnEntries,
+    items: ({ entries }) => {
+      const today = toISODate(new Date());
+      return entries
+        .filter((entry) => isUpcomingOneOff(entry, today))
+        .sort((a, b) => `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`));
+    },
+    detail: (entry) => joined(kindName(entry.kind), shortDay(entry.date), clock(entry.startTime)),
   },
   {
     key: "subject",

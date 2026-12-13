@@ -10,8 +10,8 @@ Read this, then `roadmap.md` (ordered open work) and `next-prompt.md` (only if i
 ## Chats and sharing (plan 49, owner 2026-12-13 "do it all")
 - Merged, not on `production`: A1 (Groups tab is now Chats), A2 (+ picker), A3 (`#` search; tester passed twice).
 - B1 (server card registry in `server/utils/chatCards/`) merged, 2900 tests pass.
-- B2 (exam and event cards, server) merged, 2911 tests pass.
-- Next: B3 to C2 (frames F49-3, F49-4 drawn), then the Release 1 gate (What's new note, owner pushes). Owner answers are at the end of plan section 6 (polls show who voted).
+- B2 and B3 (exam and event cards) merged; 2911 server tests pass, B3 tester passed.
+- Next: C1 then C2 (frames F49-3, F49-4 drawn), then the Release 1 gate (What's new note, owner pushes). Owner answers are at the end of plan section 6 (polls show who voted).
 
 ## Thesis paper
 - Newest: `Downloads/StressCare_ver7.docx` = ver6 (`TO_PRINT_StressCare_ver6.pdf`) plus section 4.4.1 (algorithm comparison), Tables 13-14, later tables now 15-23, four new references. Live Google Doc not updated.
