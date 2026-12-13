@@ -16,7 +16,8 @@ import { generateJson, isGeminiConfigured } from '../utils/gemini.js';
 import { extractDocxText } from '../utils/officeText.js';
 import { generationSettings, settleGenerationJobs, DAILY_GENERATION_LIMIT } from '../controllers/reviewerController.js';
 import { slotlessReads, sourceSettings, sourceSlots } from '../utils/reviewerSource.js';
-import { TRANSCRIBE_SCHEMA } from '../utils/reviewerContent.js';
+import { TRANSCRIBE_PAGES_SCHEMA, TRANSCRIBE_SCHEMA } from '../utils/reviewerContent.js';
+import { imageInfo } from '../utils/imageInfo.js';
 import { monthId } from '../utils/fileBudget.js';
 import { detectFileType } from '../utils/fileTypes.js';
 import { reloadFileLimits, setFileLimitsForTests } from '../utils/fileLimits.js';
@@ -1637,5 +1638,88 @@ describe('a PDF read in the browser', () => {
         const res = await sendRead(agent, { ...withPages(count), fields: { questionCount: '15' } });
         expect(res.status).toBe(201);
         expect(await aiRequestModel.countDocuments()).toBe(rows);
+    });
+
+    // Each page picture is as wide as 100 plus its page number, so the fake Gemini knows which it was sent.
+    const pictureOf = (page) => makeJpeg(100 + page, 100);
+    const pageOf = (file) => imageInfo(file.data).width - 100;
+    const readText = (page) => `Read from the picture of page ${page}. ${STUDY_LINES[0]}`;
+
+    // A Gemini that answers a batch of page pictures with `answer(pages)` (an Error is thrown) and writes
+    // the reviewer as usual. `seen.progress` keeps what was saved when each batch was asked for.
+    const readsPages = (answer = (pages) => pages.map(readText), seen = {}) => async (req) => {
+        if (req.schema !== TRANSCRIBE_PAGES_SCHEMA) return { data: aiOutput(), model: 'gemini-test' };
+        const at = (seen.progress ??= []).push(null) - 1;
+        seen.progress[at] = (await reviewerModel.findOne().select('progress').lean()).progress;
+        const result = answer(req.files.map(pageOf));
+        if (result instanceof Error) throw result;
+        return { data: { pages: result }, model: 'gemini-test' };
+    };
+    const batches = () => generateJson.mock.calls.map(([req]) => req).filter((req) => req.schema === TRANSCRIBE_PAGES_SCHEMA);
+    // A read PDF of `pages` pages whose pages in `picturePages` also come as pictures.
+    const scanned = (picturePages, texts) => ({
+        manifest: [readEntry({ pages: texts.length, picturePages })], texts: [texts.join('\f')], pictures: picturePages.map(pictureOf),
+    });
+    const made = async (res) => {
+        await settleGenerationJobs();
+        await slotsFree();
+        return reviewerModel.findById(res.body.reviewer._id).select('+sourceText').lean();
+    };
+
+    test('picture pages are read five to a call, each transcription in its page\'s place', async () => {
+        const { agent } = await signUp();
+        const seen = {};
+        generateJson.mockImplementation(readsPages(undefined, seen));
+        const picturePages = [1, 3, ...upTo(14).slice(4)];
+        const texts = upTo(14).map((page) => (picturePages.includes(page) ? '' : `Text layer of page ${page}.`));
+        const res = await sendRead(agent, scanned(picturePages, texts));
+        expect(res.status).toBe(201);
+        const reviewer = await made(res);
+
+        expect(batches().map((req) => req.files.map(pageOf))).toEqual([[1, 3, 5, 6, 7], [8, 9, 10, 11, 12], [13, 14]]);
+        expect(batches()[0].files[0].mimeType).toBe('image/jpeg');
+        expect(batches()[2].prompt).toContain('exactly 2 texts');
+        expect(seen.progress[0]).toEqual({ stage: 'reading', done: 0, total: 12 });
+        expect(seen.progress[2]).toMatchObject({ total: 12 });
+        expect(seen.progress[2].done).toBeGreaterThanOrEqual(5);
+        expect(reviewer.sourceText).toBe(upTo(14).map((page) => (picturePages.includes(page) ? readText(page) : texts[page - 1])).join('\n\n'));
+        expect(reviewer.status).toBe('ready');
+        expect(reviewer.sources[0]).toMatchObject({ read: 'picture', skipped: false, chars: reviewer.sourceText.length });
+        expect(reviewer.note).toBe('');
+    });
+
+    test('an answer with the wrong number of texts is all kept, once, at the first page', async () => {
+        const { agent } = await signUp();
+        generateJson.mockImplementation(readsPages((pages) => pages.slice(1).map(readText)));
+        const reviewer = await made(await sendRead(agent, scanned(upTo(5), upTo(5).map((page) => `Layer ${page}.`))));
+
+        expect(reviewer.status).toBe('ready');
+        expect(reviewer.sourceText).toBe([[2, 3, 4, 5].map(readText).join('\n\n'), 'Layer 2.', 'Layer 3.', 'Layer 4.', 'Layer 5.'].join('\n\n'));
+        expect(reviewer.note).toBe('');
+    });
+
+    test('pages that could not be read keep their text layer and are counted in the note', async () => {
+        const { agent } = await signUp();
+        // The second call (pages 6 and 7) keeps failing, and page 2 has nothing readable.
+        generateJson.mockImplementation(readsPages((pages) => (pages.includes(6)
+            ? overloaded()
+            : pages.map((page) => (page === 2 ? '' : readText(page))))));
+        const reviewer = await made(await sendRead(agent, scanned(upTo(7), upTo(7).map((page) => `Layer ${page}.`))));
+
+        expect(batches()).toHaveLength(5);
+        expect(reviewer.status).toBe('ready');
+        expect(reviewer.sourceText).toContain(`${readText(1)}\n\nLayer 2.\n\n${readText(3)}`);
+        expect(reviewer.sourceText).toMatch(/Layer 6\.\n\nLayer 7\.$/);
+        expect(reviewer.note).toBe("We couldn't read the pictures on 3 of 7 pages in slides.pdf, so they were left out.");
+    });
+
+    test('an all-picture PDF whose every call fails, fails with the reading message', async () => {
+        const { agent } = await signUp();
+        generateJson.mockImplementation(readsPages(() => overloaded()));
+        const res = await sendRead(agent, scanned(upTo(6), upTo(6).map(() => '')));
+        expect(res.status).toBe(201);
+        const reviewer = await made(res);
+
+        expect(reviewer).toMatchObject({ status: 'failed', error: "We couldn't read this photo. Try again, or use a clearer photo." });
     });
 });

@@ -17,7 +17,7 @@ import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { startFakeGemini } from '../tests/helpers/fakeGemini.js';
-import { REVIEWER, TARGETED, isTargetedPrompt } from '../tests/helpers/reviewerAnswers.js';
+import { REVIEWER, TARGETED, isTargetedPrompt, transcriptionFor } from '../tests/helpers/reviewerAnswers.js';
 import { makeJpeg } from '../tests/helpers/fileFixtures.js';
 
 process.env.JWT_SECRET = 'ui-harness-secret';
@@ -34,7 +34,7 @@ if (process.argv.includes('--fake-ai')) {
     const gemini = await startFakeGemini();
     process.env.GOOGLE_GEMINI_BASE_URL = gemini.url;
     process.env.GEMINI_API_KEY = 'harness';
-    gemini.reply(({ prompt }) => ({ json: isTargetedPrompt(prompt) ? TARGETED : REVIEWER, delayMs: 4000 }));
+    gemini.reply(({ prompt }) => ({ json: transcriptionFor(prompt) ?? (isTargetedPrompt(prompt) ? TARGETED : REVIEWER), delayMs: 4000 }));
 }
 
 const mongod = await MongoMemoryServer.create();

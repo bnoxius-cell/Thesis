@@ -27,7 +27,9 @@ import {
 } from '../utils/reviewerSource.js';
 import { checkSourceRequest, loadPickedFiles, notesSource, readSourceRequest } from '../utils/reviewerIntake.js';
 import { WAVES_STOP_AFTER_MS, writeMoreQuestions } from '../utils/reviewerMoreQuestions.js';
-import { PictureError, dropPictures, skippedNote, transcribeSources, unreadableError } from '../utils/reviewerPictures.js';
+import {
+    PictureError, dropPictures, pictureUnits, skippedNote, transcribeSources, unreadableError,
+} from '../utils/reviewerPictures.js';
 import { shuffled } from '../utils/shuffle.js';
 
 // Everyone shares one Gemini key, so each student gets a few generations a day. A big set of
@@ -527,7 +529,7 @@ export const createReviewer = async (req, res) => {
         // Reading stored files shares the download burst limit.
         if (checked.kind === 'picked') takeBurst(res, `links:${req.userId}`, getFileLimits().linkBurst);
         const sources = await textSources(checked, req.userId);
-        const pictures = sources.filter((source) => source.picture).length;
+        const pictures = pictureUnits(sources);
         const combined = combineSources(sources, checked.fingerprint);
         if (!pictures && combined.bodyChars < MIN_SOURCE_CHARS) throw tooLittleTextError(combined.items);
 
