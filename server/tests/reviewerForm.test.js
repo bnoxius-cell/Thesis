@@ -3,18 +3,43 @@ import {
     MAX_SOURCES,
     SOURCE_ACCEPT,
     canPickStored,
+    MAX_BROWSER_PDF_BYTES,
+    MAX_PICTURES as CLIENT_MAX_PICTURES,
+    MAX_PICTURE_BYTES as CLIENT_MAX_PICTURE_BYTES,
     limitMessage,
+    pageTextBlob,
+    pictureRoom,
     problemsMessage,
+    readNotes,
     reviewerPayload,
     sourceCounter,
     sourceProblem,
     takeSources,
     usableSources,
 } from '../../client/src/features/study/reviewerForm.js';
-import { MAX_SOURCES_BYTES, MAX_SOURCE_BYTES } from '../utils/reviewerSource.js';
+import {
+    MAX_PICTURES, MAX_PICTURE_BYTES, MAX_SOURCES_BYTES, MAX_SOURCE_BYTES, readingWeight,
+} from '../utils/reviewerSource.js';
+import { questionWeight, QUESTION_COUNTS } from '../utils/reviewerContent.js';
+import { parseSourceManifest } from '../utils/readPdfSource.js';
 
 const MB = 1024 * 1024;
 const file = (name, size = 1000) => ({ name, size });
+// A PDF the browser read, with `picturePages` pictures of `pictureSize` bytes each.
+const readPdf = ({ name = 'r.pdf', picturePages = [], pictureSize = 10, ...rest } = {}) => ({
+    readPdf: true,
+    name,
+    size: 1000,
+    originalSize: 5 * MB,
+    pages: 3,
+    pageTexts: ['one', '', 'three'],
+    pictures: picturePages.map((page) => ({ page, blob: new Blob(['x'.repeat(pictureSize)]) })),
+    leftOut: 0,
+    truncated: false,
+    ...rest,
+});
+const entriesOf = (...files) => files.map((f, id) => ({ id, file: f }));
+const firstPages = (n) => Array.from({ length: n }, (_, i) => i + 1);
 
 describe('New reviewer form: the numbers match the server', () => {
     test('caps are the same as reviewerSource.js', () => {
@@ -22,6 +47,8 @@ describe('New reviewer form: the numbers match the server', () => {
         expect(takeSources([], [file('a.pdf', MAX_SOURCE_BYTES)]).entries).toHaveLength(1);
         expect(sourceProblem(file('a.pdf', MAX_SOURCE_BYTES + 1))).toMatch(/too big/);
         expect(sourceCounter([file('a.pdf', MAX_SOURCES_BYTES)])).toBe('1 file · 80 MB of 80 MB');
+        expect(CLIENT_MAX_PICTURES).toBe(MAX_PICTURES);
+        expect(CLIENT_MAX_PICTURE_BYTES).toBe(MAX_PICTURE_BYTES);
     });
 
     test('accept lists every kind a reviewer can read, and none it cannot', () => {
@@ -80,6 +107,19 @@ describe('takeSources', () => {
         const { entries, problems } = takeSources(current, [file('c.pdf', 3 * MB), file('d.pdf', MB)]);
         expect(entries.map((entry) => entry.file.name)).toEqual(['a.pdf', 'b.pdf', 'd.pdf']);
         expect(problems).toEqual(['Those files are too big together. The limit is 80 MB for one reviewer.']);
+    });
+
+    test('a read PDF may be 200 MB, and only what will be sent counts toward 80 MB', () => {
+        const big = readPdf({ originalSize: MAX_BROWSER_PDF_BYTES, size: 30 * MB });
+        const { entries, problems } = takeSources([], [big, file('a.pptx', 50 * MB), file('b.pdf', MB)]);
+        expect(entries.map((entry) => entry.file.name)).toEqual(['r.pdf', 'a.pptx']);
+        expect(problems).toEqual(['Those files are too big together. The limit is 80 MB for one reviewer.']);
+    });
+
+    test('a read PDF over 200 MB is refused by name', () => {
+        const { entries, problems } = takeSources([], [readPdf({ originalSize: 201 * MB })]);
+        expect(entries).toEqual([]);
+        expect(problems).toEqual(['r.pdf is too big. Each PDF can be up to 200 MB.']);
     });
 
     test('picking nothing changes nothing', () => {
@@ -158,5 +198,80 @@ describe('reviewerPayload', () => {
     test('no subject leaves the field out', () => {
         const form = reviewerPayload({ ...fields, subject: '', kind: 'upload', files: [] });
         expect(form.has('subject')).toBe(false);
+    });
+});
+
+describe('pictureRoom', () => {
+    test('photos and picture pages use it up, plain PDFs and documents do not', () => {
+        expect(pictureRoom([])).toEqual({ count: 60, bytes: 40 * MB });
+        const entries = entriesOf(file('a.JPG', 2 * MB), file('b.pdf', 9 * MB), file('c.docx', MB),
+            readPdf({ picturePages: [1, 2, 3], pictureSize: 100 }));
+        expect(pictureRoom(entries)).toEqual({ count: 56, bytes: 38 * MB - 300 });
+    });
+
+    test('never goes below nothing', () => {
+        const entries = entriesOf(readPdf({ picturePages: firstPages(60) }), file('a.png', 41 * MB));
+        expect(pictureRoom(entries)).toEqual({ count: 0, bytes: 0 });
+    });
+});
+
+describe('readNotes', () => {
+    test('nothing for plain files or a few picture pages', () => {
+        expect(readNotes(entriesOf(file('a.pdf'), readPdf({ picturePages: firstPages(15) })))).toEqual([]);
+    });
+
+    test('says which pictures were left out, and that many pages cost more', () => {
+        const notes = readNotes(entriesOf(readPdf({ name: 'slides.pdf', picturePages: firstPages(60), leftOut: 12 })));
+        expect(notes).toEqual([
+            "We'll read the pictures on 60 of 72 picture pages in slides.pdf. The rest is read as text only.",
+            'This has 60 picture pages, so it counts as 2 reviewers today.',
+        ]);
+    });
+
+    test('the cost said is the cost the server takes, for every question count', () => {
+        const entries = entriesOf(readPdf({ picturePages: firstPages(8) }), readPdf({ picturePages: firstPages(8) }));
+        for (const count of QUESTION_COUNTS) {
+            const weight = questionWeight(count) + readingWeight(16);
+            expect(readNotes(entries, count)).toEqual([`This has 16 picture pages, so it counts as ${weight} reviewers today.`]);
+        }
+    });
+});
+
+describe('reviewerPayload with a read PDF', () => {
+    const fields = { title: '', count: 15, kind: 'upload' };
+
+    test('names every source in order and sends each part in that order', async () => {
+        const files = [
+            new File(['a'], 'a.docx'),
+            readPdf({ name: 'one.pdf', picturePages: [1, 3], truncated: true }),
+            new File(['b'], 'b.png'),
+            readPdf({ name: 'two.pdf', picturePages: [2], pageTexts: ['x\fy', 'z'], pages: 2 }),
+        ];
+        const form = reviewerPayload({ ...fields, files });
+        expect(JSON.parse(form.get('sources'))).toEqual([
+            { kind: 'file' },
+            { kind: 'readPdf', name: 'one.pdf', pages: 3, picturePages: [1, 3], truncated: true },
+            { kind: 'file' },
+            { kind: 'readPdf', name: 'two.pdf', pages: 2, picturePages: [2], truncated: false },
+        ]);
+        expect(form.getAll('files').map((f) => f.name)).toEqual(['a.docx', 'b.png']);
+        expect(form.getAll('pdfText').map((f) => f.name)).toEqual(['one.pdf.txt', 'two.pdf.txt']);
+        expect(form.getAll('pdfPages').map((f) => f.name)).toEqual(['p1.jpg', 'p3.jpg', 'p2.jpg']);
+        // One segment per page, whatever the page's own text holds.
+        const texts = await Promise.all(form.getAll('pdfText').map((part) => part.text()));
+        expect(texts).toEqual(['one\f\fthree', 'x y\fz']);
+        expect(pageTextBlob(['one', '', 'three']).size).toBe(texts[0].length);
+    });
+
+    test('a very long name and page count still make a manifest the server takes', () => {
+        const form = reviewerPayload({ ...fields, files: [readPdf({ name: `${'n'.repeat(300)}.pdf`, pages: 9000 })] });
+        const [entry] = parseSourceManifest(form.get('sources'));
+        expect(entry.name).toHaveLength(200);
+        expect(entry.pages).toBe(5000);
+    });
+
+    test('without one there is no manifest', () => {
+        const form = reviewerPayload({ ...fields, files: [new File(['a'], 'a.pdf')] });
+        expect([...form.keys()]).toEqual(['title', 'questionCount', 'questionType', 'files']);
     });
 });

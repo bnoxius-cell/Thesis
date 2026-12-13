@@ -38,11 +38,24 @@ const MB = 1024 * 1024;
 export const MAX_SOURCES = 10;
 export const MAX_SOURCE_BYTES = 50 * MB;
 export const MAX_SOURCES_BYTES = 80 * MB;
+// A PDF the browser reads itself may be bigger, since only its text and picture pages are sent.
+export const MAX_BROWSER_PDF_BYTES = 200 * MB;
+export const MAX_PICTURES = 60;
+export const MAX_PICTURE_BYTES = 40 * MB;
+// More picture pages than this and the reviewer costs one more of the day's limit (readingWeight on
+// the server), on top of what a big set of questions costs (questionWeight).
+const HEAVY_PICTURE_PAGES = 15;
+const QUESTION_WEIGHTS = { 50: 2, 100: 3 };
+// What the server accepts in the `sources` manifest (utils/readPdfSource.js).
+const MAX_MANIFEST_NAME_CHARS = 200;
+const MAX_MANIFEST_PAGES = 5000;
+const PAGE_BREAK = "\f";
 
 // What a reviewer can be made from: PDF, Word, PowerPoint and photos. Excel and text files are
 // stored in Files but can't be read here.
 export const SOURCE_TYPES_TEXT = "PDF, Word, PowerPoint or photos";
-const SOURCE_EXTS = ["pdf", "docx", "pptx", "png", "jpg", "jpeg", "webp"];
+const PHOTO_EXTS = ["png", "jpg", "jpeg", "webp"];
+const SOURCE_EXTS = ["pdf", "docx", "pptx", ...PHOTO_EXTS];
 // For <input accept>: phones convert other photo formats to JPEG when the type is listed.
 export const SOURCE_ACCEPT = [...SOURCE_EXTS.map((ext) => `.${ext}`), "image/jpeg", "image/png", "image/webp"].join(",");
 
@@ -50,7 +63,15 @@ const TOO_MANY = `You can add up to ${MAX_SOURCES} files to one reviewer.`;
 const TOO_BIG_TOGETHER = `Those files are too big together. The limit is ${formatSize(MAX_SOURCES_BYTES)} for one reviewer.`;
 
 // A plain message naming the file when it can't be used, or "" when it can.
+//
+// `file` is a File, or a PDF the browser has already read: { readPdf: true, name, size (what will be
+// sent), originalSize, pages, pageTexts, pictures: [{ page, blob }], leftOut, truncated }.
 export function sourceProblem(file) {
+  if (file.readPdf) {
+    return file.originalSize > MAX_BROWSER_PDF_BYTES
+      ? `${file.name} is too big. Each PDF can be up to ${formatSize(MAX_BROWSER_PDF_BYTES)}.`
+      : "";
+  }
   if (!SOURCE_EXTS.includes(extensionOf(file.name))) {
     return `${file.name} can't be made into a reviewer. Use PDF, Word or PowerPoint files, or photos (PNG, JPG or WebP).`;
   }
@@ -95,6 +116,39 @@ export function problemsMessage(problems) {
   return rest.length ? `${first} ${rest.length} more couldn't be added.` : first;
 }
 
+const sumBy = (items, value) => items.reduce((sum, item) => sum + value(item), 0);
+
+// The pictures and picture bytes one entry uses up. A plain PDF counts as none here: only the server
+// knows whether it is a scan, and it checks again.
+function picturesOf(file) {
+  if (file.readPdf) return { count: file.pictures.length, bytes: sumBy(file.pictures, (picture) => picture.blob.size) };
+  return PHOTO_EXTS.includes(extensionOf(file.name)) ? { count: 1, bytes: file.size } : { count: 0, bytes: 0 };
+}
+
+// What one reviewer still has room for, next to the files already listed: { count, bytes }.
+export function pictureRoom(entries) {
+  const used = entries.map((entry) => picturesOf(entry.file));
+  return {
+    count: Math.max(0, MAX_PICTURES - sumBy(used, (pictures) => pictures.count)),
+    bytes: Math.max(0, MAX_PICTURE_BYTES - sumBy(used, (pictures) => pictures.bytes)),
+  };
+}
+
+// The neutral lines under the list about PDFs the browser read: picture pages there was no room for,
+// and a reviewer that costs more of the day's limit. `count` is the number of questions picked.
+export function readNotes(entries, count = DEFAULT_QUESTION_COUNT) {
+  const read = entries.map((entry) => entry.file).filter((file) => file.readPdf);
+  const notes = read
+    .filter((file) => file.leftOut > 0)
+    .map((file) => `We'll read the pictures on ${file.pictures.length} of ${file.pictures.length + file.leftOut} picture pages in ${file.name}. The rest is read as text only.`);
+  const picturePages = sumBy(read, (file) => file.pictures.length);
+  if (picturePages > HEAVY_PICTURE_PAGES) {
+    const weight = (QUESTION_WEIGHTS[count] ?? 1) + 1;
+    notes.push(`This has ${picturePages} picture pages, so it counts as ${weight} reviewers today.`);
+  }
+  return notes;
+}
+
 // The stored files (from a place's listing) a reviewer can use.
 export const usableSources = (files) => files.filter((file) => SOURCE_EXTS.includes(file.ext));
 
@@ -115,8 +169,35 @@ export function limitMessage(limits) {
   return "";
 }
 
-// What is sent. `kind` is the active source: "upload" sends `files` (File objects) as repeated
-// `files` fields, "stored" sends `fileIds` as one comma-separated field. Never both.
+// The text part of a read PDF: its pages with a form feed between them, so one inside a page's own text
+// must go. Its size is the text's share of the entry's `size`.
+export const pageTextBlob = (pageTexts) =>
+  new Blob([pageTexts.map((text) => text.replaceAll(PAGE_BREAK, " ")).join(PAGE_BREAK)], { type: "text/plain" });
+
+// An upload with a read PDF in it: `sources` names every source in order and says which parts are
+// whose. The plain files stay in `files`, a read PDF sends `pdfText` and one `pdfPages` per picture.
+function appendWithReadPdfs(form, files) {
+  const sources = files.map((file) => {
+    if (!file.readPdf) return { kind: "file" };
+    return {
+      kind: "readPdf",
+      name: file.name.slice(0, MAX_MANIFEST_NAME_CHARS),
+      pages: Math.min(file.pages, MAX_MANIFEST_PAGES),
+      picturePages: file.pictures.map((picture) => picture.page),
+      truncated: file.truncated,
+    };
+  });
+  form.append("sources", JSON.stringify(sources));
+  files.forEach((file) => {
+    if (!file.readPdf) return form.append("files", file);
+    form.append("pdfText", pageTextBlob(file.pageTexts), `${file.name.slice(0, MAX_MANIFEST_NAME_CHARS)}.txt`);
+    file.pictures.forEach(({ page, blob }) => form.append("pdfPages", blob, `p${page}.jpg`));
+  });
+}
+
+// What is sent. `kind` is the active source: "upload" sends `files` (File objects and read PDFs),
+// "stored" sends `fileIds` as one comma-separated field. Never both. Plain files alone go as repeated
+// `files` fields with no manifest.
 export function reviewerPayload({ kind, files = [], fileIds = [], title, subject, count, questionType = DEFAULT_QUESTION_TYPE }) {
   const form = new FormData();
   form.append("title", title.trim());
@@ -124,6 +205,7 @@ export function reviewerPayload({ kind, files = [], fileIds = [], title, subject
   form.append("questionCount", String(count));
   form.append("questionType", questionType);
   if (kind === "stored") form.append("fileIds", fileIds.join(","));
+  else if (files.some((file) => file.readPdf)) appendWithReadPdfs(form, files);
   else files.forEach((file) => form.append("files", file));
   return form;
 }
