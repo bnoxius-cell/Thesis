@@ -51,7 +51,7 @@ const deckContentSchema = new mongoose.Schema({
 const groupMessageSchema = new mongoose.Schema({
     group: { type: mongoose.Schema.Types.ObjectId, ref: 'group', required: true, index: true },
     sender: { type: mongoose.Schema.Types.ObjectId, ref: 'user', required: true },
-    type: { type: String, enum: ['text', 'task', 'schedule', 'reviewer', 'subject', 'deck', 'deleted'], default: 'text' },
+    type: { type: String, enum: ['text', 'task', 'schedule', 'reviewer', 'subject', 'deck', 'event', 'deleted'], default: 'text' },
     text: { type: String, default: '', maxlength: 1000 },
     // Snapshot of a shared task. shareTag is what a teammate imports from.
     task: {
@@ -72,6 +72,8 @@ const groupMessageSchema = new mongoose.Schema({
         theme: String,
         entries: [entrySchema],
     },
+    // Snapshot of one shared exam or event, without its picture or subject. Teammates copy it from here.
+    event: { type: entrySchema, default: undefined },
     // What the chat card shows for a shared reviewer.
     reviewer: {
         title: String,

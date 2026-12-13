@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import scheduleModel, {
     SCHEDULE_THEMES, MAX_ENTRIES, MAX_OWNED_SCHEDULES, ENTRY_KINDS, HOLIDAY_COUNTRY,
     personalTimetables,
+    PLAIN_ENTRY_FIELDS,
 } from '../models/scheduleModel.js';
 import Friend from '../models/Friend.js';
 import { notify } from '../utils/notify.js';
@@ -567,13 +568,8 @@ export const setHolidayOverride = async (req, res) => {
 // groupmate posted in chat), sees what is in it and what clashes with their own week,
 // and adds it to a schedule of their own. Nothing is shared live, the copy is theirs.
 
-const PLAIN_ENTRY_FIELDS = [
-    'title', 'kind', 'days', 'date', 'startDate', 'endDate', 'startTime', 'endTime',
-    'location', 'meetingUrl', 'notes', 'color', 'icon', 'skipOnHoliday', 'prepHours',
-];
-
 // Loads whatever the request points at: a share code, or a schedule message in one of the
-// caller's groups. Sends the error itself and returns null when the caller should stop.
+// caller's groups (a whole schedule, or one shared exam or event). Sends the error itself and returns null when the caller should stop.
 const loadImportSource = async (req, res) => {
     const { shareCode, groupId, messageId, scheduleId } = req.body;
 
@@ -611,12 +607,14 @@ const loadImportSource = async (req, res) => {
             fail(res, 403, 'You are not a member of this group');
             return null;
         }
-        const message = await groupMessageModel.findOne({ _id: messageId, group: groupId, type: 'schedule' });
-        if (!message?.schedule) {
+        const message = await groupMessageModel.findOne({ _id: messageId, group: groupId, type: { $in: ['schedule', 'event'] } });
+        const snap = message?.type === 'event'
+            ? { title: message.event?.title, ownerName: '', entries: message.event ? [message.event.toObject()] : [] }
+            : message?.schedule?.toObject();
+        if (!snap?.entries.length) {
             fail(res, 404, 'That shared schedule is no longer available.');
             return null;
         }
-        const snap = message.schedule.toObject();
         return {
             token: `message:${message._id}`,
             title: snap.title, ownerName: snap.ownerName, theme: snap.theme,

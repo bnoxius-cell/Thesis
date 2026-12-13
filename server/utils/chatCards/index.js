@@ -14,5 +14,6 @@ import * as schedule from './schedule.js';
 import * as reviewer from './reviewer.js';
 import * as subject from './subject.js';
 import * as deck from './deck.js';
+import * as event from './event.js';
 
-export const CHAT_CARDS = Object.fromEntries([task, schedule, reviewer, subject, deck].map((card) => [card.type, card]));
+export const CHAT_CARDS = Object.fromEntries([task, schedule, reviewer, subject, deck, event].map((card) => [card.type, card]));

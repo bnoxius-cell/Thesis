@@ -57,6 +57,8 @@ const originOf = (schedule, entry) => ({
     scheduleId: String(schedule._id),
     scheduleTitle: schedule.title,
     canEdit: schedule.role === 'owner' || schedule.role === 'editor',
+    // In a timetable of their own, so it can be shared. A group's timetable is never anyone's own.
+    own: schedule.role === 'owner' && !schedule.group,
     notes: entry.notes || '',
     // The viewer's own subject id (set by withViewerSubjects), never the timetable owner's.
     subject: entry.subject ? String(entry.subject) : null,
