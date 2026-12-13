@@ -17,7 +17,7 @@ const KEEP = {
   unread: (n) => !n.isRead,
   groups: isGroupItem,
 };
-const NONE_FOR = { unread: "No unread notifications.", groups: "No group notifications." };
+const NONE_FOR = { unread: "No unread notifications.", groups: "No chat notifications." };
 
 // The inbox body shared by the drawer and the page: filter, the day sections and every state (loading,
 // failed, empty, filtered empty), then the link to the settings. Opening a row marks it read and goes
