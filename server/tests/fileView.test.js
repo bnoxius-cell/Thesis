@@ -124,26 +124,26 @@ describe('statusStep', () => {
 describe('blobsToDrop', () => {
     const MB = 1024 * 1024;
 
-    test('the limits are 5 files and 30 MB', () => {
+    test('the limits are 5 files and 50 MB', () => {
         expect(MAX_BLOBS).toBe(5);
-        expect(MAX_BLOB_BYTES).toBe(30 * MB);
+        expect(MAX_BLOB_BYTES).toBe(50 * MB);
     });
 
     test('nothing goes while both limits hold', () => {
         expect(blobsToDrop([])).toEqual([]);
         expect(blobsToDrop([['a', MB], ['b', MB], ['c', MB], ['d', MB], ['e', MB]])).toEqual([]);
-        expect(blobsToDrop([['a', 30 * MB]])).toEqual([]);
+        expect(blobsToDrop([['a', 50 * MB]])).toEqual([]);
     });
 
     test('a sixth file pushes out the oldest', () => {
         expect(blobsToDrop([['a', 1], ['b', 1], ['c', 1], ['d', 1], ['e', 1], ['f', 1]])).toEqual(['a']);
     });
 
-    test('going over 30 MB drops the oldest until it fits', () => {
-        expect(blobsToDrop([['a', 10 * MB], ['b', 10 * MB], ['c', 10 * MB], ['d', 15 * MB]])).toEqual(['a', 'b']);
+    test('going over 50 MB drops the oldest until it fits', () => {
+        expect(blobsToDrop([['a', 10 * MB], ['b', 10 * MB], ['c', 10 * MB], ['d', 35 * MB]])).toEqual(['a', 'b']);
     });
 
     test('one file over the limit on its own goes too', () => {
-        expect(blobsToDrop([['a', MB], ['big', 31 * MB]])).toEqual(['a', 'big']);
+        expect(blobsToDrop([['a', MB], ['big', 51 * MB]])).toEqual(['a', 'big']);
     });
 });

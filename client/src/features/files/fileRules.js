@@ -3,7 +3,7 @@ import { formatSize } from "../../shared/lib/formatSize.js";
 // What the picker offers and what is checked before sending, only so a student hears about a
 // problem at once. The server checks every one of these again from the file's bytes and decides.
 
-export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+export const MAX_FILE_BYTES = 50 * 1024 * 1024;
 export const MAX_PICK = 10; // files added in one go
 export const MAX_LIBRARY_FILES = 300; // files one student can keep (server: fileLimits.js maxLibraryFiles)
 

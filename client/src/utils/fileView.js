@@ -36,7 +36,7 @@ export function previewText(text) {
 // --- The Blob loader's decisions (client/src/shared/lib/fileBlobs.js) ---
 
 export const MAX_BLOBS = 5;
-export const MAX_BLOB_BYTES = 30 * 1024 * 1024;
+export const MAX_BLOB_BYTES = 50 * 1024 * 1024;
 
 // The code of a load whose bytes arrived but can't be shown: trying again would fetch the same bytes.
 export const UNSHOWABLE = "unshowable";

@@ -1,6 +1,6 @@
 import { describe, test, expect } from 'vitest';
 import {
-    MAX_NOTES_CHARS, MAX_SOURCES_BYTES, MAX_UNPACKED_BYTES, REVIEWER_SOURCE_TYPES, SourceError, bodyDeadlineMs, cleanNotes, combineSources, displayName, fitSources,
+    MAX_NOTES_CHARS, MAX_PICTURE_BYTES, MAX_SOURCES_BYTES, MAX_UNPACKED_BYTES, REVIEWER_SOURCE_TYPES, SourceError, bodyDeadlineMs, cleanNotes, combineSources, displayName, fitSources,
     isScannedPdf, readSourceText, readSources, sourceFingerprint, sourceSlots, sourceTypeOf, tooLittleTextError,
 } from '../utils/reviewerSource.js';
 import { MAX_SOURCE_CHARS, MIN_SOURCE_CHARS } from '../utils/pdfText.js';
@@ -222,6 +222,14 @@ describe('readSources', () => {
         expect(tooMany.message).toBe("That's a lot to read. Use up to 15 photos or scanned pages in one reviewer.");
     });
 
+    test('photos too big to send together are refused', async () => {
+        const photo = (size, name) => item(Buffer.concat([makePng(), Buffer.alloc(size - makePng().length)]), name);
+        const half = MAX_PICTURE_BYTES / 2;
+        expect(await readSources([photo(half, 'a.png'), photo(half, 'b.png')])).toHaveLength(2);
+        const tooBig = await asyncRefusal(readSources([photo(half, 'a.png'), photo(half + 1, 'b.png')]));
+        expect(tooBig).toMatchObject({ status: 422, code: 'pictures_too_big' });
+    });
+
     test('Word and PowerPoint files share one unpacked budget; a compressed bomb runs it out', async () => {
         // About 21 KB packed, 21 MB unpacked: each fits its own 25 MB cap, three don't fit the shared 60 MB.
         const bomb = makeZip([{ name: 'word/document.xml', data: `<w:document><w:body>${' '.repeat(21 * MIB)}</w:body></w:document>`, deflate: true }]);
@@ -336,6 +344,6 @@ describe('bodyDeadlineMs', () => {
     });
 });
 
-test('the per-reviewer cap is 40 MB', () => {
-    expect(MAX_SOURCES_BYTES).toBe(40 * 1024 * 1024);
+test('the per-reviewer cap is 80 MB', () => {
+    expect(MAX_SOURCES_BYTES).toBe(80 * 1024 * 1024);
 });
