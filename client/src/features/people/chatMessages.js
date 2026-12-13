@@ -37,6 +37,14 @@ export function mergeIncoming(prev, { messages = [], changes = [] }, { fresh }) 
   return next;
 }
 
+// Folds a poll answer into a list that only follows messages it already holds (the Shared tab): a
+// message the poll delivers whole replaces the held copy, `changes` apply as in the chat, and nothing
+// is added.
+export function mergeHeld(prev, { messages = [], changes = [] }) {
+  const latest = new Map(messages.map((m) => [m._id, m]));
+  return mergeIncoming(prev.map((m) => latest.get(m._id) ?? m), { changes }, { fresh: false });
+}
+
 // Puts the server's copy of a message we just sent into the list, keeping the key it had while
 // pending so the row doesn't remount. A poll may have delivered it first; then that copy gets the key.
 export function mergeSent(prev, sent, clientId) {

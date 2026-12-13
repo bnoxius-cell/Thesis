@@ -49,7 +49,7 @@ export default function GroupView({ group, tab, desktop, onChanged }) {
         aria-labelledby={`people-group-tab-${tab}`}
       >
         {tab === "plan" && <GroupPlan group={group} />}
-        {tab === "shared" && <GroupShared plan={plan} myId={userData?._id} chatItems={chat.items} />}
+        {tab === "shared" && <GroupShared plan={plan} myId={userData?._id} onPoll={chat.onPoll} />}
         {tab === "chat" && (
           <>
             <PinnedNote pinned={group.pinned} />

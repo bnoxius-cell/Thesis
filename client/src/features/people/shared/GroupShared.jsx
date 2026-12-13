@@ -17,9 +17,9 @@ const FILTERS = [
 ];
 
 // A group's Shared tab (Figma F49-4): everything posted as a card, filtered by kind.
-//   plan        { groupId, onAdded } from the group view
-//   chatItems   the chat's messages: it keeps polling behind this tab, so its added counts are the newest
-export default function GroupShared({ plan, myId, chatItems }) {
+//   plan     { groupId, onAdded } from the group view
+//   onPoll   from the chat, which keeps polling behind this tab (see useGroupChat)
+export default function GroupShared({ plan, myId, onPoll }) {
   const [kind, setKind] = useState("all");
 
   return (
@@ -44,14 +44,13 @@ export default function GroupShared({ plan, myId, chatItems }) {
           </button>
         ))}
       </div>
-      <SharedList key={kind} kind={kind} plan={plan} myId={myId} chatItems={chatItems} />
+      <SharedList key={kind} kind={kind} plan={plan} myId={myId} onPoll={onPoll} />
     </div>
   );
 }
 
-function SharedList({ kind, plan, myId, chatItems }) {
-  const { status, data, error, reload, loadMore, loadingMore, markAdded } = useGroupShared(plan.groupId, kind);
-  const liveCounts = useMemo(() => new Map(chatItems.map((m) => [m._id, m.added])), [chatItems]);
+function SharedList({ kind, plan, myId, onPoll }) {
+  const { status, data, error, reload, loadMore, loadingMore, markAdded } = useGroupShared(plan.groupId, kind, onPoll);
   // Adding from here also flips the card in the chat behind.
   const rowPlan = useMemo(
     () => ({
@@ -76,7 +75,8 @@ function SharedList({ kind, plan, myId, chatItems }) {
   }
 
   const cards = data.messages.filter((m) => m[SHARE_CARDS[m.type]?.field]);
-  if (cards.length === 0) {
+  // Deletions can empty a page while older cards are still waiting behind Load more.
+  if (cards.length === 0 && !data.hasMore) {
     return (
       <EmptyState icon={Share} title="Nothing shared yet" titleAs="h3" className="group-shared__empty">
         Use + in the chat to share something.
@@ -91,7 +91,7 @@ function SharedList({ kind, plan, myId, chatItems }) {
           <ShareCard
             key={message._id}
             row
-            message={{ ...message, added: liveCounts.get(message._id) ?? message.added }}
+            message={message}
             mine={message.sender?._id === myId}
             sender={message.sender}
             plan={rowPlan}

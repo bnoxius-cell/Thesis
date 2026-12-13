@@ -18,6 +18,7 @@ const QUIET_AFTER_MS = [60000, 5 * 60000];
 //            { ok }. On failure a toast gives the server's words
 //   retry    tries the first load again
 //   markAdded  markAdded(messageId) flags a shared task, reviewer or timetable card as added to the student's own data
+//   onPoll     onPoll(listener) hands every later poll answer to `listener` and returns the unsubscribe
 // It polls every 3 seconds while the tab is in front and the chat is active, then slows down. `onRead` runs when the server has just marked
 // this group's notifications read (on opening the chat and when new messages arrive).
 export default function useGroupChat(groupId, { me, onRead }) {
@@ -29,6 +30,7 @@ export default function useGroupChat(groupId, { me, onRead }) {
   const busy = useRef(false);
   const opened = useRef(false); // true once the first answer is in: later arrivals are "fresh"
   const sent = useRef(0);
+  const listeners = useRef(new Set());
   const [quietStep, setQuietStep] = useState(0); // index into POLL_STEPS_MS
   const [activity, setActivity] = useState(0); // bumped on every active moment to restart the quiet timers
 
@@ -67,6 +69,7 @@ export default function useGroupChat(groupId, { me, onRead }) {
     setMessages((prev) => mergeIncoming(prev, res.data, { fresh: opened.current }));
     opened.current = true;
     setStatus("ready");
+    listeners.current.forEach((listener) => listener(res.data));
     if (readNotifications > 0) onRead?.(groupId);
   }, [groupId, onRead, markActive]);
 
@@ -105,11 +108,16 @@ export default function useGroupChat(groupId, { me, onRead }) {
     setMessages((prev) => prev.map((m) => (m._id === messageId ? { ...m, addedByMe: true } : m)));
   }, []);
 
+  const onPoll = useCallback((listener) => {
+    listeners.current.add(listener);
+    return () => listeners.current.delete(listener);
+  }, []);
+
   const retry = useCallback(() => {
     setStatus("loading");
     poll();
   }, [poll]);
 
   const items = useMemo(() => [...messages, ...pending], [messages, pending]);
-  return { items, status, error, send, sendCard, retry, markAdded };
+  return { items, status, error, send, sendCard, retry, markAdded, onPoll };
 }
