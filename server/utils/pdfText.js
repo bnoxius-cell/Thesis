@@ -16,10 +16,12 @@ export const MIN_SOURCE_CHARS = 300;
 // A lone page number ("12", "Page 3 of 20", "- 4 -") on its own line is just noise.
 const PAGE_NUMBER_LINE = /^\s*(?:page\s+)?[-–]?\s*\d{1,4}\s*(?:of\s+\d{1,4})?\s*[-–]?\s*$/i;
 
+// Every run of spaces becomes one, whatever kind of space it is: the page-number test below takes
+// minutes on a line with a long run of unusual ones.
 export const cleanPageText = (text) => String(text || '')
     .replace(/\r\n?/g, '\n')
     .split('\n')
-    .map((line) => line.replace(/[ \t ]+/g, ' ').trim())
+    .map((line) => line.replace(/[^\S\n]+/g, ' ').trim())
     .filter((line) => line && !PAGE_NUMBER_LINE.test(line))
     .join('\n')
     .replace(/\n{3,}/g, '\n\n');
