@@ -72,6 +72,7 @@
   }
   .study-source__count {
     margin: 0;
+    overflow-wrap: anywhere; /* lines that name a file */
     color: var(--text-secondary);
     font: 400 var(--text-xs) / 18px var(--font-ui);
   }

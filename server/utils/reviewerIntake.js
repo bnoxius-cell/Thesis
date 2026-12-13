@@ -10,6 +10,7 @@ import {
     MAX_SOURCES, MAX_SOURCES_BYTES, SourceError, cleanNotes, displayName, hashBytes, sourceFingerprint,
     sourceKindOf, sourceTypeOf,
 } from './reviewerSource.js';
+import { parseSourceManifest, readPdfItem } from './readPdfSource.js';
 
 // Exactly 24 hex characters. Not isId: Mongoose also accepts any 12-character string as an id.
 const FILE_ID = /^[a-f0-9]{24}$/i;
@@ -27,11 +28,36 @@ const parseFileIds = (value) => {
     return ids;
 };
 
-// Which kind of source the request holds, with its raw parts. `files` are the uploaded
-// [{ buffer, name }]; `body` holds the text fields. Nothing is checked beyond the shape.
-export const readSourceRequest = (body, files) => {
+// The uploads in the student's order. Without a `sources` field they are just the files, which is all an
+// older client sends. With one, it names each source and says which parts belong to it, and the parts
+// have to add up exactly.
+const uploadParts = (manifest, { files, texts, pages }) => {
+    if (!isGiven(manifest)) {
+        if (texts.length || pages.length) throw new SourceError('bad_upload');
+        return files;
+    }
+    const entries = parseSourceManifest(manifest);
+    const read = entries.filter((entry) => entry.kind === 'readPdf');
+    const picturePages = read.reduce((total, entry) => total + entry.picturePages.length, 0);
+    if (entries.length - read.length !== files.length || read.length !== texts.length || picturePages !== pages.length) {
+        throw new SourceError('bad_upload');
+    }
+    let file = 0;
+    let text = 0;
+    let page = 0;
+    return entries.map((entry) => {
+        if (entry.kind === 'file') return files[file++];
+        const pictures = pages.slice(page, page += entry.picturePages.length);
+        return { entry, text: texts[text++], pictures };
+    });
+};
+
+// Which kind of source the request holds, with its raw parts. `upload` is { files: [{ buffer, name }],
+// texts: [buffer], pages: [buffer] }; `body` holds the text fields. Only the shape is checked here.
+export const readSourceRequest = (body, upload) => {
+    const { files, texts, pages } = upload;
     const kinds = [
-        ['upload', files.length > 0],
+        ['upload', files.length + texts.length + pages.length > 0 || isGiven(body.sources)],
         ['picked', isGiven(body.fileIds)],
         ['notes', isGiven(body.notes)],
     ].filter(([, given]) => given).map(([kind]) => kind);
@@ -39,16 +65,21 @@ export const readSourceRequest = (body, files) => {
     if (kinds.length > 1) throw new SourceError('many_kinds');
 
     const [kind] = kinds;
-    if (kind === 'upload') return { kind, files };
+    if (kind === 'upload') return { kind, parts: uploadParts(body.sources, upload), picturePages: pages.length };
     if (kind === 'picked') return { kind, ids: parseFileIds(body.fileIds) };
     return { kind, notes: body.notes };
 };
 
-const checkUploads = (files) => {
-    if (files.length > MAX_SOURCES) throw new SourceError('too_many_files');
-    const items = files.map(({ buffer, name }) => ({ buffer, name: displayName(name), bytes: buffer.length, file: null, ...sourceTypeOf(buffer, name) }));
+const fileItem = ({ buffer, name }) => ({ buffer, name: displayName(name), bytes: buffer.length, file: null, ...sourceTypeOf(buffer, name) });
+
+// What a part adds to the fingerprint: the hash of each thing received for it, in order.
+const partHashes = (part) => (part.entry ? [part.text, ...part.pictures] : [part.buffer]).map(hashBytes);
+
+const checkUploads = (parts) => {
+    if (parts.length > MAX_SOURCES) throw new SourceError('too_many_files');
+    const items = parts.map((part) => (part.entry ? readPdfItem(part.entry, part.text, part.pictures) : fileItem(part)));
     if (items.reduce((total, item) => total + item.bytes, 0) > MAX_SOURCES_BYTES) throw new SourceError('too_big_together');
-    return { kind: 'upload', items, fingerprint: sourceFingerprint('upload', files.map((file) => hashBytes(file.buffer))) };
+    return { kind: 'upload', items, fingerprint: sourceFingerprint('upload', parts.flatMap(partHashes)) };
 };
 
 // One query, and only the caller's ready library files can match. Another student's file, a chat
@@ -75,7 +106,7 @@ const checkNotes = (notes) => {
 // Everything that can be refused without reading a stored file or extracting text. Returns the
 // request with its fingerprint (for the double-submit check) and, for the library, the matching rows.
 export const checkSourceRequest = (request, userId) => {
-    if (request.kind === 'upload') return checkUploads(request.files);
+    if (request.kind === 'upload') return checkUploads(request.parts);
     if (request.kind === 'picked') return checkPicked(request.ids, userId);
     return checkNotes(request.notes);
 };

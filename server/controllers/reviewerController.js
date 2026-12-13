@@ -22,10 +22,14 @@ import { FileLimitError } from '../utils/fileBudget.js';
 import { sendFileError, takeBurst } from '../utils/fileResponse.js';
 import { getFileLimits } from '../utils/fileLimits.js';
 import { extensionOf } from '../utils/fileNames.js';
-import { SourceError, combineSources, readSources, sendSourceError, tooLittleTextError } from '../utils/reviewerSource.js';
+import {
+    SourceError, combineSources, picturePageCount, readSources, readingWeight, sendSourceError, tooLittleTextError,
+} from '../utils/reviewerSource.js';
 import { checkSourceRequest, loadPickedFiles, notesSource, readSourceRequest } from '../utils/reviewerIntake.js';
 import { WAVES_STOP_AFTER_MS, writeMoreQuestions } from '../utils/reviewerMoreQuestions.js';
-import { PictureError, dropPictures, skippedNote, transcribeSources, unreadableError } from '../utils/reviewerPictures.js';
+import {
+    PictureError, dropPictures, pictureUnits, skippedNote, transcribeSources, unreadableError,
+} from '../utils/reviewerPictures.js';
 import { shuffled } from '../utils/shuffle.js';
 
 // Everyone shares one Gemini key, so each student gets a few generations a day. A big set of
@@ -453,12 +457,17 @@ const startTargeted = (reviewerId, jobId) => track(`${reviewerId}:targeted`, gen
 // Reviewers
 // ---------------------------------------------------------------------------------------------
 
-// The uploaded files as [{ buffer, name }]. Multer's own copies are dropped, so each buffer can be
-// freed once its text is out. `pdf` is the field the old client sends.
+// The uploads: files as [{ buffer, name }], and the text and page pictures of PDFs read in the browser
+// as buffers. Multer's own copies are dropped, so each buffer can be freed once its text is out. `pdf`
+// is the field the old client sends.
 const takeUploadedFiles = (req) => {
-    const { files = [], pdf = [] } = req.files ?? {};
+    const { files = [], pdf = [], pdfText = [], pdfPages = [] } = req.files ?? {};
     req.files = undefined;
-    return [...files, ...pdf].map((file) => ({ buffer: file.buffer, name: decodeFileName(file.originalname).slice(0, 200) }));
+    return {
+        files: [...files, ...pdf].map((file) => ({ buffer: file.buffer, name: decodeFileName(file.originalname).slice(0, 200) })),
+        texts: pdfText.map((file) => file.buffer),
+        pages: pdfPages.map((file) => file.buffer),
+    };
 };
 
 const findDuplicate = (userId, questionTarget, questionType, fingerprint) => reviewerModel.findOne({
@@ -502,13 +511,14 @@ export const createReviewer = async (req, res) => {
         const request = readSourceRequest(body, takeUploadedFiles(req));
 
         if (!busy) {
-            refund = await reserveRequests(req.userId, 'reviewer', questionWeight(questionTarget));
+            const weight = questionWeight(questionTarget) + readingWeight(request.picturePages ?? 0);
+            refund = await reserveRequests(req.userId, 'reviewer', weight);
             if (!refund) return res.status(429).json({ success: false, message: limitMessage() });
         }
 
         const checked = await checkSourceRequest(request, req.userId);
         // The checked items now hold the only copy of each upload, so readSources can free them one by one.
-        request.files = null;
+        request.parts = null;
         const duplicate = await findDuplicate(req.userId, questionTarget, questionType, checked.fingerprint);
         if (duplicate) {
             await refund?.();
@@ -519,7 +529,16 @@ export const createReviewer = async (req, res) => {
         // Reading stored files shares the download burst limit.
         if (checked.kind === 'picked') takeBurst(res, `links:${req.userId}`, getFileLimits().linkBurst);
         const sources = await textSources(checked, req.userId);
-        const pictures = sources.filter((source) => source.picture).length;
+        const pictures = pictureUnits(sources);
+        // Scans the server reads itself only show their page count now, so the extra unit is taken here.
+        const extra = readingWeight(picturePageCount(sources)) - readingWeight(request.picturePages ?? 0);
+        if (extra > 0) {
+            const more = await reserveRequests(req.userId, 'reviewer', extra);
+            if (!more) await refund();
+            if (!more) return res.status(429).json({ success: false, message: limitMessage() });
+            const first = refund;
+            refund = async () => { await first(); await more(); };
+        }
         const combined = combineSources(sources, checked.fingerprint);
         if (!pictures && combined.bodyChars < MIN_SOURCE_CHARS) throw tooLittleTextError(combined.items);
 

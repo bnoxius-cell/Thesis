@@ -4,7 +4,7 @@ import useFileDrop from "@/shared/hooks/useFileDrop";
 import UploadRow from "@/features/files/UploadRow";
 import { extensionOf } from "@/features/files/fileRules";
 import { formatSize } from "@/shared/lib/formatSize";
-import { MAX_SOURCES, MAX_SOURCES_BYTES, SOURCE_ACCEPT, SOURCE_TYPES_TEXT, sourceCounter } from "./reviewerForm";
+import { MAX_BROWSER_PDF_BYTES, MAX_SOURCES, MAX_SOURCE_BYTES, SOURCE_ACCEPT, SOURCE_TYPES_TEXT, sourceCounter } from "./reviewerForm";
 import "@/features/files/upload-dialog.css";
 
 // The upload half of the Source field in New reviewer (Figma 78:1410 for the empty zone): a dashed
@@ -21,12 +21,13 @@ export default function SourceDropZone({ entries, onAdd, onRemove, disabled = fa
   const { over, dropProps } = useFileDrop({ onFiles: onAdd, disabled });
   const filled = entries.length > 0;
 
-  // A removed row takes the keyboard's place with it: move focus to what is left to press.
+  // A removed row takes the keyboard's place with it: move focus to what is left to press. After a removal
+  // that leaves the zone busy, this waits, and leaves focus alone if it has been put somewhere since.
   useEffect(() => {
-    if (!removed.current) return;
+    if (!removed.current || disabled) return;
     removed.current = false;
-    (addRef.current ?? inputRef.current)?.focus({ preventScroll: true });
-  }, [entries.length]);
+    if (document.activeElement === document.body) (addRef.current ?? inputRef.current)?.focus({ preventScroll: true });
+  }, [entries.length, disabled]);
 
   const input = (
     <input
@@ -52,7 +53,9 @@ export default function SourceDropZone({ entries, onAdd, onRemove, disabled = fa
         {input}
         <label htmlFor={inputId} className="study-drop__prompt">
           <strong>Drop files here or choose files</strong>
-          <span>{SOURCE_TYPES_TEXT}. Up to {formatSize(MAX_SOURCES_BYTES)}.</span>
+          <span>
+            {SOURCE_TYPES_TEXT}. PDFs up to {formatSize(MAX_BROWSER_PDF_BYTES)}, other files up to {formatSize(MAX_SOURCE_BYTES)}.
+          </span>
         </label>
       </div>
     );

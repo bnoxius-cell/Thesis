@@ -1,5 +1,7 @@
-// The Gemini answers the reviewer tests and the UI harness (--fake-ai) send back: a full reviewer, and a
-// targeted batch for weak topics. The right option is written first; the server shuffles them.
+// The Gemini answers the reviewer tests and the UI harness (--fake-ai) send back: a full reviewer, a
+// targeted batch for weak topics, and the text of pictures. The right option is written first; the server
+// shuffles them.
+import { TRANSCRIBE_PROMPT } from '../../utils/reviewerContent.js';
 
 const q = (topic, prompt, options, explanation, difficulty = 'medium') => ({ topic, prompt, options, correctIndex: 0, explanation, difficulty });
 // What a good Gemini answer for the handout looks like. The right option is written first.
@@ -36,3 +38,12 @@ export const TARGETED = {
     ],
 };
 export const isTargetedPrompt = (prompt) => prompt.includes('new multiple-choice questions on these topics only');
+
+const PICTURE_TEXT = 'Stress is how the body and mind answer a demand. Eustress motivates, while distress wears a student down.';
+// The answer to a request to read pictures (one text per page for a batch of PDF pages), null for any
+// other prompt.
+export const transcriptionFor = (prompt) => {
+    if (prompt === TRANSCRIBE_PROMPT) return { text: PICTURE_TEXT };
+    const pages = prompt.match(/exactly (\d+) texts in `pages`/);
+    return pages && { pages: Array.from({ length: Number(pages[1]) }, () => PICTURE_TEXT) };
+};

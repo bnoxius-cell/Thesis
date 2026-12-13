@@ -4,7 +4,7 @@ import { Button, EmptyState } from "@/shared/ui";
 // The status check's { stage, done, total } as a short line, or "" before there is anything to say.
 function progressText(making) {
   if (!making?.total) return "";
-  if (making.stage === "reading") return `Reading pictures: ${making.done} of ${making.total}.`;
+  if (making.stage === "reading") return `Reading picture pages: ${making.done} of ${making.total}.`;
   return making.stage === "writing" ? `Writing questions: ${making.done} of ${making.total}.` : "";
 }
 

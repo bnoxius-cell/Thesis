@@ -1,5 +1,6 @@
 import { describe, test, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import http from 'node:http';
+import net from 'node:net';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import request from 'supertest';
@@ -16,14 +17,15 @@ import { generateJson, isGeminiConfigured } from '../utils/gemini.js';
 import { extractDocxText } from '../utils/officeText.js';
 import { generationSettings, settleGenerationJobs, DAILY_GENERATION_LIMIT } from '../controllers/reviewerController.js';
 import { slotlessReads, sourceSettings, sourceSlots } from '../utils/reviewerSource.js';
-import { TRANSCRIBE_SCHEMA } from '../utils/reviewerContent.js';
+import { TRANSCRIBE_PAGES_SCHEMA, TRANSCRIBE_SCHEMA } from '../utils/reviewerContent.js';
+import { imageInfo } from '../utils/imageInfo.js';
 import { monthId } from '../utils/fileBudget.js';
 import { detectFileType } from '../utils/fileTypes.js';
 import { reloadFileLimits, setFileLimitsForTests } from '../utils/fileLimits.js';
 import { setFileStoreForTests } from '../utils/fileStore.js';
 import { createMemoryStore } from '../utils/fileStores/memoryStore.js';
 import { removeFiles, storeFile } from '../utils/storedFiles.js';
-import { resetRateLimits } from '../utils/rateLimit.js';
+import { addHits, resetRateLimits } from '../utils/rateLimit.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import { validRegisterPayload } from './helpers/fixtures.js';
 import { registerVerified } from './helpers/signUp.js';
@@ -239,6 +241,29 @@ const withBodySettings = async (settings, work) => {
 };
 // Every body gets `ms` to arrive, whatever its length.
 const fixedDeadline = (ms) => ({ bodyFloorMs: ms, bodyMaxMs: ms });
+
+// Sends the whole of a big body before reading a byte of the answer, as a browser does. A server that
+// closes with some of it unread resets the connection, which rejects here.
+const postLikeABrowser = (user, bytes) => new Promise((resolve, reject) => {
+    const token = jwt.sign({ id: String(user._id) }, process.env.JWT_SECRET);
+    const socket = net.connect(port, '127.0.0.1');
+    socket.pause();
+    socket.on('error', reject);
+    socket.write([
+        'POST /api/reviewers HTTP/1.1', 'Host: 127.0.0.1', `Cookie: token=${token}`,
+        'Content-Type: multipart/form-data; boundary=x', `Content-Length: ${bytes}`, '', '',
+    ].join('\r\n'));
+    socket.write(Buffer.alloc(bytes, 'a'), (error) => {
+        if (error) return reject(error);
+        let raw = '';
+        socket.on('data', (chunk) => { raw += chunk; });
+        socket.on('end', () => {
+            const [head, body] = raw.split('\r\n\r\n');
+            resolve({ status: Number(head.split(' ')[1]), body: JSON.parse(body) });
+        });
+        socket.resume();
+    });
+});
 
 // --- Word and PowerPoint ---
 
@@ -544,7 +569,7 @@ describe('files that cannot be a source', () => {
             [makeZip(['[Content_Types].xml', 'word/styles.xml']), 'empty.docx', 422, "We couldn't read empty.docx. It may be damaged. Try saving it again, or as a PDF."],
             [makePagedPdf([STUDY_LINES], { encrypt: true }), 'locked.pdf', 422, 'locked.pdf is password protected. Remove the password and add it again.'],
             [huge, 'huge.docx', 422, 'huge.docx is too big inside for us to read. Try saving it as a PDF, or split it.'],
-            [makePagedPdf(Array.from({ length: 16 }, () => ['x'])), 'long scan.pdf', 422, 'long scan.pdf looks scanned and has more than 15 pages. Split it into parts of 15 pages or fewer.'],
+            [makePagedPdf(Array.from({ length: 16 }, () => ['x'])), 'long scan.pdf', 422, 'long scan.pdf looks scanned and has more than 15 pages, too many for us to read here. Add it with Upload a file instead, or split it into parts of 15 pages or fewer.'],
         ];
         for (const [buffer, name, status, message] of cases) {
             const res = await send(agent, { files: [[buffer, name]] });
@@ -1054,11 +1079,20 @@ describe('photos and scanned PDFs', () => {
         expect((await reviewerModel.findById(texty.body.reviewer._id)).status).toBe('ready');
     });
 
-    test('more than 15 pictures in one reviewer is 422 before any Gemini call', async () => {
+    test('more than 15 scan pages read by the server count as one more of the day, like picture pages', async () => {
         const { agent } = await signUp();
-        const res = await send(agent, { files: [[makeImageOnlyPdf(15), 'scan.pdf'], [makePng(), 'extra.png']] });
+        const res = await send(agent, { files: [[makeImageOnlyPdf(15), 'a.pdf'], [makeImageOnlyPdf(2), 'b.pdf']] });
+        expect(res.status).toBe(201);
+        await settleGenerationJobs();
+        expect(await aiRequestModel.countDocuments()).toBe(2);
+    });
+
+    test('more than 60 pictures in one reviewer is 422 before any Gemini call', async () => {
+        const { agent } = await signUp();
+        const scans = Array.from({ length: 4 }, (_, i) => [makeImageOnlyPdf(15), `scan${i}.pdf`]);
+        const res = await send(agent, { files: [...scans, [makePng(), 'extra.png']] });
         expect(res.status).toBe(422);
-        expect(res.body.message).toBe("That's a lot to read. Use up to 15 photos or scanned pages in one reviewer.");
+        expect(res.body.message).toBe("That's a lot to read. Use up to 60 photos or picture pages in one reviewer.");
         await noReviewerMade();
         await slotsFree();
     });
@@ -1214,8 +1248,8 @@ describe('a double submit', () => {
         const other = await send(agent, { fields: { notes: 'Osmosis moves water across a membrane. '.repeat(15) } });
         expect(other.status).toBe(409);
         expect(other.body).toMatchObject({ code: 'busy_you', message: "You're already making a reviewer. Try again once it has finished reading." });
-        // Too big to read without a slot: refused before the body.
-        const big = await rawPost(user, { 'content-length': String(2 * MIB) });
+        // Too big to read without a slot: refused and thrown away unread.
+        const big = await postLikeABrowser(user, 2 * MIB);
         expect(big.status).toBe(409);
         expect(big.body.code).toBe('busy_you');
 
@@ -1340,6 +1374,54 @@ describe('jobs holding file bytes', () => {
         held[1]();
         held[1]();
         expect(sourceSlots.inUse()).toBe(0);
+    });
+
+    test.each([
+        ['busy_you', 409, async (user) => [sourceSlots.take(user._id)]],
+        ['busy', 503, async () => [sourceSlots.take('someone'), sourceSlots.take('someone else')]],
+        ['slow_down', 429, async (user) => {
+            useLimits({ reviewerBurst: { limit: 1, windowMs: 60_000 } });
+            addHits(`reviewer:${user._id}`, { limit: 1, windowMs: 60_000 }, 1);
+            return [];
+        }],
+    ])('a big upload refused as %s still gets that answer once it has been sent', async (code, status, arrange) => {
+        const { user } = await signUp();
+        const held = await arrange(user);
+        try {
+            const res = await postLikeABrowser(user, 20 * MIB);
+            expect(res).toMatchObject({ status, body: { success: false, code } });
+        } finally {
+            held.forEach((release) => release());
+        }
+        await noReviewerMade();
+    });
+
+    test('a refused upload is answered when its body is in, and one that never finishes at its deadline', async () => {
+        const { user } = await signUp();
+        const held = [sourceSlots.take('someone'), sourceSlots.take('someone else')];
+        try {
+            const whole = openRaw(user, { 'content-length': '10' }, '12345');
+            let answer;
+            whole.answered.then((res) => { answer = res; });
+            await tick(100);
+            expect(answer).toBeUndefined();
+            whole.req.end('67890');
+            expect((await whole.answered).body.code).toBe('busy');
+            await whole.serverClosed;
+            whole.done();
+
+            await withBodySettings(fixedDeadline(200), async () => {
+                const stalled = openRaw(user, { 'content-length': '5000' }, partialNotes);
+                const res = await stalled.answered;
+                expect(res.body.code).toBe('busy');
+                expect(res.headers.connection).toBe('close');
+                await stalled.serverClosed;
+                stalled.done();
+            });
+        } finally {
+            held.forEach((release) => release());
+        }
+        await noReviewerMade();
     });
 
     test('a signed-out request gets the sign-in answer, not "busy", and takes no slot', async () => {
@@ -1506,5 +1588,222 @@ describe('what comes back', () => {
         const { agent: other } = await signUp();
         const res = await send(agent, { files: [[docx(), 'a.docx']] });
         expect((await other.get(`/api/reviewers/${res.body.reviewer._id}`)).status).toBe(404);
+    });
+});
+
+// ---------------------------------------------------------------------------------------------
+// PDFs read in the browser (plan 48)
+// ---------------------------------------------------------------------------------------------
+
+describe('a PDF read in the browser', () => {
+    const pagesOf = (count) => Array.from({ length: count }, (_, i) => pageText(i + 1));
+    const jpegs = (count) => Array.from({ length: count }, () => makeJpeg(100, 100));
+    const upTo = (count) => Array.from({ length: count }, (_, i) => i + 1);
+    const readEntry = (over = {}) => ({ kind: 'readPdf', name: 'slides.pdf', pages: 2, picturePages: [], truncated: false, ...over });
+
+    // `manifest` is sent as it is when it is a string. `texts` are strings or buffers, one per pdfText part.
+    const sendRead = (agent, {
+        manifest = [readEntry()], texts = [pagesOf(2).join('\f')], pictures = [], files = [], fields = {},
+    } = {}) => {
+        let req = send(agent, {
+            files,
+            fields: { ...fields, ...(manifest && { sources: typeof manifest === 'string' ? manifest : JSON.stringify(manifest) }) },
+        });
+        texts.forEach((text) => { req = req.attach('pdfText', Buffer.from(text), { filename: 'slides.txt' }); });
+        pictures.forEach((picture, i) => { req = req.attach('pdfPages', picture, { filename: `p${i + 1}.jpg` }); });
+        return req;
+    };
+    const withPages = (count, pictures = jpegs(count)) => ({
+        manifest: [readEntry({ pages: count, picturePages: upTo(count) })], texts: [pagesOf(count).join('\f')], pictures,
+    });
+
+    const refused = async (res, code = 'bad_upload', status = 400) => {
+        expect({ status: res.status, code: res.body.code }).toEqual({ status, code });
+        await noReviewerMade();
+        await slotsFree();
+    };
+
+    test('makes a reviewer from the page texts, cleaned, without ever seeing a PDF', async () => {
+        const { agent } = await signUp();
+        const res = await sendRead(agent, { texts: [`${pageText(1)}\u0000\f12\n${pageText(2)}`] });
+        expect(res.status).toBe(201);
+        await settleGenerationJobs();
+
+        const text = `${pageText(1)}\n\n${pageText(2)}`;
+        const reviewer = await reviewerModel.findById(res.body.reviewer._id).lean();
+        expect(reviewer.status).toBe('ready');
+        expect(reviewer.sources[0]).toMatchObject({
+            type: 'pdf', fileName: 'slides.pdf', pages: 2, chars: text.length, truncated: false, read: 'text',
+        });
+        expect(await textOf(res.body.reviewer._id)).toBe(text);
+        expect(generateJson.mock.calls[0][0].prompt).toContain(text);
+    });
+
+    test('keeps its place among plain files', async () => {
+        const { agent } = await signUp();
+        const res = await sendRead(agent, { manifest: [{ kind: 'file' }, readEntry()], files: [[docx(), 'a.docx']] });
+        expect(res.status).toBe(201);
+        await settleGenerationJobs();
+        const reviewer = await reviewerModel.findById(res.body.reviewer._id).lean();
+        expect(reviewer.sources.map((source) => source.fileName)).toEqual(['a.docx', 'slides.pdf']);
+    });
+
+    test.each([
+        ['bad JSON', '{'],
+        ['11 entries', Array.from({ length: 11 }, () => readEntry())],
+        ['an extra key', [readEntry({ file: 'x' })]],
+        ['picture pages out of order', [readEntry({ picturePages: [2, 1] })]],
+        ['page 0', [readEntry({ picturePages: [0] })]],
+    ])('refuses a manifest with %s', async (_, manifest) => {
+        const { agent } = await signUp();
+        await refused(await sendRead(agent, { manifest }));
+    });
+
+    test.each([
+        ['one picture too many', { manifest: [readEntry({ picturePages: [1] })], pictures: jpegs(2) }],
+        ['one picture too few', { manifest: [readEntry({ picturePages: [1, 2] })], pictures: jpegs(1) }],
+        ['a text part with no manifest', { manifest: null }],
+        ['a picture with no manifest', { manifest: null, texts: [], pictures: jpegs(1) }],
+        ['a manifest with no parts', { texts: [] }],
+    ])('refuses %s', async (_, parts) => {
+        const { agent } = await signUp();
+        await refused(await sendRead(agent, parts));
+    });
+
+    test.each([
+        ['a PNG', makePng(100, 100)],
+        ['random bytes', Buffer.from('not a picture at all')],
+        ['a JPEG over 1 MB', Buffer.concat([makeJpeg(100, 100), Buffer.alloc(Math.round(1.1 * MIB))])],
+        ['a JPEG 2000 px wide', makeJpeg(2000, 100)],
+        ['a JPEG under 16 px', makeJpeg(10, 100)],
+    ])('refuses %s as a page', async (_, picture) => {
+        const { agent } = await signUp();
+        await refused(await sendRead(agent, withPages(1, [picture])));
+    });
+
+    test('refuses text that is not UTF-8, and more than 500 pages of it', async () => {
+        const { agent } = await signUp();
+        await refused(await sendRead(agent, { texts: [Buffer.from([0x66, 0xff, 0xfe])] }));
+        await refused(await sendRead(agent, { manifest: [readEntry({ pages: 600 })], texts: ['\f'.repeat(500)] }));
+    });
+
+    test('the same request sent twice gets the first reviewer back', async () => {
+        const { agent } = await signUp();
+        let finish;
+        const gate = new Promise((resolve) => { finish = resolve; });
+        generateJson.mockImplementation(async () => {
+            await gate;
+            return { data: aiOutput(), model: 'gemini-test' };
+        });
+        const first = await sendRead(agent);
+        const second = await sendRead(agent);
+        finish();
+        expect(first.status).toBe(201);
+        expect(second.status).toBe(200);
+        expect(second.body.reviewer._id).toBe(first.body.reviewer._id);
+    });
+
+    test('61 page pictures, or 60 and a photo, are too many', async () => {
+        const { agent } = await signUp();
+        await refused(await sendRead(agent, withPages(61)), 'too_many_pictures', 422);
+        const sixty = withPages(60);
+        const res = await sendRead(agent, {
+            ...sixty, manifest: [...sixty.manifest, { kind: 'file' }], files: [[makePng(), 'extra.png']],
+        });
+        await refused(res, 'too_many_pictures', 422);
+    });
+
+    test.each([[15, 1], [16, 2]])('%i picture pages with 15 questions cost %i of the day', async (count, rows) => {
+        const { agent } = await signUp();
+        const res = await sendRead(agent, { ...withPages(count), fields: { questionCount: '15' } });
+        expect(res.status).toBe(201);
+        expect(await aiRequestModel.countDocuments()).toBe(rows);
+    });
+
+    // Each page picture is as wide as 100 plus its page number, so the fake Gemini knows which it was sent.
+    const pictureOf = (page) => makeJpeg(100 + page, 100);
+    const pageOf = (file) => imageInfo(file.data).width - 100;
+    const readText = (page) => `Read from the picture of page ${page}. ${STUDY_LINES[0]}`;
+
+    // A Gemini that answers a batch of page pictures with `answer(pages)` (an Error is thrown) and writes
+    // the reviewer as usual. `seen.progress` keeps what was saved when each batch was asked for.
+    const readsPages = (answer = (pages) => pages.map(readText), seen = {}) => async (req) => {
+        if (req.schema !== TRANSCRIBE_PAGES_SCHEMA) return { data: aiOutput(), model: 'gemini-test' };
+        const at = (seen.progress ??= []).push(null) - 1;
+        // No call returns before the first one's read, so a later batch can't move the count under it.
+        const read = reviewerModel.findOne().select('progress').lean().then((doc) => doc.progress);
+        seen.first ??= read;
+        seen.progress[at] = await read;
+        await seen.first;
+        const result = answer(req.files.map(pageOf));
+        if (result instanceof Error) throw result;
+        return { data: { pages: result }, model: 'gemini-test' };
+    };
+    const batches = () => generateJson.mock.calls.map(([req]) => req).filter((req) => req.schema === TRANSCRIBE_PAGES_SCHEMA);
+    // A read PDF of `pages` pages whose pages in `picturePages` also come as pictures.
+    const scanned = (picturePages, texts) => ({
+        manifest: [readEntry({ pages: texts.length, picturePages })], texts: [texts.join('\f')], pictures: picturePages.map(pictureOf),
+    });
+    const made = async (res) => {
+        await settleGenerationJobs();
+        await slotsFree();
+        return reviewerModel.findById(res.body.reviewer._id).select('+sourceText').lean();
+    };
+
+    test('picture pages are read five to a call, each transcription in its page\'s place', async () => {
+        const { agent } = await signUp();
+        const seen = {};
+        generateJson.mockImplementation(readsPages(undefined, seen));
+        const picturePages = [1, 3, ...upTo(14).slice(4)];
+        const texts = upTo(14).map((page) => (picturePages.includes(page) ? '' : `Text layer of page ${page}.`));
+        const res = await sendRead(agent, scanned(picturePages, texts));
+        expect(res.status).toBe(201);
+        const reviewer = await made(res);
+
+        expect(batches().map((req) => req.files.map(pageOf))).toEqual([[1, 3, 5, 6, 7], [8, 9, 10, 11, 12], [13, 14]]);
+        expect(batches()[0].files[0].mimeType).toBe('image/jpeg');
+        expect(batches()[2].prompt).toContain('exactly 2 texts');
+        expect(seen.progress[0]).toEqual({ stage: 'reading', done: 0, total: 12 });
+        expect(seen.progress[2]).toMatchObject({ total: 12 });
+        expect(seen.progress[2].done).toBeGreaterThanOrEqual(5);
+        expect(reviewer.sourceText).toBe(upTo(14).map((page) => (picturePages.includes(page) ? readText(page) : texts[page - 1])).join('\n\n'));
+        expect(reviewer.status).toBe('ready');
+        expect(reviewer.sources[0]).toMatchObject({ read: 'picture', skipped: false, chars: reviewer.sourceText.length });
+        expect(reviewer.note).toBe('');
+    });
+
+    test('an answer with the wrong number of texts is all kept, once, at the first page', async () => {
+        const { agent } = await signUp();
+        generateJson.mockImplementation(readsPages((pages) => pages.slice(1).map(readText)));
+        const reviewer = await made(await sendRead(agent, scanned(upTo(5), upTo(5).map((page) => `Layer ${page}.`))));
+
+        expect(reviewer.status).toBe('ready');
+        expect(reviewer.sourceText).toBe([[2, 3, 4, 5].map(readText).join('\n\n'), 'Layer 2.', 'Layer 3.', 'Layer 4.', 'Layer 5.'].join('\n\n'));
+        expect(reviewer.note).toBe('');
+    });
+
+    test('pages that could not be read keep their text layer and are counted in the note', async () => {
+        const { agent } = await signUp();
+        // The second call (pages 6 and 7) keeps failing, and page 2 has nothing readable.
+        generateJson.mockImplementation(readsPages((pages) => (pages.includes(6)
+            ? overloaded()
+            : pages.map((page) => (page === 2 ? '' : readText(page))))));
+        const reviewer = await made(await sendRead(agent, scanned(upTo(7), upTo(7).map((page) => `Layer ${page}.`))));
+
+        expect(batches()).toHaveLength(5);
+        expect(reviewer.status).toBe('ready');
+        expect(reviewer.sourceText).toContain(`${readText(1)}\n\nLayer 2.\n\n${readText(3)}`);
+        expect(reviewer.sourceText).toMatch(/Layer 6\.\n\nLayer 7\.$/);
+        expect(reviewer.note).toBe("We couldn't read the pictures on 3 of 7 pages in slides.pdf, so they were left out.");
+    });
+
+    test('an all-picture PDF whose every call fails, fails with the reading message', async () => {
+        const { agent } = await signUp();
+        generateJson.mockImplementation(readsPages(() => overloaded()));
+        const res = await sendRead(agent, scanned(upTo(6), upTo(6).map(() => '')));
+        expect(res.status).toBe(201);
+        const reviewer = await made(res);
+
+        expect(reviewer).toMatchObject({ status: 'failed', error: "We couldn't read this photo. Try again, or use a clearer photo." });
     });
 });

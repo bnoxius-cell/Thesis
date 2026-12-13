@@ -3,7 +3,7 @@
 // should re-accept, bump LEGAL_VERSION in server/utils/legal.js as well, so everyone
 // sees the consent prompt again.
 
-export const LEGAL_UPDATED = "December 11, 2026";
+export const LEGAL_UPDATED = "December 13, 2026";
 export const SUPPORT_EMAILS = [
   "tkishore1434val@student.fatima.edu.ph",
   "amreniva0131val@student.fatima.edu.ph",
@@ -91,7 +91,7 @@ export const TERMS = {
       title: "Reviewers made by AI",
       blocks: [
         { ul: [
-          "When you make a reviewer from PDFs, Word or PowerPoint files, photos, files from your Study files, or notes you paste, Google's Gemini AI receives the text, and for photos and scanned pages the pictures themselves. It writes the summary, key terms and practice questions.",
+          "When you make a reviewer from PDFs, Word or PowerPoint files, photos, files from your Study files, or notes you paste, Google's Gemini AI receives the text, and for photos, scanned pages and PDF pages that are mostly pictures, the pictures themselves. It writes the summary, key terms and practice questions. A PDF you add from your device is normally read on your device, so only its text and those picture pages are sent, not the whole file.",
           "AI can get things wrong. Check a reviewer against your notes and your teacher's materials, and don't make it your only way to study.",
           "Only use material you're allowed to use, like your own notes or handouts given to your class. Photos can show more than you mean to, so leave out faces, names and other personal information about you or anyone else.",
           "So the service keeps working for everyone, each account can make up to 10 reviewers a day.",
@@ -176,7 +176,7 @@ export const PRIVACY = {
           "The subjects you add (name, code, term and colour) and which of your tasks and reviewers belong to them.",
           "Social features: friend connections, groups you belong to, group messages, reactions and tasks shared in groups, and reviewers you share in a group, including their questions and answers, so groupmates can save a copy. A copy someone saves stays in their Study even if you delete the message. Group plans: tasks and the timetable in a group's plan, with the name of who last changed each task; which shared classes you take or changed for yourself (others only ever see how many members use their own time, never who); and while you have a group's plan open, your groupmates can see that you're there and which task you're editing. When you propose a change to a shared class, the people who can edit that timetable see your name and the change.",
           "Files and pictures you upload to a chat or to your Study files, kept until you or the group delete them.",
-          "Reviewers: the text taken from the files, photos or notes you give us (we don't keep the file or photo you upload for a reviewer, only files you save in your Study files), the reviewer and questions made from it, and your Learning Mode answers and scores.",
+          "Reviewers: the text taken from the files, photos or notes you give us (we don't keep the files, photos or PDF page pictures you send for a reviewer, only files you save in your Study files), the reviewer and questions made from it, and your Learning Mode answers and scores.",
           "Flashcards: the decks and cards you make, and when you last reviewed each card.",
           "Notifications: your inbox and your notification preferences. If you turn on phone or computer alerts, we keep the address your browser gives us for sending them.",
           "Feedback you send: what you write, the kind you picked, the page you were on, whether you're on a phone or computer, and whether we may email you about it.",
@@ -309,7 +309,7 @@ export const PRIVACY = {
           "Cloudflare R2 stores the files you upload and class photos (pixelated class scan photos and class mood photos, each for 30 days).",
           "Google handles Google sign-in, and serves the fonts the site uses, which means Google sees your IP address when the page loads.",
           "Nager.Date provides public holidays. It only receives a country and a year.",
-          "Google's Gemini API writes your reviewers. It receives the text of the files and notes you use, the pictures if you use photos or scanned pages, plus the title and course you give them, and nothing else about you. We use Gemini's free tier, so Google may keep that text for a while, use it to improve its products, and have people review it. Don't upload anything private.",
+          "Google's Gemini API writes your reviewers. It receives the text of the files and notes you use, the pictures if you use photos, scanned pages or PDF pages that are mostly pictures, plus the title and course you give them, and nothing else about you. We use Gemini's free tier, so Google may keep that text for a while, use it to improve its products, and have people review it. Don't upload anything private.",
           "Your browser's push service (run by Google, Apple or Mozilla) delivers phone and computer alerts if you turn them on.",
         ] },
         { p: "We don't sell your information and we don't show ads. We may share information if the law requires it." },

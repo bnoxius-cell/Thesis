@@ -6,10 +6,10 @@ import {
     startSession, getSession, answerQuestion, finishSession, getProgress,
 } from '../controllers/reviewerController.js';
 import {
-    BODY_OVERHEAD_BYTES, MAX_SOURCES, MAX_SOURCE_BYTES, MAX_SOURCES_BYTES, SourceError, bodyDeadlineMs, sendSourceError, slotlessReads,
-    sourceSlots,
+    BODY_OVERHEAD_BYTES, MAX_PICTURES, MAX_SOURCES, MAX_SOURCE_BYTES, MAX_SOURCES_BYTES, SourceError, bodyDeadlineMs, sendSourceError,
+    slotlessReads, sourceSlots,
 } from '../utils/reviewerSource.js';
-import { allowBurst } from '../utils/fileResponse.js';
+import { sendFileError, takeBurst } from '../utils/fileResponse.js';
 import { getFileLimits } from '../utils/fileLimits.js';
 import { addHits } from '../utils/rateLimit.js';
 
@@ -25,6 +25,27 @@ const refuse = (res, error) => {
     closeAfterAnswer(res);
     sendSourceError(res, error);
 };
+
+// For turning down an upload our own page sends (busy, or too many tries). Closing with part of the
+// body unread resets the connection, and the browser then reports a network error instead of the
+// answer. So the body is thrown away as it comes, never kept, and `answer` runs once it is all in. A
+// sender slower than an accepted upload may be (bodyDeadlineMs) is answered and cut off then. Only for
+// use after bodyCap, which limits how much there is to read.
+const answerAfterBody = (req, res, answer) => {
+    closeAfterAnswer(res);
+    const finish = () => {
+        clearTimeout(deadline);
+        if (!res.headersSent) answer();
+    };
+    const deadline = setTimeout(finish, bodyDeadlineMs(Number(req.headers['content-length'])));
+    req.once('end', finish);
+    res.once('close', () => clearTimeout(deadline));
+    // A body someone else already read (a JSON one) never ends again.
+    if (req.readableEnded) return finish();
+    req.resume();
+};
+
+const refuseAfterBody = (req, res, error) => answerAfterBody(req, res, () => sendSourceError(res, error));
 
 // The length is checked up front, so a body that is too big is never buffered. Node holds the
 // sender to the length it announced, and a chunked body has none to check, so it is refused.
@@ -44,9 +65,11 @@ const burstKey = (req) => `reviewer:${req.userId}`;
 // Counted before the body is read. A file refused as unreadable costs no daily charge, so this is
 // what stops a student from making the server unpack file after file.
 const reviewerBurst = (req, res, next) => {
-    closeAfterAnswer(res);
-    if (!allowBurst(res, burstKey(req), getFileLimits().reviewerBurst)) return;
-    res.removeHeader('Connection');
+    try {
+        takeBurst(res, burstKey(req), getFileLimits().reviewerBurst);
+    } catch (error) {
+        return answerAfterBody(req, res, () => sendFileError(res, error));
+    }
     next();
 };
 
@@ -69,9 +92,9 @@ const chargeStalledUpload = (req) => {
 // (createReviewer refuses anything else as busy_you).
 const takeSourceSlot = (req, res, next) => {
     const holdsOne = sourceSlots.holds(req.userId);
-    if (holdsOne && Number(req.headers['content-length']) > SLOTLESS_BODY_BYTES) return refuse(res, new SourceError('busy_you'));
+    if (holdsOne && Number(req.headers['content-length']) > SLOTLESS_BODY_BYTES) return refuseAfterBody(req, res, new SourceError('busy_you'));
     const release = (holdsOne ? slotlessReads : sourceSlots).take(req.userId);
-    if (!release) return refuse(res, new SourceError(holdsOne ? 'busy_you' : 'busy'));
+    if (!release) return refuseAfterBody(req, res, new SourceError(holdsOne ? 'busy_you' : 'busy'));
     res.locals.slotHeldElsewhere = holdsOne;
     const slot = { release, started: false, closed: false, kept: false };
     res.locals.sourceSlot = slot;
@@ -100,17 +123,26 @@ const holdingSourceSlot = (handler) => async (req, res) => {
 
 // The files are kept in memory only long enough to pull their text out. Render's free tier has no
 // lasting disk, and the files themselves are never stored. What a file really is comes from its
-// bytes (createReviewer), so there is no file filter. `pdf` is the field the old client sends.
+// bytes (createReviewer), so there is no file filter. `pdf` is the field the old client sends. A PDF read
+// in the browser comes as `pdfText` and `pdfPages` instead of the file.
+const MAX_FILE_PARTS = 2 * MAX_SOURCES + MAX_PICTURES;
+const MAX_FIELDS = 12;
 const parseSources = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: MAX_SOURCE_BYTES, files: MAX_SOURCES, fields: 12, fieldSize: MAX_FIELD_BYTES, parts: 24 },
-}).fields([{ name: 'files', maxCount: MAX_SOURCES }, { name: 'pdf', maxCount: 1 }]);
+    limits: { fileSize: MAX_SOURCE_BYTES, files: MAX_FILE_PARTS, fields: MAX_FIELDS, fieldSize: MAX_FIELD_BYTES, parts: MAX_FILE_PARTS + MAX_FIELDS + 8 },
+}).fields([
+    { name: 'files', maxCount: MAX_SOURCES },
+    { name: 'pdf', maxCount: 1 },
+    { name: 'pdfText', maxCount: MAX_SOURCES },
+    { name: 'pdfPages', maxCount: MAX_PICTURES },
+]);
 
 // Multer's own errors would otherwise reach Express's default HTML error page.
 const uploadError = (error) => {
     if (error instanceof multer.MulterError) {
         if (error.code === 'LIMIT_FILE_SIZE') return new SourceError('file_too_big');
-        if (error.code === 'LIMIT_FILE_COUNT' || (error.code === 'LIMIT_UNEXPECTED_FILE' && error.field === 'files')) {
+        if (error.code === 'LIMIT_UNEXPECTED_FILE' && error.field === 'pdfPages') return new SourceError('too_many_pictures');
+        if (error.code === 'LIMIT_FILE_COUNT' || (error.code === 'LIMIT_UNEXPECTED_FILE' && ['files', 'pdfText'].includes(error.field))) {
             return new SourceError('too_many_files');
         }
         if (error.code === 'LIMIT_FIELD_VALUE' && error.field === 'notes') return new SourceError('notes_long');
@@ -143,8 +175,8 @@ const uploadSources = (req, res, next) => {
 
 const reviewerRouter = express.Router();
 
-// userAuth runs first so nobody signed out gets a file buffered; the size, burst and slot checks come
-// before multer reads anything.
+// userAuth runs first so nobody signed out gets a file buffered; the size, burst and slot checks are
+// decided before multer reads anything.
 reviewerRouter.post('/', userAuth, bodyCap, reviewerBurst, takeSourceSlot, uploadSources, holdingSourceSlot(createReviewer));
 reviewerRouter.get('/', userAuth, getReviewers);
 
