@@ -36,8 +36,14 @@ export const bodyDeadlineMs = (length) => {
 };
 // A scanned PDF up to this many pages is read as pictures; longer ones need a text layer.
 export const MAX_SCAN_PAGES = 15;
-// Pictures read in one reviewer: a photo is one, a scanned PDF is one per page.
-export const MAX_PICTURES = 15;
+// Pictures read in one reviewer: a photo is one, a scanned PDF or a PDF read in the browser is one per
+// picture page.
+export const MAX_PICTURES = 60;
+// A PDF read in the browser (readPdfSource.js) arrives as its page text and JPEGs of its picture pages.
+export const MAX_PAGE_PICTURE_BYTES = 1 * MB;
+export const MAX_PAGE_PICTURE_SIDE = 1600;
+export const MAX_READ_PAGES = 500;
+export const MAX_READ_TEXT_BYTES = 2 * MB;
 
 // What a file can be, by the type its bytes show (never its name). Each maps to the label stored on
 // the reviewer.
@@ -83,8 +89,8 @@ const REFUSALS = {
     damaged: [422, (name) => `We couldn't read ${name}. It may be damaged. Try saving it again, or as a PDF.`],
     too_big_inside: [422, (name) => `${name} is too big inside for us to read. Try saving it as a PDF, or split it.`],
     too_big_inside_together: [422, () => 'These Word and PowerPoint files are too much for us to read together. Use fewer of them in one reviewer, or save some as PDFs.'],
-    scanned_long: [422, (name) => `${name} looks scanned and has more than ${MAX_SCAN_PAGES} pages. Split it into parts of ${MAX_SCAN_PAGES} pages or fewer.`],
-    too_many_pictures: [422, () => `That's a lot to read. Use up to ${MAX_PICTURES} photos or scanned pages in one reviewer.`],
+    scanned_long: [422, (name) => `${name} looks scanned and has more than ${MAX_SCAN_PAGES} pages, too many for us to read here. Add it with Upload a file instead, or split it into parts of ${MAX_SCAN_PAGES} pages or fewer.`],
+    too_many_pictures: [422, () => `That's a lot to read. Use up to ${MAX_PICTURES} photos or picture pages in one reviewer.`],
     pictures_too_big: [422, () => 'Those photos and scans are too big to read together. Use fewer in one reviewer.'],
     too_little_pdf: [422, TOO_LITTLE_TEXT.pdf],
     too_little_docx: [422, TOO_LITTLE_TEXT.docx],
@@ -217,45 +223,69 @@ export const readSourceText = async (kind, buffer, name, { unpackedLeft = MAX_UN
 const NO_TEXT = Object.freeze({ text: '', pages: 0, slides: 0, chars: 0, truncated: false });
 
 // How many pictures a source adds up to.
-const picturesIn = (source) => (source.picture ? Math.max(1, source.pages) : 0);
+const picturesIn = (source) => {
+    if (source.pagePictures) return source.pagePictures.length;
+    return source.picture ? Math.max(1, source.pages) : 0;
+};
+
+const pictureBytesIn = (source) => (source.pagePictures
+    ? source.pagePictures.reduce((total, page) => total + page.data.length, 0)
+    : source.picture?.data.length ?? 0);
+
+// What a reviewer costs on top of its question weight, from the picture pages the server received.
+export const readingWeight = (picturePages) => (picturePages > MAX_SCAN_PAGES ? 1 : 0);
+
+// A file the server reads itself. A photo or a scanned PDF has no text yet: it keeps its bytes as
+// `picture`.
+const readFile = async ({ buffer, name, kind, ext }, unpackedLeft) => {
+    const extracted = kind === 'image' ? NO_TEXT : await readSourceText(kind, buffer, name, { unpackedLeft });
+    const isPicture = kind === 'image' || Boolean(extracted.scanned);
+    return {
+        ...extracted,
+        read: isPicture ? 'picture' : 'text',
+        picture: isPicture ? { mimeType: PICTURE_MIME_TYPES[ext], data: buffer } : null,
+    };
+};
+
+// A PDF the browser already read: nothing to extract, and the server never sees the PDF itself.
+const browserRead = (preRead) => ({
+    ...preRead,
+    slides: 0,
+    read: preRead.pagePictures.length ? 'picture' : 'text',
+    picture: null,
+});
 
 // The text of each file, one at a time, in the order given. `items` is [{ buffer, name, kind, ext, bytes,
-// file }] and is emptied as it goes, so a file's bytes can be freed as soon as its text is out. A photo or
-// a scanned PDF has no text yet: it keeps its bytes as `picture`, to be read by Gemini (reviewerPictures.js).
+// file }], or { preRead } in place of the buffer for a PDF read in the browser, and is emptied as it goes,
+// so a file's bytes can be freed as soon as its text is out. Pictures (`picture`, or `pagePictures` for
+// the picture pages of a browser-read PDF) are read by Gemini later (reviewerPictures.js).
 export const readSources = async (items) => {
     const sources = [];
     let pictures = 0;
     let pictureBytes = 0;
     let unpackedLeft = MAX_UNPACKED_BYTES;
     while (items.length) {
-        const { buffer, name, kind, ext, bytes, file } = items.shift();
-        const { unpacked = 0, ...extracted } = kind === 'image' ? NO_TEXT : await readSourceText(kind, buffer, name, { unpackedLeft });
+        const item = items.shift();
+        const { unpacked = 0, ...read } = item.preRead ? browserRead(item.preRead) : await readFile(item, unpackedLeft);
         unpackedLeft -= unpacked;
-        const isPicture = kind === 'image' || Boolean(extracted.scanned);
-        const source = {
-            ...extracted,
-            kind,
-            fileName: name,
-            bytes,
-            file,
-            read: isPicture ? 'picture' : 'text',
-            picture: isPicture ? { mimeType: PICTURE_MIME_TYPES[ext], data: buffer } : null,
-        };
+        const source = { ...read, kind: item.kind, fileName: item.name, bytes: item.bytes, file: item.file };
         pictures += picturesIn(source);
         if (pictures > MAX_PICTURES) throw new SourceError('too_many_pictures');
-        if (isPicture) pictureBytes += buffer.length;
+        pictureBytes += pictureBytesIn(source);
         if (pictureBytes > MAX_PICTURE_BYTES) throw new SourceError('pictures_too_big');
         sources.push(source);
     }
     return sources;
 };
 
-// Pasted notes, cleaned: line endings made plain, control characters removed (a NUL or an escape
-// code has no business in study notes), page-number lines and extra blank lines dropped. Too short or
+// A NUL or an escape code has no business in study text. Tabs and line breaks stay.
+export const stripControlChars = (text) => text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '');
+
+// Pasted notes, cleaned: line endings made plain, control characters removed, page-number lines and extra blank lines dropped. Too short or
 // too long is refused rather than cut.
 export const cleanNotes = (value) => {
     if (typeof value !== 'string') throw new SourceError('bad_upload');
-    const text = cleanPageText(value.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ''));
+    const text = cleanPageText(stripControlChars(value.replace(/\r\n?/g, '\n')));
     if (text.length < MIN_SOURCE_CHARS) throw new SourceError('notes_short');
     if (text.length > MAX_NOTES_CHARS) throw new SourceError('notes_long');
     return text;

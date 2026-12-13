@@ -213,13 +213,13 @@ describe('readSources', () => {
         expect(Buffer.isBuffer(sources[1].picture.data)).toBe(true);
     });
 
-    test('a scanned PDF counts one picture per page, and 15 is the most', async () => {
+    test('a scanned PDF counts one picture per page, and 60 is the most', async () => {
         const photos = (count) => Array.from({ length: count }, (_, i) => item(makePng(), `p${i}.png`));
-        // The two-page scan brings 13 photos to exactly 15.
-        expect(await readSources([...photos(13), item(makeImageOnlyPdf(), 'scan.pdf')])).toHaveLength(14);
-        const tooMany = await asyncRefusal(readSources([...photos(14), item(makeImageOnlyPdf(), 'scan.pdf')]));
+        // The two-page scan brings 58 photos to exactly 60.
+        expect(await readSources([...photos(58), item(makeImageOnlyPdf(), 'scan.pdf')])).toHaveLength(59);
+        const tooMany = await asyncRefusal(readSources([...photos(59), item(makeImageOnlyPdf(), 'scan.pdf')]));
         expect(tooMany).toMatchObject({ status: 422, code: 'too_many_pictures' });
-        expect(tooMany.message).toBe("That's a lot to read. Use up to 15 photos or scanned pages in one reviewer.");
+        expect(tooMany.message).toBe("That's a lot to read. Use up to 60 photos or picture pages in one reviewer.");
     });
 
     test('photos too big to send together are refused', async () => {

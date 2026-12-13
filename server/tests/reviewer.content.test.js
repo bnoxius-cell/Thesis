@@ -377,6 +377,12 @@ describe('PDF text', () => {
         await expect(extractPdfText(Buffer.from('%PDF-1.4 nothing else here'))).rejects.toBeTruthy();
     });
 
+    test('a long run of unusual spaces is one space, and costs no time', () => {
+        const started = Date.now();
+        expect(cleanPageText(`1${'\u2003'.repeat(100000)}x`)).toBe('1 x');
+        expect(Date.now() - started).toBeLessThan(1000);
+    });
+
     test('drops page-number lines and extra spaces', () => {
         expect(cleanPageText('Intro   to   cells\n12\nPage 3 of 20\n- 4 -\n\n\n\nNext line')).toBe('Intro to cells\nNext line');
     });
