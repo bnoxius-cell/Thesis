@@ -44,6 +44,12 @@ export const entrySchema = new mongoose.Schema({
     copyOf: { type: mongoose.Schema.Types.ObjectId, default: null },
 });
 
+// What a copy or a shared snapshot of an entry carries over. The subject, picture and `copyOf` stay behind.
+export const PLAIN_ENTRY_FIELDS = [
+    'title', 'kind', 'days', 'date', 'startDate', 'endDate', 'startTime', 'endTime',
+    'location', 'meetingUrl', 'notes', 'color', 'icon', 'skipOnHoliday', 'prepHours',
+];
+
 const holidayOverrideSchema = new mongoose.Schema({
     date: { type: String, required: true },
     // 'holiday' marks (or renames) a day off, 'workday' hides a fetched holiday.
