@@ -23,7 +23,7 @@ import { sendFileError, takeBurst } from '../utils/fileResponse.js';
 import { getFileLimits } from '../utils/fileLimits.js';
 import { extensionOf } from '../utils/fileNames.js';
 import {
-    SourceError, combineSources, readSources, readingWeight, sendSourceError, tooLittleTextError,
+    SourceError, combineSources, picturePageCount, readSources, readingWeight, sendSourceError, tooLittleTextError,
 } from '../utils/reviewerSource.js';
 import { checkSourceRequest, loadPickedFiles, notesSource, readSourceRequest } from '../utils/reviewerIntake.js';
 import { WAVES_STOP_AFTER_MS, writeMoreQuestions } from '../utils/reviewerMoreQuestions.js';
@@ -530,6 +530,15 @@ export const createReviewer = async (req, res) => {
         if (checked.kind === 'picked') takeBurst(res, `links:${req.userId}`, getFileLimits().linkBurst);
         const sources = await textSources(checked, req.userId);
         const pictures = pictureUnits(sources);
+        // Scans the server reads itself only show their page count now, so the extra unit is taken here.
+        const extra = readingWeight(picturePageCount(sources)) - readingWeight(request.picturePages ?? 0);
+        if (extra > 0) {
+            const more = await reserveRequests(req.userId, 'reviewer', extra);
+            if (!more) await refund();
+            if (!more) return res.status(429).json({ success: false, message: limitMessage() });
+            const first = refund;
+            refund = async () => { await first(); await more(); };
+        }
         const combined = combineSources(sources, checked.fingerprint);
         if (!pictures && combined.bodyChars < MIN_SOURCE_CHARS) throw tooLittleTextError(combined.items);
 

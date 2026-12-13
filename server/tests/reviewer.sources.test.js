@@ -1079,6 +1079,14 @@ describe('photos and scanned PDFs', () => {
         expect((await reviewerModel.findById(texty.body.reviewer._id)).status).toBe('ready');
     });
 
+    test('more than 15 scan pages read by the server count as one more of the day, like picture pages', async () => {
+        const { agent } = await signUp();
+        const res = await send(agent, { files: [[makeImageOnlyPdf(15), 'a.pdf'], [makeImageOnlyPdf(2), 'b.pdf']] });
+        expect(res.status).toBe(201);
+        await settleGenerationJobs();
+        expect(await aiRequestModel.countDocuments()).toBe(2);
+    });
+
     test('more than 60 pictures in one reviewer is 422 before any Gemini call', async () => {
         const { agent } = await signUp();
         const scans = Array.from({ length: 4 }, (_, i) => [makeImageOnlyPdf(15), `scan${i}.pdf`]);

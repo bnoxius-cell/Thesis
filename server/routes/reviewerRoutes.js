@@ -40,6 +40,8 @@ const answerAfterBody = (req, res, answer) => {
     const deadline = setTimeout(finish, bodyDeadlineMs(Number(req.headers['content-length'])));
     req.once('end', finish);
     res.once('close', () => clearTimeout(deadline));
+    // A body someone else already read (a JSON one) never ends again.
+    if (req.readableEnded) return finish();
     req.resume();
 };
 

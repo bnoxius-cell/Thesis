@@ -232,6 +232,9 @@ const pictureBytesIn = (source) => (source.pagePictures
     ? source.pagePictures.reduce((total, page) => total + page.data.length, 0)
     : source.picture?.data.length ?? 0);
 
+// Photos and picture pages in all the sources, a scan read here counting each of its pages.
+export const picturePageCount = (sources) => sources.reduce((total, source) => total + picturesIn(source), 0);
+
 // What a reviewer costs on top of its question weight, from the picture pages the server received.
 export const readingWeight = (picturePages) => (picturePages > MAX_SCAN_PAGES ? 1 : 0);
 
