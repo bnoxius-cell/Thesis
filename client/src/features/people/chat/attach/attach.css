@@ -236,13 +236,17 @@
   .attach-suggest {
     position: absolute;
     bottom: calc(100% - var(--space-2)); /* 8px above what's in the composer, past its top padding */
-    /* past the composer's padding, the + and the gap */
-    left: calc(var(--space-5) + 44px + var(--space-3));
+    /* In line with the box: past the composer's padding, a button and the gap on each side. A narrow chat
+       panel lets it start over the +, so it has room without reaching past the box over Send. */
+    right: calc(var(--space-5) + 44px + var(--space-3));
+    left: clamp(var(--space-5), 100% - 2 * (var(--space-5) + 44px + var(--space-3)) - 320px,
+      var(--space-5) + 44px + var(--space-3));
     z-index: 2;
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    width: min(480px, 100% - 44px - var(--space-3) - 2 * var(--space-5));
+    max-width: 480px;
+    container-type: inline-size;
     max-height: min(448px, 50dvh); /* eight rows */
     padding: var(--space-2);
     overflow-y: auto;
@@ -261,12 +265,22 @@
   .attach-suggest .attach-row--item {
     padding-inline: var(--space-3);
   }
+  /* One highlight: the pointer moves it, so hover doesn't paint a second one. */
+  .attach-suggest .attach-row:not([aria-selected="true"]) {
+    background: transparent;
+  }
   .attach-suggest .attach-row[aria-selected="true"] {
     background: var(--accent-soft);
   }
   .attach-suggest .attach-row[aria-selected="true"] .attach-text__detail,
   .attach-suggest .attach-row[aria-selected="true"] .attach-suggest__kind {
     color: var(--text-secondary);
+  }
+  .attach-suggest .attach-text__title,
+  .attach-suggest .attach-text__detail {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .attach-suggest__kind {
     flex: none;
@@ -289,7 +303,14 @@
       right: max(var(--space-4), env(safe-area-inset-right));
       bottom: calc(100% - var(--space-1));
       left: max(var(--space-4), env(safe-area-inset-left));
-      width: auto;
+      max-width: none;
+    }
+  }
+
+  /* Too narrow for the kind's name; the row's icon still shows it. */
+  @container (max-width: 319.98px) {
+    .attach-suggest__kind {
+      display: none;
     }
   }
 

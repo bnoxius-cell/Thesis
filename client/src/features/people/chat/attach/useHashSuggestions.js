@@ -7,14 +7,14 @@ const MAX_SUGGESTIONS = 8;
 
 // What the "#" list offers for a token, and which row is highlighted. `token` is null while it is closed.
 export default function useHashSuggestions(token) {
-  const { sources, loadAll } = useAttachSources();
-  const [highlight, setHighlight] = useState({ query: "", index: 0 });
+  const { sources, refresh } = useAttachSources();
+  const [highlight, setHighlight] = useState({ query: "", index: 0, pointed: false });
   const open = token !== null;
 
-  // Also retries what failed, the next time the list opens.
+  // Every opening picks up what was added since the last one, and retries what failed.
   useEffect(() => {
-    if (open) loadAll();
-  }, [open, loadAll]);
+    if (open) refresh();
+  }, [open, refresh]);
 
   const query = token?.query ?? "";
   const all = open ? ATTACH_KINDS.flatMap((kind) => sources[kind.key]?.entries ?? []) : [];
@@ -23,7 +23,9 @@ export default function useHashSuggestions(token) {
   // A new query starts again at the top.
   const active = highlight.query === query ? Math.min(highlight.index, Math.max(entries.length - 1, 0)) : 0;
 
-  const move = (step) => setHighlight({ query, index: (active + step + entries.length) % entries.length });
+  // `pointed` marks a highlight set by the mouse, which the list must not scroll to.
+  const move = (step) => setHighlight({ query, index: (active + step + entries.length) % entries.length, pointed: false });
+  const point = (index) => index !== active && setHighlight({ query, index, pointed: true });
 
-  return { ...kindStates(sources), entries, active, move, retry: loadAll };
+  return { ...kindStates(sources), entries, active, pointed: highlight.pointed, move, point, retry: refresh };
 }

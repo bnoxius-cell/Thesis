@@ -12,12 +12,12 @@ const kindName = (key) => ATTACH_KINDS.find((kind) => kind.key === key).name;
 // highlight with aria-activedescendant.
 //   suggestions  from useHashSuggestions
 export default function HashSuggestions({ listId, query, suggestions, onPick }) {
-  const { entries, active, loading, failed, retry } = suggestions;
+  const { entries, active, pointed, point, loading, failed, retry } = suggestions;
   const list = useRef(null);
 
   useEffect(() => {
-    list.current?.children[active]?.scrollIntoView({ block: "nearest" });
-  }, [active, query]);
+    if (!pointed) list.current?.children[active]?.scrollIntoView({ block: "nearest" });
+  }, [active, pointed, query]);
 
   return (
     // Keeps focus in the message box, so the list stays open and the phone keyboard stays up.
@@ -31,6 +31,8 @@ export default function HashSuggestions({ listId, query, suggestions, onPick }) 
             role: "option",
             "aria-selected": index === active,
             tabIndex: -1,
+            // Not mouseenter: rows scrolling under a resting pointer must not take the highlight.
+            onMouseMove: () => point(index),
           })}
           trailing={(entry) => <span className="attach-suggest__kind">{kindName(entry.kind)}</span>}
           onPick={onPick}
