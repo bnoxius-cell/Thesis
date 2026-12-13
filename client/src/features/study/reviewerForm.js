@@ -61,17 +61,28 @@ export const SOURCE_ACCEPT = [...SOURCE_EXTS.map((ext) => `.${ext}`), "image/jpe
 
 const TOO_MANY = `You can add up to ${MAX_SOURCES} files to one reviewer.`;
 const TOO_BIG_TOGETHER = `Those files are too big together. The limit is ${formatSize(MAX_SOURCES_BYTES)} for one reviewer.`;
+// The server's too_many_pictures and pictures_too_big.
+const TOO_MANY_PICTURES = `That's a lot to read. Use up to ${MAX_PICTURES} photos or picture pages in one reviewer.`;
+const PICTURES_TOO_BIG = "Those photos and scans are too big to read together. Use fewer in one reviewer.";
+
+export const passwordProblem = (name) => `${name} is password protected. Remove the password and add it again.`;
+
+// Why a PDF is too big to be read in the browser, or "".
+export const pdfSizeProblem = (name, bytes) =>
+  bytes > MAX_BROWSER_PDF_BYTES ? `${name} is too big. Each PDF can be up to ${formatSize(MAX_BROWSER_PDF_BYTES)}.` : "";
+
+// For a PDF this browser couldn't read: "" when the file itself can go to the server to read, or why not.
+export const unreadPdfProblem = (file) =>
+  file.size > MAX_SOURCE_BYTES
+    ? `We couldn't read ${file.name} on this device. Try it on a computer, or use a copy under ${formatSize(MAX_SOURCE_BYTES)}.`
+    : "";
 
 // A plain message naming the file when it can't be used, or "" when it can.
 //
 // `file` is a File, or a PDF the browser has already read: { readPdf: true, name, size (what will be
 // sent), originalSize, pages, pageTexts, pictures: [{ page, blob }], leftOut, truncated }.
 export function sourceProblem(file) {
-  if (file.readPdf) {
-    return file.originalSize > MAX_BROWSER_PDF_BYTES
-      ? `${file.name} is too big. Each PDF can be up to ${formatSize(MAX_BROWSER_PDF_BYTES)}.`
-      : "";
-  }
+  if (file.readPdf) return pdfSizeProblem(file.name, file.originalSize);
   if (!SOURCE_EXTS.includes(extensionOf(file.name))) {
     return `${file.name} can't be made into a reviewer. Use PDF, Word or PowerPoint files, or photos (PNG, JPG or WebP).`;
   }
@@ -98,7 +109,7 @@ export function takeSources(current, incoming) {
   const problems = [];
   let bytes = totalBytes(entries.map((entry) => entry.file));
   for (const file of incoming) {
-    const problem = sourceProblem(file) || roomProblem(entries.length, bytes, file.size);
+    const problem = sourceProblem(file) || roomProblem(entries.length, bytes, file.size) || pictureProblem(entries, file);
     if (problem) {
       if (!problems.includes(problem)) problems.push(problem);
       continue;
@@ -123,6 +134,15 @@ const sumBy = (items, value) => items.reduce((sum, item) => sum + value(item), 0
 function picturesOf(file) {
   if (file.readPdf) return { count: file.pictures.length, bytes: sumBy(file.pictures, (picture) => picture.blob.size) };
   return PHOTO_EXTS.includes(extensionOf(file.name)) ? { count: 1, bytes: file.size } : { count: 0, bytes: 0 };
+}
+
+// Why the pictures of one more file don't fit, or "". A read PDF only took what there was room for, so
+// this is about photos.
+function pictureProblem(entries, file) {
+  const room = pictureRoom(entries);
+  const added = picturesOf(file);
+  if (added.count > room.count) return TOO_MANY_PICTURES;
+  return added.bytes > room.bytes ? PICTURES_TOO_BIG : "";
 }
 
 // What one reviewer still has room for, next to the files already listed: { count, bytes }.

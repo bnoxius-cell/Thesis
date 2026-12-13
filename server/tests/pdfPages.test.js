@@ -1,6 +1,6 @@
 import { describe, test, expect } from 'vitest';
 import {
-    imageAreas, isPicturePage, needsImageCheck, pageCharCount,
+    imageAreas, isPicturePage, needsImageCheck, pageCharCount, pageText,
 } from '../../client/src/features/study/pdfPages.js';
 
 // Made-up operator codes: imageAreas takes pdf.js's table as an argument.
@@ -90,6 +90,12 @@ describe('isPicturePage', () => {
     test('only pages under 200 characters have their images looked at', () => {
         expect(needsImageCheck(199)).toBe(true);
         expect(needsImageCheck(200)).toBe(false);
+    });
+
+    test('pageText breaks where a line ends and skips marked content', () => {
+        const items = [{ str: 'Noli', hasEOL: false }, { str: 'Me', hasEOL: true }, { type: 'beginMarkedContent' }, { str: 'Tangere' }];
+        expect(pageText(items)).toBe('Noli Me\nTangere ');
+        expect(pageText([])).toBe('');
     });
 
     test('pageCharCount collapses and trims whitespace', () => {

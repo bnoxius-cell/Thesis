@@ -8,6 +8,8 @@ import {
     MAX_PICTURE_BYTES as CLIENT_MAX_PICTURE_BYTES,
     limitMessage,
     pageTextBlob,
+    passwordProblem,
+    pdfSizeProblem,
     pictureRoom,
     problemsMessage,
     readNotes,
@@ -15,10 +17,11 @@ import {
     sourceCounter,
     sourceProblem,
     takeSources,
+    unreadPdfProblem,
     usableSources,
 } from '../../client/src/features/study/reviewerForm.js';
 import {
-    MAX_PICTURES, MAX_PICTURE_BYTES, MAX_SOURCES_BYTES, MAX_SOURCE_BYTES, readingWeight,
+    MAX_PICTURES, MAX_PICTURE_BYTES, MAX_SOURCES_BYTES, MAX_SOURCE_BYTES, SourceError, readingWeight,
 } from '../utils/reviewerSource.js';
 import { questionWeight, QUESTION_COUNTS } from '../utils/reviewerContent.js';
 import { parseSourceManifest } from '../utils/readPdfSource.js';
@@ -122,8 +125,42 @@ describe('takeSources', () => {
         expect(problems).toEqual(['r.pdf is too big. Each PDF can be up to 200 MB.']);
     });
 
+    test('a photo past the 60 pictures a read PDF took is refused as it is added', () => {
+        const current = takeSources([], [readPdf({ picturePages: firstPages(60) })]).entries;
+        const { entries, problems } = takeSources(current, [file('a.jpg'), file('b.docx')]);
+        expect(entries.map((entry) => entry.file.name)).toEqual(['r.pdf', 'b.docx']);
+        expect(problems).toEqual(["That's a lot to read. Use up to 60 photos or picture pages in one reviewer."]);
+    });
+
+    test('a photo that would pass the 40 MB of pictures is refused', () => {
+        const current = takeSources([], [file('a.png', 39 * MB)]).entries;
+        const { entries, problems } = takeSources(current, [file('b.jpg', 2 * MB), file('c.jpg', MB)]);
+        expect(entries.map((entry) => entry.file.name)).toEqual(['a.png', 'c.jpg']);
+        expect(problems).toEqual(['Those photos and scans are too big to read together. Use fewer in one reviewer.']);
+    });
+
     test('picking nothing changes nothing', () => {
         expect(takeSources([], [])).toEqual({ entries: [], problems: [] });
+    });
+});
+
+describe('PDFs read in the browser: what a student is told', () => {
+    test('the messages match the server', () => {
+        expect(passwordProblem('a.pdf')).toBe(new SourceError('pdf_password', 'a.pdf').message);
+        const current = takeSources([], [readPdf({ picturePages: firstPages(60) })]).entries;
+        expect(takeSources(current, [file('a.jpg')]).problems).toEqual([new SourceError('too_many_pictures').message]);
+    });
+
+    test('only a PDF over 200 MB is too big to read', () => {
+        expect(pdfSizeProblem('a.pdf', 200 * MB)).toBe('');
+        expect(pdfSizeProblem('a.pdf', 200 * MB + 1)).toBe('a.pdf is too big. Each PDF can be up to 200 MB.');
+    });
+
+    test('one the browser cannot read goes to the server only up to 50 MB', () => {
+        expect(unreadPdfProblem(file('a.pdf', 50 * MB))).toBe('');
+        expect(unreadPdfProblem(file('a.pdf', 50 * MB + 1))).toBe(
+            "We couldn't read a.pdf on this device. Try it on a computer, or use a copy under 50 MB.",
+        );
     });
 });
 

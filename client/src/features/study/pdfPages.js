@@ -13,6 +13,10 @@ const CONTENT_AREA = 0.25;
 const MIN_CONTENT_AREA = 0.02;
 const MAX_CONTENT_AREA = 0.9;
 
+// A page's text from pdf.js's getTextContent items: a new line where a line ends, else a space.
+export const pageText = (items) =>
+  items.map((item) => (typeof item.str === "string" ? item.str + (item.hasEOL ? "\n" : " ") : "")).join("");
+
 export const pageCharCount = (text) => text.replace(/\s+/g, " ").trim().length;
 
 export const needsImageCheck = (chars) => chars < FEW_TEXT_CHARS;

@@ -8,7 +8,7 @@ const LONGEST_SIDE = 2400;
 const QUALITY = 0.85;
 export const SHRINK_ABOVE_BYTES = 4 * 1024 * 1024;
 
-const toJpeg = (canvas) => new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", QUALITY));
+export const toJpeg = (canvas, quality = QUALITY) => new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
 const jpgName = (name) => `${name.slice(0, name.length - extensionOf(name).length - 1)}.jpg`;
 
 // A smaller JPEG File with the same name (ending in .jpg), or `file` itself when it is under

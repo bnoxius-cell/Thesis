@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Field, Modal, Segment, SelectButton } from "@/shared/ui";
 import useMediaQuery from "@/shared/hooks/useMediaQuery";
 import SourceDropZone from "./SourceDropZone";
@@ -14,6 +14,7 @@ import {
   limitMessage,
   problemsMessage,
   questionTypeOptions,
+  readNotes,
   takeSources,
 } from "./reviewerForm";
 import NewSubjectNameField from "./NewSubjectNameField";
@@ -36,7 +37,8 @@ const NEW_SUBJECT_OPTION = newSubjectOption("Create new subject");
 // control, and essay (when offered) limits the counts to 10 and 15. The server reads the files and writes the reviewer in the background, so the
 // dialog closes as soon as the upload lands (onCreated) and the row shows up as processing.
 // Source is one of two things, never both: files uploaded here (PDF, Word, PowerPoint or photos, up to
-// 10), or, when the chosen subject has usable stored files, some of those ("Subject files").
+// 10), or, when the chosen subject has usable stored files, some of those ("Subject files"). An uploaded
+// PDF is read here first (readPdf.js), so only its text and picture pages are sent.
 // `limits` is { dailyLimit, usedToday, enabled } from the list: at the limit, Create is off and
 // the dialog says why. `defaultSubject` is a subject id to start on (the Subject page). The Subject
 // dropdown ends with "Create new subject" unless `allowNewSubject` is off (the Subject page); the
@@ -60,7 +62,9 @@ export default function NewReviewerDialog({
   const [count, setCount] = useState(DEFAULT_QUESTION_COUNT);
   const [questionType, setQuestionType] = useState(DEFAULT_QUESTION_TYPE);
   const [pickError, setPickError] = useState("");
-  const [preparing, setPreparing] = useState(false); // shrinking the picked files before they are listed
+  const [preparing, setPreparing] = useState(false); // getting the picked files ready before they are listed
+  const [readingPage, setReadingPage] = useState(null); // { page, pages } while a PDF is being read
+  const reading = useRef(null); // stops that reading if the dialog closes
   const { create, creating, error, clearError } = useCreateReviewer({ onSubjectCreated });
   const phone = useMediaQuery("(max-width: 720px)");
   const blocked = limitMessage(limits);
@@ -71,6 +75,7 @@ export default function NewReviewerDialog({
   const source = storedFiles.length > 0 && tab === "stored" ? "stored" : "upload";
   const creatingSubject = subject === NEW_SUBJECT;
   const chosenType = TYPE_OPTIONS.find((option) => option.value === questionType);
+  const notes = source === "upload" ? readNotes(entries, count) : [];
 
   const subjectOptions = [
     { value: "", label: "No subject" },
@@ -93,14 +98,19 @@ export default function NewReviewerDialog({
     setCount((current) => clampCount(value, current));
   };
 
+  useEffect(() => () => reading.current?.abort(), []);
+
   const addFiles = async (picked) => {
     clearError();
     setPreparing(true);
-    const prepared = await prepareSources(picked);
+    reading.current = new AbortController();
+    const { signal } = reading.current;
+    const { prepared, problems } = await prepareSources(picked, { entries, signal, onProgress: setReadingPage });
+    if (signal.aborted) return;
     setPreparing(false);
-    const { entries: next, problems } = takeSources(entries, prepared);
-    setEntries(next);
-    setPickError(problemsMessage(problems));
+    const taken = takeSources(entries, prepared);
+    setEntries(taken.entries);
+    setPickError(problemsMessage([...problems, ...taken.problems]));
   };
   const removeFile = (id) => {
     if (preparing) return; // addFiles builds its list from the one it started with, so a removal now would come back
@@ -153,7 +163,7 @@ export default function NewReviewerDialog({
         <>
           <Button variant="ghost" onClick={close} disabled={creating}>Cancel</Button>
           <Button type="submit" busy={creating || preparing} disabled={Boolean(blocked) || preparing}>
-            {creating ? "Reading your files" : preparing ? "Getting your files ready" : "Create reviewer"}
+            {creating ? "Reading your files" : readingPage ? "Reading your PDF" : preparing ? "Getting your files ready" : "Create reviewer"}
           </Button>
         </>
       )}
@@ -202,6 +212,11 @@ export default function NewReviewerDialog({
             <SourceDropZone entries={entries} onAdd={addFiles} onRemove={removeFile} disabled={creating || preparing} describedBy="reviewer-note" />
           )}
         </div>
+        {readingPage ? (
+          <p className="study-source__count" role="status">Page {readingPage.page} of {readingPage.pages}</p>
+        ) : (
+          notes.map((note) => <p key={note} className="study-source__count" role="status">{note}</p>)
+        )}
       </div>
       <Field label="Question type" hint={chosenType?.hint}>
         {(wiring) => (

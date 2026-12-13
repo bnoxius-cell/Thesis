@@ -1,13 +1,17 @@
-import { describe, test, expect } from 'vitest';
+import { describe, test, expect, vi, beforeEach } from 'vitest';
 import { randomBytes } from 'node:crypto';
 import stripOfficeMedia from '../../client/src/features/files/stripOfficeMedia.js';
 import shrinkPhoto from '../../client/src/features/files/shrinkPhoto.js';
 import prepareSources from '../../client/src/features/study/prepareSources.js';
+import readPdf from '../../client/src/features/study/readPdf.js';
 import { extractDocxText, extractPptxText } from '../utils/officeText.js';
 import { MIN_SOURCE_CHARS } from '../utils/pdfText.js';
 import { detectFileType } from '../utils/fileTypes.js';
 import { listZipEntries } from '../utils/zipEntries.js';
 import { makeDocx, makePng, makePptx } from './helpers/fileFixtures.js';
+
+// pdf.js needs a browser, so reading a PDF is stood in for.
+vi.mock('../../client/src/features/study/readPdf.js', () => ({ default: vi.fn() }));
 
 const MB = 1024 * 1024;
 const MODIFIED = 1_700_000_000_000;
@@ -105,22 +109,81 @@ describe('shrinkPhoto', () => {
 });
 
 describe('prepareSources', () => {
-    test('keeps the order, strips Word and PowerPoint, leaves the rest', async () => {
+    // A read PDF with `pictures` picture pages, as readPdf answers it.
+    const entry = (name, pictures = 0) => ({
+        readPdf: true, name, size: 100, originalSize: 100,
+        pictures: Array.from({ length: pictures }, (_, i) => ({ page: i + 1, blob: new Blob(['x']) })),
+    });
+    const prepare = (files, options = {}) =>
+        prepareSources(files, { entries: [], signal: new AbortController().signal, onProgress: () => {}, ...options });
+    const rooms = () => vi.mocked(readPdf).mock.calls.map(([, { room }]) => room.count);
+
+    beforeEach(() => {
+        vi.mocked(readPdf).mockReset();
+    });
+
+    test('keeps the order, reads the PDF, strips Word and PowerPoint, leaves the rest', async () => {
         const deck = file(makePptx(SLIDES, { extra: [picture('ppt/media/image1.png')] }), 'deck.pptx');
-        const pdf = file(Buffer.from('%PDF-1.4 text'), 'a.pdf');
+        const pdf = file(Buffer.from('%PDF-1.4 text'), 'a.PDF');
         const photo = file(makePng(), 'p.png', 'image/png');
         const notes = file(makeDocx(LINES, { extra: [picture('word/media/image1.png')] }), 'notes.docx');
+        vi.mocked(readPdf).mockResolvedValue(entry('a.PDF'));
+        const onProgress = vi.fn();
 
-        const prepared = await prepareSources([pdf, deck, photo, notes]);
+        const { prepared, problems } = await prepare([pdf, deck, photo, notes], { onProgress });
 
-        expect(prepared.map((f) => f.name)).toEqual(['a.pdf', 'deck.pptx', 'p.png', 'notes.docx']);
-        expect(prepared[0]).toBe(pdf);
+        expect(problems).toEqual([]);
+        expect(prepared.map((f) => f.name)).toEqual(['a.PDF', 'deck.pptx', 'p.png', 'notes.docx']);
+        expect(prepared[0].readPdf).toBe(true);
         expect(prepared[2]).toBe(photo);
         expect(prepared[1].size).toBeLessThan(deck.size / 50);
         expect(prepared[3].size).toBeLessThan(notes.size / 50);
+        expect(onProgress).toHaveBeenLastCalledWith(null);
+    });
+
+    test('each PDF gets the picture room the files before it left', async () => {
+        vi.mocked(readPdf).mockResolvedValueOnce(entry('a.pdf', 16)).mockResolvedValueOnce(entry('b.pdf', 2));
+        const listed = [{ id: 0, file: file(makePng(), 'listed.png') }];
+
+        await prepare([{ name: 'a.pdf', size: MB }, { name: 'b.pdf', size: MB }], { entries: listed });
+
+        expect(rooms()).toEqual([59, 43]);
+    });
+
+    test('a PDF the browser cannot read is sent as it is, unless it is over 50 MB', async () => {
+        vi.mocked(readPdf).mockResolvedValue({ fallback: true });
+        const small = { name: 'small.pdf', size: 50 * MB };
+
+        const { prepared, problems } = await prepare([small, { name: 'big.pdf', size: 60 * MB }]);
+
+        expect(prepared).toEqual([small]);
+        expect(problems).toEqual(["We couldn't read big.pdf on this device. Try it on a computer, or use a copy under 50 MB."]);
+    });
+
+    test('a PDF with a password or over 200 MB is left out, and the big one is never opened', async () => {
+        vi.mocked(readPdf).mockResolvedValue({ problem: 'locked.pdf is password protected.' });
+
+        const { prepared, problems } = await prepare([{ name: 'huge.pdf', size: 201 * MB }, { name: 'locked.pdf', size: MB }]);
+
+        expect(prepared).toEqual([]);
+        expect(problems).toEqual(['huge.pdf is too big. Each PDF can be up to 200 MB.', 'locked.pdf is password protected.']);
+        expect(readPdf).toHaveBeenCalledTimes(1);
+    });
+
+    test('once the dialog is closed the rest is not read', async () => {
+        const controller = new AbortController();
+        vi.mocked(readPdf).mockImplementation(async () => {
+            controller.abort();
+            return null;
+        });
+
+        const { prepared } = await prepare([{ name: 'a.pdf', size: MB }, { name: 'b.pdf', size: MB }], { signal: controller.signal });
+
+        expect(prepared).toEqual([]);
+        expect(readPdf).toHaveBeenCalledTimes(1);
     });
 
     test('nothing in, nothing out', async () => {
-        expect(await prepareSources([])).toEqual([]);
+        expect(await prepare([])).toEqual({ prepared: [], problems: [] });
     });
 });
