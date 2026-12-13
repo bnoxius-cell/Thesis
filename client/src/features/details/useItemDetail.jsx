@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import useNow from "@/shared/hooks/useNow";
+import { canShareTask, isStoredTask } from "@/shared/lib/taskRules";
 import { useShareToGroup } from "@/features/share";
 import { useClassChoice } from "@/features/plan/shared";
 import TaskDetails from "./TaskDetails";
@@ -7,12 +8,6 @@ import EntryDetails from "./EntryDetails";
 import DayWindow from "./DayWindow";
 
 const noop = () => {};
-
-// Only a task saved in the database (a 24-character id) can be edited or deleted.
-const isStoredTask = (task) => /^[a-f\d]{24}$/i.test(String(task._id));
-
-// Only a task the student made or imported can be posted in a group. A task a group made is the group's.
-const canShareTask = (task) => isStoredTask(task) && !task.group;
 
 // A study task the timetable made up ("Prepare for Midterm") is not a stored task, so it has no details.
 const isPrepTask = (task) => task.isExam || String(task._id).startsWith("exam:");

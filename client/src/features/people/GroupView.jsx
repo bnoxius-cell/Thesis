@@ -57,6 +57,7 @@ export default function GroupView({ group, tab, desktop, onChanged }) {
               label={`Message ${group.name}`}
               placeholder={desktop ? `Message ${shortName(group.name)}` : "Message"}
               onSend={chat.send}
+              onSendCard={chat.sendCard}
             />
           </>
         )}

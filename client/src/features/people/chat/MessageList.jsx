@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { MessageCircle } from "lucide-react";
 import { Button, EmptyState, Skeleton } from "@/shared/ui";
 import { buildTimeline } from "../chatTimeline";
@@ -29,6 +29,16 @@ export default function MessageList({ items, myId, status, error, onRetry, plan 
     const el = list.current;
     if (el && (following.current || last?.pending)) el.scrollTop = el.scrollHeight;
   }, [items.length, status, last?.pending]);
+
+  // The composer grows (more lines, a staged card) by taking height from the list: stay at the bottom.
+  useEffect(() => {
+    const el = list.current;
+    const observer = new ResizeObserver(() => {
+      if (following.current) el.scrollTop = el.scrollHeight;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const onScroll = () => {
     const el = list.current;

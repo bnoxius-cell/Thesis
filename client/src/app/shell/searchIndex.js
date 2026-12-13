@@ -45,7 +45,7 @@ export function buildSearchIndex({ subjects = [], reviewers = [], tasks = [] }) 
 
 // Every word typed has to appear in the label or the line under it; labels that start with the
 // first word come first. An empty query finds nothing.
-export function searchEntries(entries, query) {
+export function searchEntries(entries, query, limit = MAX_RESULTS) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];
   const found = entries.filter((entry) => {
@@ -53,5 +53,5 @@ export function searchEntries(entries, query) {
     return words.every((word) => text.includes(word));
   });
   const starts = (entry) => (entry.label.toLowerCase().startsWith(words[0]) ? 0 : 1);
-  return found.sort((a, b) => starts(a) - starts(b)).slice(0, MAX_RESULTS);
+  return found.sort((a, b) => starts(a) - starts(b)).slice(0, limit);
 }
