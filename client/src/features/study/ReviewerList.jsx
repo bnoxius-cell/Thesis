@@ -1,6 +1,7 @@
 import { FileText } from "lucide-react";
 import { Button, EmptyState } from "@/shared/ui";
 import ReviewerRow from "./ReviewerRow";
+import "./study-reviewers.css";
 
 // The Reviewers tab body (Figma 73:386): one row per reviewer, newest first. Rows keep their keys,
 // so the list's first-load stagger never replays when a row is added or its status changes.
