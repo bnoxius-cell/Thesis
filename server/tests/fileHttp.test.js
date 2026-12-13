@@ -233,17 +233,17 @@ describe('uploading', () => {
         await until(() => uploadSlotsInUse() === 0);
     });
 
-    test('a Content-Length over 10 MB is refused before the body is read', async () => {
-        const declared = { 'content-length': String(11 * MIB) };
+    test('a Content-Length over 50 MB is refused before the body is read', async () => {
+        const declared = { 'content-length': String(51 * MIB) };
         const res = await rawPost(`/test-files/${group._id}/upload`, member, declared, ['--x\r\n'], { end: false });
         expect(res.status).toBe(413);
-        expect(res.body).toMatchObject({ code: 'too_big', message: 'That file is too big. The limit is 10 MB.' });
+        expect(res.body).toMatchObject({ code: 'too_big', message: 'That file is too big. The limit is 50 MB.' });
         await until(() => uploadSlotsInUse() === 0);
         expect(store.size()).toBe(0);
     });
 
-    test('a file just over 10 MB that slips under the length check is stopped by multer', async () => {
-        const res = await upload(member, [['file', Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(10 * MIB + 10 * 1024)]), 'big.pdf']]);
+    test('a file just over 50 MB that slips under the length check is stopped by multer', async () => {
+        const res = await upload(member, [['file', Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(50 * MIB + 10 * 1024)]), 'big.pdf']]);
         expect(res.status).toBe(413);
         expect(res.body.code).toBe('too_big');
         expect(store.size()).toBe(0);

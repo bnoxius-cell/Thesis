@@ -19,7 +19,7 @@ const NUMBER_SETTINGS = {
 // Not configurable: per-student limits and the reconciliation thresholds.
 const FIXED_LIMITS = {
     userStorageBytes: 200 * MIB,
-    maxFileBytes: 10 * MIB,
+    maxFileBytes: 50 * MIB,
     maxThumbBytes: 100 * 1024,
     uploadBurst: { limit: 20, windowMs: TEN_MINUTES_MS },
     uploadsPerDay: 60,

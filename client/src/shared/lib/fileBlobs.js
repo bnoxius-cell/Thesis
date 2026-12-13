@@ -8,7 +8,7 @@ import { ensureLink, forgetLink } from "./fileLinks";
 // or put in state, and neither is the response's address. A Blob's type comes from the file's own
 // extension, never from the response, and a PDF is only typed as one when its bytes start "%PDF-": a
 // Blob URL is same-origin with the app, so anything else in a frame could run as the app. The bytes
-// live in memory only, at most 5 files and 30 MB, and leave on sign-out, on a change of account and
+// live in memory only, at most 5 files and 50 MB, and leave on sign-out, on a change of account and
 // when the file is deleted. Any failed fetch forgets its link, so trying again asks for a fresh one.
 //
 // When the browser can't read the storage's answer at all, fetch throws: no CORS rule, a preview

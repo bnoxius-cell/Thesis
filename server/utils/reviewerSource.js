@@ -12,8 +12,10 @@ import { extensionOf } from './fileNames.js';
 
 const MB = 1024 * 1024;
 export const MAX_SOURCES = 10;
-export const MAX_SOURCE_BYTES = 30 * MB;
-export const MAX_SOURCES_BYTES = 40 * MB;
+export const MAX_SOURCE_BYTES = 50 * MB;
+export const MAX_SOURCES_BYTES = 80 * MB;
+// Photos and scanned PDFs go to Gemini inline as base64, so together they are capped lower.
+export const MAX_PICTURE_BYTES = 40 * MB;
 // The multipart framing and the small text fields on top of the files.
 export const BODY_OVERHEAD_BYTES = 1 * MB;
 export const MAX_NOTES_CHARS = 100000;
@@ -24,8 +26,9 @@ export const MAX_UNPACKED_BYTES = 60 * MB;
 export const MAX_SOURCE_SLOTS = 2;
 // How long the whole upload may take to arrive, scaled to the length it announced: a floor for the
 // connection and the small fields, plus the time its bytes need at a slow phone's 256 kbps, never more
-// than bodyMaxMs (which fits the 41 MB cap, about 220 s, on a 1.5 Mbps connection). A small body gets a short
-// deadline, so a few junk bytes can't hold a slot for four minutes. Tests shorten them.
+// than bodyMaxMs, which stays under Node's 300 s request timeout. A full 81 MB body needs about 2.8 Mbps to
+// make it. A small body gets a short deadline, so a few junk bytes can't hold a slot for four minutes. Tests
+// shorten them.
 export const sourceSettings = { bodyFloorMs: 10 * 1000, bodyBytesPerSecond: 32 * 1024, bodyMaxMs: 240 * 1000 };
 export const bodyDeadlineMs = (length) => {
     const { bodyFloorMs, bodyBytesPerSecond, bodyMaxMs } = sourceSettings;
@@ -82,6 +85,7 @@ const REFUSALS = {
     too_big_inside_together: [422, () => 'These Word and PowerPoint files are too much for us to read together. Use fewer of them in one reviewer, or save some as PDFs.'],
     scanned_long: [422, (name) => `${name} looks scanned and has more than ${MAX_SCAN_PAGES} pages. Split it into parts of ${MAX_SCAN_PAGES} pages or fewer.`],
     too_many_pictures: [422, () => `That's a lot to read. Use up to ${MAX_PICTURES} photos or scanned pages in one reviewer.`],
+    pictures_too_big: [422, () => 'Those photos and scans are too big to read together. Use fewer in one reviewer.'],
     too_little_pdf: [422, TOO_LITTLE_TEXT.pdf],
     too_little_docx: [422, TOO_LITTLE_TEXT.docx],
     too_little_pptx: [422, TOO_LITTLE_TEXT.pptx],
@@ -221,6 +225,7 @@ const picturesIn = (source) => (source.picture ? Math.max(1, source.pages) : 0);
 export const readSources = async (items) => {
     const sources = [];
     let pictures = 0;
+    let pictureBytes = 0;
     let unpackedLeft = MAX_UNPACKED_BYTES;
     while (items.length) {
         const { buffer, name, kind, ext, bytes, file } = items.shift();
@@ -238,6 +243,8 @@ export const readSources = async (items) => {
         };
         pictures += picturesIn(source);
         if (pictures > MAX_PICTURES) throw new SourceError('too_many_pictures');
+        if (isPicture) pictureBytes += buffer.length;
+        if (pictureBytes > MAX_PICTURE_BYTES) throw new SourceError('pictures_too_big');
         sources.push(source);
     }
     return sources;

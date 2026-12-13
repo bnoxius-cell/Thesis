@@ -17,8 +17,8 @@ describe('formatSize', () => {
         expect(formatSize(1.5 * MB)).toBe('1.5 MB');
         expect(formatSize(2_100_000)).toBe('2.1 MB'); // 2.003 MB rounds up
         expect(formatSize(MB)).toBe('1 MB');
-        expect(formatSize(MAX_FILE_BYTES)).toBe('10 MB');
-        expect(formatSize(MAX_FILE_BYTES + 1)).toBe('10.1 MB');
+        expect(formatSize(MAX_FILE_BYTES)).toBe('50 MB');
+        expect(formatSize(MAX_FILE_BYTES + 1)).toBe('50.1 MB');
     });
 });
 
@@ -56,6 +56,6 @@ describe('file rules', () => {
 
     test('an unknown type or a file over the limit is refused with a plain message', () => {
         expect(fileProblem(file('setup.exe'))).toMatch(/can't be sent/);
-        expect(fileProblem(file('scan.pdf', MAX_FILE_BYTES + 1))).toBe('That file is too big. The limit is 10 MB.');
+        expect(fileProblem(file('scan.pdf', MAX_FILE_BYTES + 1))).toBe('That file is too big. The limit is 50 MB.');
     });
 });
