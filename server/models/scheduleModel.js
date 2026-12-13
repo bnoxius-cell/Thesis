@@ -105,8 +105,8 @@ const scheduleSchema = new mongoose.Schema({
 // One main per owner, enforced by the database so two requests creating a first timetable at once
 // can't both end up with one.
 scheduleSchema.index({ owner: 1 }, { unique: true, partialFilterExpression: { isMain: true } });
-// Chat cards count which members have copied from them.
-scheduleSchema.index({ owner: 1, importedFrom: 1 });
+// Chat cards count which members have copied from them. `_id` second, so unsorted reads stay in creation order.
+scheduleSchema.index({ owner: 1, _id: 1 });
 // One timetable per group. Partial rather than sparse: a sparse index still holds every `group: null`.
 scheduleSchema.index({ group: 1 }, { unique: true, partialFilterExpression: { group: { $type: 'objectId' } } });
 
