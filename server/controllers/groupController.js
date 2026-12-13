@@ -1,17 +1,11 @@
 import mongoose from 'mongoose';
 import groupModel from '../models/groupMode.js';
 import groupMessageModel from '../models/groupMessageModel.js';
-import taskModel from '../models/taskModel.js';
-import scheduleModel, { personalTimetables } from '../models/scheduleModel.js';
-import reviewerModel from '../models/reviewerModel.js';
-import subjectModel from '../models/subjectModel.js';
-import flashcardDeckModel from '../models/flashcardDeckModel.js';
 import userModel from '../models/userModel.js';
 import notificationModel, { GROUP_CHAT_TYPES } from '../models/notificationModel.js';
 import { notify } from '../utils/notify.js';
-import { ensureShareTemplateForTask } from './taskController.js';
 import { containsProfanity } from '../utils/familyFilter.js';
-import { isId, serverError, refusal } from '../utils/httpErrors.js';
+import { isId, serverError } from '../utils/httpErrors.js';
 import { isValidPicture } from '../utils/images.js';
 import { isSingleEmoji } from '../utils/emoji.js';
 import { hit } from '../utils/rateLimit.js';
@@ -20,11 +14,8 @@ import { syncGroupTimetable } from '../utils/groupPlan.js';
 import { forgetGroupChoices } from '../utils/classChoices.js';
 import { removeGroupData } from '../utils/groupCascade.js';
 import { groupLink, peopleLink } from '../utils/appLinks.js';
-import { resolveItemSubject, subjectLabel } from '../utils/subjectMatch.js';
-import { shareBlocker, reviewerSnapshot, reviewerTexts, reviewerCopyFields } from '../utils/reviewerShare.js';
-import { subjectSnapshot, subjectTexts, saveSubject } from '../utils/subjectShare.js';
-import { deckSnapshot, deckTexts, saveDeck } from '../utils/deckShare.js';
 import { uniqueJoinCode } from '../utils/joinCodes.js';
+import { CHAT_CARDS } from '../utils/chatCards/index.js';
 
 const MAX_MESSAGE_LENGTH = 1000;
 const INITIAL_MESSAGE_LIMIT = 50;
@@ -41,6 +32,10 @@ const MAX_PINNED_LENGTH = 280;
 const UPCOMING_LIMIT = 30;
 const UPCOMING_GRACE_MS = 24 * 60 * 60 * 1000; // the client hides what is before its own today
 
+const CARDS = Object.values(CHAT_CARDS);
+const HIDDEN_FIELDS = CARDS.flatMap((card) => card.hidden ?? []);
+const CARD_FIELDS = [...CARDS.flatMap((card) => card.fields), ...HIDDEN_FIELDS];
+
 // Same shape getGroups returns, so the client can drop an updated group straight into its list.
 const populateGroup = (query) => query
     .populate('admin', 'name avatar')
@@ -48,18 +43,7 @@ const populateGroup = (query) => query
     .populate('pinned.by', 'name');
 
 // Every piece of text a message would put in front of the group, for the family-friendly filter.
-const textsToCheck = (messageData) => {
-    const texts = [messageData.text];
-    if (messageData.task) texts.push(messageData.task.title, messageData.task.course, messageData.task.description);
-    if (messageData.schedule) {
-        texts.push(messageData.schedule.title);
-        (messageData.schedule.entries || []).forEach((e) => texts.push(e.title, e.location));
-    }
-    if (messageData.reviewer) texts.push(...reviewerTexts(messageData));
-    if (messageData.subject) texts.push(...subjectTexts(messageData));
-    if (messageData.deck) texts.push(...deckTexts(messageData));
-    return texts;
-};
+const textsToCheck = (messageData) => [messageData.text, ...(CHAT_CARDS[messageData.type]?.texts(messageData) ?? [])];
 
 // Loads the group and confirms the caller belongs to it. Sends the error response
 // itself and returns null when the caller should stop.
@@ -100,37 +84,29 @@ const serializeChange = (message, userId) => {
     };
 };
 
-// Where a saved copy of each card type keeps the 'message:<id>' it came from. Tasks are matched by share tag instead.
-const COPY_TRACKERS = {
-    schedule: [scheduleModel, 'importedFrom'],
-    reviewer: [reviewerModel, 'copiedFrom'],
-    subject: [subjectModel, 'importedFrom'],
-    deck: [flashcardDeckModel, 'copiedFrom'],
-};
+const messageToken = (message) => `message:${message._id}`;
 
-// Adds `addedByMe` to task, schedule, reviewer, subject and deck messages so the chat can show "In your schedule"
-// instead of offering them again, turns reactions into an ordered list, and shrinks
-// deleted messages to a tombstone.
-const serializeMessages = async (messages, userId) => {
-    const tags = [...new Set(messages.filter((m) => m.type === 'task').map((m) => m.task.shareTag))];
-    const owned = tags.length
-        ? await taskModel.find({ owner: userId, shareTag: { $in: tags } }).select('shareTag')
+// What a member's own copy of this card would remember it by.
+const copyKeyOf = (message) => (CHAT_CARDS[message.type].copyKey ?? messageToken)(message);
+
+// The keys of the cards among `messages` that the user already has a copy of, by card type.
+const findCopies = async (messages, userId) => new Map(await Promise.all(CARDS.map(async ({ type, copies: [model, field] }) => {
+    const keys = messages.filter((m) => m.type === type).map(copyKeyOf);
+    const found = keys.length
+        ? await model.find({ owner: userId, [field]: { $in: keys } }).select(field).lean()
         : [];
-    const ownedTags = new Set(owned.map((task) => task.shareTag));
+    return [type, new Set(found.flatMap((copy) => copy[field]))];
+})));
 
-    const addedTokens = new Set();
-    await Promise.all(Object.entries(COPY_TRACKERS).map(async ([type, [model, field]]) => {
-        const tokens = messages.filter((m) => m.type === type).map((m) => `message:${m._id}`);
-        if (!tokens.length) return;
-        const copies = await model.find({ owner: userId, [field]: { $in: tokens } }).select(field).lean();
-        copies.forEach((copy) => [].concat(copy[field]).forEach((token) => addedTokens.add(token)));
-    }));
+// Adds `addedByMe` to card messages so the chat can show "In your schedule" instead of offering them again,
+// turns reactions into an ordered list, and shrinks deleted messages to a tombstone.
+const serializeMessages = async (messages, userId) => {
+    const added = await findCopies(messages, userId);
 
     return messages.map((message) => {
         const plain = message.toObject({ flattenMaps: true });
         // Only set on a message just created; the answers and cards in them never go to a client.
-        delete plain.reviewerContent;
-        delete plain.deckContent;
+        HIDDEN_FIELDS.forEach((field) => delete plain[field]);
         if (plain.type === 'deleted') {
             return {
                 _id: plain._id,
@@ -142,8 +118,7 @@ const serializeMessages = async (messages, userId) => {
             };
         }
         plain.reactions = serializeReactions(plain.reactions, userId);
-        if (plain.type === 'task') plain.addedByMe = ownedTags.has(plain.task.shareTag);
-        if (COPY_TRACKERS[plain.type]) plain.addedByMe = addedTokens.has(`message:${plain._id}`);
+        if (CHAT_CARDS[plain.type]) plain.addedByMe = added.get(plain.type).has(copyKeyOf(plain));
         return plain;
     });
 };
@@ -536,91 +511,7 @@ export const getMessages = async (req, res) => {
     }
 };
 
-// The notification for each kind of shared item. Plain chat messages have none.
-const SHARE_NOTICES = {
-    task: (m) => ({ type: 'group_task', what: 'a task', title: m.task.title }),
-    schedule: (m) => ({ type: 'group_schedule', what: 'a schedule', title: m.schedule.title }),
-    reviewer: (m) => ({ type: 'group_share', what: 'a reviewer', title: m.reviewer.title }),
-    subject: (m) => ({ type: 'group_share', what: 'a subject', title: m.subject.name }),
-    deck: (m) => ({ type: 'group_share', what: 'a flashcard deck', title: m.deck.title }),
-};
-
-// What each kind of share puts on its message, by the body key that asks for it. A builder takes the sender's
-// id and that body value and answers { fields } to merge into the message, or { error, status } when it refuses.
-const notFound = (what) => refusal(`${what} not found`, 404);
-
-const shareTask = async (userId, taskId) => {
-    const task = isId(taskId) ? await taskModel.findOne({ _id: taskId, owner: userId }) : null;
-    if (!task) return notFound('Task');
-    const template = await ensureShareTemplateForTask(task);
-    return {
-        fields: {
-            type: 'task',
-            task: {
-                shareTag: template.shareTag,
-                title: task.title,
-                course: task.course,
-                description: task.description || '',
-                dueDate: task.dueDate,
-                hours: task.hours,
-                difficulty: task.difficulty,
-                importance: task.importance,
-            },
-        },
-    };
-};
-
-// Only your own personal schedules can be posted, so a viewer can't re-share someone else's, and a
-// group's timetable stays in the group's plan instead of becoming a chat card.
-const shareSchedule = async (userId, scheduleId) => {
-    const schedule = isId(scheduleId)
-        ? await scheduleModel.findOne({ _id: scheduleId, ...personalTimetables(userId) }).populate('owner', 'name')
-        : null;
-    if (!schedule) return notFound('Schedule');
-    if (!schedule.entries.length) return refusal('That schedule is empty. Add a class first.');
-    return {
-        fields: {
-            type: 'schedule',
-            schedule: {
-                title: schedule.title,
-                ownerName: schedule.owner?.name || '',
-                theme: schedule.theme,
-                // Pictures stay out of chat: they are the heavy part and not needed to copy a week.
-                entries: schedule.entries.map((e) => ({ ...e.toObject(), _id: undefined, copyOf: undefined, subject: undefined, image: '' })),
-            },
-        },
-    };
-};
-
-const shareReviewer = async (userId, reviewerId) => {
-    const reviewer = isId(reviewerId) ? await reviewerModel.findOne({ _id: reviewerId, owner: userId }) : null;
-    if (!reviewer) return notFound('Reviewer');
-    const blocker = shareBlocker(reviewer);
-    return blocker ? refusal(blocker, 409) : { fields: { type: 'reviewer', ...reviewerSnapshot(reviewer) } };
-};
-
-// Archived subjects are last term's, so only active ones can be shared.
-const shareSubject = async (userId, subjectId) => {
-    const subject = isId(subjectId) ? await subjectModel.findOne({ _id: subjectId, owner: userId, archivedAt: null }) : null;
-    return subject ? { fields: { type: 'subject', ...(await subjectSnapshot(subject)) } } : notFound('Subject');
-};
-
-const shareDeck = async (userId, deckId) => {
-    const deck = isId(deckId) ? await flashcardDeckModel.findOne({ _id: deckId, owner: userId }) : null;
-    if (!deck) return notFound('Deck');
-    const snapshot = await deckSnapshot(deck);
-    return snapshot.error ? snapshot : { fields: { type: 'deck', ...snapshot } };
-};
-
-const SHARE_BUILDERS = {
-    taskId: shareTask,
-    scheduleId: shareSchedule,
-    reviewerId: shareReviewer,
-    subjectId: shareSubject,
-    deckId: shareDeck,
-};
-
-// POST /:groupId/messages  body: { text } for chat, or one of the SHARE_BUILDERS keys to share one of your
+// POST /:groupId/messages  body: { text } for chat, or a card kind's `bodyKey` to share one of your
 // own tasks, schedules, ready reviewers, subjects or flashcard decks
 export const sendMessage = async (req, res) => {
     try {
@@ -634,9 +525,9 @@ export const sendMessage = async (req, res) => {
 
         const messageData = { group: group._id, sender: req.userId, type: 'text', text };
 
-        const shareKey = Object.keys(SHARE_BUILDERS).find((key) => req.body[key]);
-        if (shareKey) {
-            const built = await SHARE_BUILDERS[shareKey](req.userId, req.body[shareKey]);
+        const card = CARDS.find(({ bodyKey }) => req.body[bodyKey]);
+        if (card) {
+            const built = await card.build(req.userId, req.body[card.bodyKey], { group });
             if (built.error) return res.status(built.status).json({ success: false, message: built.error });
             Object.assign(messageData, built.fields);
         } else if (!text) {
@@ -656,7 +547,7 @@ export const sendMessage = async (req, res) => {
         const [serialized] = await serializeMessages([message], req.userId);
 
         const senderName = message.sender?.name || 'Someone';
-        const share = SHARE_NOTICES[message.type]?.(message);
+        const share = CHAT_CARDS[message.type]?.notice(message);
         const preview = text.length > 90 ? `${text.slice(0, 90)}...` : text;
         await notify({
             recipients: group.members,
@@ -748,7 +639,7 @@ export const deleteMessage = async (req, res) => {
                 { _id: message._id, deletedAt: null },
                 {
                     $set: { type: 'deleted', text: '', reactions: {}, deletedAt: new Date(), deletedByAdmin: !isSender },
-                    $unset: { task: '', schedule: '', reviewer: '', reviewerContent: '', subject: '', deck: '', deckContent: '' },
+                    $unset: Object.fromEntries(CARD_FIELDS.map((field) => [field, ''])),
                 },
                 { returnDocument: 'after' }
             ) || await groupMessageModel.findById(message._id); // deleted a moment ago by someone else
@@ -761,30 +652,6 @@ export const deleteMessage = async (req, res) => {
 
 const ALREADY_SAVED = { success: false, alreadyAdded: true, message: "It's already in your Study." };
 
-// Saves the caller's own copy of a shared reviewer. Returns what was saved, or null when they
-// already have one from this message.
-const saveReviewer = async (message, userId) => {
-    if (await reviewerModel.exists({ owner: userId, copiedFrom: `message:${message._id}` })) return null;
-    const { subject } = await resolveItemSubject(userId, { course: message.reviewer.course });
-    try {
-        const copy = await reviewerModel.create(reviewerCopyFields({
-            message,
-            owner: userId,
-            course: subject ? subjectLabel(subject) : message.reviewer.course,
-            subject: subject?._id ?? null,
-        }));
-        return { type: 'reviewer', _id: copy._id, title: copy.title };
-    } catch (error) {
-        // The unique index on (owner, copiedFrom): a save that arrived at the same moment won.
-        if (error.code === 11000) return null;
-        throw error;
-    }
-};
-
-// The card types a groupmate can save from here. Tasks and schedules have their own import routes.
-// A saver answers what it saved, null when they already have it, or { error, status } when it refuses.
-const SAVERS = { reviewer: saveReviewer, subject: saveSubject, deck: saveDeck };
-
 // POST /:groupId/messages/:messageId/save  Members only. Adds a shared card to the caller's own data.
 export const saveFromMessage = async (req, res) => {
     try {
@@ -793,11 +660,12 @@ export const saveFromMessage = async (req, res) => {
 
         const { messageId } = req.params;
         const message = isId(messageId)
-            ? await groupMessageModel.findOne({ _id: messageId, group: group._id, deletedAt: null }).select('+reviewerContent +deckContent').lean()
+            ? await groupMessageModel.findOne({ _id: messageId, group: group._id, deletedAt: null }).select(HIDDEN_FIELDS.map((field) => `+${field}`).join(' ')).lean()
             : null;
         if (!message) return res.status(404).json({ success: false, message: 'Message not found' });
 
-        const save = SAVERS[message.type];
+        // Tasks and schedules have their own import routes, so their kinds have no `save`.
+        const save = CHAT_CARDS[message.type]?.save;
         if (!save) return res.status(400).json({ success: false, message: "This message can't be saved." });
 
         const saved = await save(message, req.userId);
