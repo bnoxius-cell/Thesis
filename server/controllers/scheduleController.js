@@ -16,6 +16,7 @@ import { buildWeekOverview, addDaysIso, findUpcomingExams } from '../utils/weekO
 import groupModel from '../models/groupMode.js';
 import groupMessageModel from '../models/groupMessageModel.js';
 import { timetableLink } from '../utils/appLinks.js';
+import { touchCard } from '../utils/chatCards/touch.js';
 import { isLive, recordChange, describeEntry } from '../utils/timetableChanges.js';
 import { isId, isStaleSave, serverError } from '../utils/httpErrors.js';
 import { activeSubjects, entrySubjectFor, resolveItemSubject } from '../utils/subjectMatch.js';
@@ -617,6 +618,7 @@ const loadImportSource = async (req, res) => {
         }
         return {
             token: `message:${message._id}`,
+            messageId: message._id,
             title: snap.title, ownerName: snap.ownerName, theme: snap.theme,
             entries: snap.entries.map((e) => ({ ...e, image: '' })),
         };
@@ -762,6 +764,7 @@ export const importSchedule = async (req, res) => {
         cleaned.forEach((entry) => schedule.entries.push(entry));
         if (!schedule.importedFrom.includes(source.token)) schedule.importedFrom.push(source.token);
         await schedule.save();
+        if (source.messageId) await touchCard({ _id: source.messageId });
 
         res.status(201).json({ success: true, added: cleaned.length, schedule: await serialize(schedule, 'owner') });
     } catch (error) {

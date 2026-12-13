@@ -3,7 +3,7 @@ import userAuth from '../middleware/userAuth.js';
 import {
     createGroup, getGroups, joinGroup, leaveGroup, deleteGroup, getMessages, sendMessage,
     updateGroup, addAdmin, removeAdmin, removeMember, getUpcoming, setReaction, deleteMessage,
-    saveFromMessage,
+    saveFromMessage, getShared,
 } from '../controllers/groupController.js';
 import {
     getPlan, getPlanStamp, createGroupTask, updateGroupTask, deleteGroupTask, createTimetable,
@@ -21,6 +21,7 @@ groupRouter.put('/:groupId/messages/:messageId/reactions', userAuth, setReaction
 groupRouter.delete('/:groupId/messages/:messageId', userAuth, deleteMessage);
 groupRouter.post('/:groupId/messages/:messageId/save', userAuth, saveFromMessage);
 groupRouter.get('/:groupId/upcoming', userAuth, getUpcoming);
+groupRouter.get('/:groupId/shared', userAuth, getShared);
 groupRouter.get('/:groupId/plan', userAuth, getPlan);
 groupRouter.get('/:groupId/plan/stamp', userAuth, getPlanStamp);
 groupRouter.post('/:groupId/tasks', userAuth, createGroupTask);

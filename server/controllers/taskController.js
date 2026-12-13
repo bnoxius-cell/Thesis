@@ -1,5 +1,7 @@
 import taskModel from '../models/taskModel.js';
 import taskShareModel from '../models/taskShareModel.js';
+import groupModel from '../models/groupMode.js';
+import { touchCard } from '../utils/chatCards/touch.js';
 import mongoose from 'mongoose';
 import { isId, serverError } from '../utils/httpErrors.js';
 import { resolveItemSubject, applyItemSubject } from '../utils/subjectMatch.js';
@@ -315,6 +317,13 @@ export const deleteTask = async (req, res) => {
     }
 };
 
+// An import from a chat card names it, so the card's added count refreshes for the group. A card the caller
+// can't see, or one for another task, is left alone.
+const touchImportedCard = async ({ userId, body: { groupId, messageId } }, shareTag) => {
+    if (!isId(groupId) || !isId(messageId) || !(await groupModel.exists({ _id: groupId, members: userId }))) return;
+    await touchCard({ _id: messageId, group: groupId, type: 'task', 'task.shareTag': shareTag });
+};
+
 export const importTaskByTag = async (req, res) => {
     try {
         const shareTag = String(req.body.shareTag || '').trim();
@@ -339,6 +348,7 @@ export const importTaskByTag = async (req, res) => {
             shareTag: template.shareTag,
         });
         await importedTask.save();
+        await touchImportedCard(req, template.shareTag);
         res.json({ success: true, message: 'Task imported successfully', task: importedTask });
     } catch (error) {
         serverError(res, 'importTaskByTag error', error);
