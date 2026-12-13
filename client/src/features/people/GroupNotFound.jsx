@@ -9,7 +9,7 @@ export default function GroupNotFound({ asPage = false }) {
       icon={UsersRound}
       title="Group not found"
       titleAs={asPage ? "h1" : "h2"}
-      actions={<Button variant="secondary" to="/people">Back to groups</Button>}
+      actions={<Button variant="secondary" to="/people">Back to chats</Button>}
     >
       It may have been deleted, or you're no longer a member.
     </EmptyState>

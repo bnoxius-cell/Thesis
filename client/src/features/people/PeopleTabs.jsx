@@ -6,7 +6,7 @@ import { useUnread } from "@/app/shell/unreadContext";
 export default function PeopleTabs({ tab, block = false }) {
   const { groupsUnread, friendRequests } = useUnread();
   const items = [
-    { value: "groups", label: "Groups", count: groupsUnread, to: "/people", id: "people-tab-groups", panelId: "people-panel" },
+    { value: "groups", label: "Chats", count: groupsUnread, to: "/people", id: "people-tab-groups", panelId: "people-panel" },
     { value: "friends", label: "Friends", count: friendRequests, to: "/people/friends", id: "people-tab-friends", panelId: "people-panel" },
   ];
   return <Tabs items={items} value={tab} label="People sections" block={block} className="people-tabs" />;

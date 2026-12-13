@@ -79,11 +79,11 @@ export const NAV_GROUPS = [
     items: [
       {
         key: "groups",
-        label: "Groups",
+        label: "Chats",
         to: "/people",
         icon: Users,
         badge: "groupsUnread",
-        badgeNoun: "groups with new messages",
+        badgeNoun: "chats with new messages",
         isActive: (loc) => loc.pathname === "/people" || under(loc.pathname, "/people/groups"),
       },
       {

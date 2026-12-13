@@ -22,8 +22,8 @@ export default function GroupsPane({ data, groupId, tab, desktop, onNewGroup, on
   let main;
   if (!groupId) {
     main = (
-      <EmptyState icon={MessageCircle} title="Pick a group">
-        Its chat opens here.
+      <EmptyState icon={MessageCircle} title="Pick a chat">
+        It opens here.
       </EmptyState>
     );
   } else if (status === "loading") {
