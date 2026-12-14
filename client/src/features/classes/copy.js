@@ -76,6 +76,6 @@ export const LEAVE_EFFECT =
 export const UNENROL_EFFECT =
   "Your face numbers are deleted and you're taken out of every class's scans. Your results and every saved class scan photo that shows you clearly are deleted too. You stay in your classes. This can't be undone.";
 
-// How many sessions the teacher recorded in this class ({ count, lastAt }); never what they showed.
+// How many sessions the teacher ran in this class ({ count, lastAt }); never what they showed.
 export const sessionsNote = ({ count, lastAt }) =>
-  `Your teacher recorded ${count === 1 ? "1 class session" : `${count} class sessions`} in this class, the last on ${dayOf(lastAt)}. The video stays on your teacher's device. StressCare keeps only counts of how faces looked, with no names.`;
+  `Your teacher ran ${count === 1 ? "1 class session" : `${count} class sessions`} in this class, the last on ${dayOf(lastAt)}. Each keeps up to 3 photos of the class for 30 days, with no names. Only your teacher can open them.`;

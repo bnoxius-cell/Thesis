@@ -8,7 +8,7 @@ import { MAX_MOOD_FACES, MIN_READ_FACES, readableCount, totalCount } from './cla
 
 // The "my class knows" wording a teacher confirms before each session. Bump it (and the client's copy)
 // when that text changes.
-export const SESSION_NOTICE_VERSION = '2026-12-11.1';
+export const SESSION_NOTICE_VERSION = '2026-12-14.1';
 export const SESSION_NOTE_MAX = 200;
 export const MAX_SESSION_MINUTES = 180;
 // A session still live this long after its start was left behind (a closed tab, a dead battery) and is

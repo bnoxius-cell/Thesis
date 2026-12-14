@@ -201,7 +201,7 @@ describe('reading chooser', () => {
     it('offers a class session, closed for a while after a class scan', () => {
         expect(READING_OPTIONS.map((option) => option.path)).toEqual(['mood', 'scan', 'session']);
         const session = READING_OPTIONS.find((option) => option.path === 'session');
-        expect(session).toMatchObject({ title: 'Class session (recording)', blockedBy: 'lastScanAt', after: 'class scan' });
+        expect(session).toMatchObject({ title: 'Class session (photos)', blockedBy: 'lastScanAt', after: 'class scan' });
     });
 
     it('names whichever reading was last', () => {

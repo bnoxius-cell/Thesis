@@ -7,18 +7,17 @@ import { moodVerdict, readableCount } from "./engine/moodBands.js";
 
 // The text a teacher accepts (frame 487:665). Keep the version equal to the server's
 // FACULTY_AGREEMENT_VERSION (a test checks it) and bump both when the points change.
-export const FACULTY_AGREEMENT_VERSION = "2026-12-11.3";
+export const FACULTY_AGREEMENT_VERSION = "2026-12-14.1";
 export const AGREEMENT_TITLE = "Before you use faculty tools";
 export const AGREEMENT_POINTS = [
   "Use class mood, class sessions and class scans only for your own classes, and only when everyone in view is 18 or older.",
   "Before every class mood photo, tell the class what it is for and that the photo is kept for 30 days, and let anyone who does not want to be included step out of the shot. Students may also say no to class scans and to sending reports. Saying no must change nothing for them.",
-  "Before every class session recording, tell the class you're recording video and why, and let anyone who doesn't want to be recorded sit out of view. Keep StressCare on screen while you record; never record secretly.",
-  "A result is an estimate from facial expression in a photo or a recording. It can be wrong, and it is not a stress level or a diagnosis.",
-  "Never try to work out one person's result from class mood or from a class session, for example by comparing it with a class scan, by putting a class mood photo through a class scan or any other face tool, or by comparing photos of almost the same group. Never write students' names in class mood notes.",
+  "Before every class session, tell the class you're taking up to 3 photos, how often, and that they're kept for 30 days, and let anyone who doesn't want to be in them sit out of view. Keep StressCare on screen while the camera is on; never take photos secretly.",
+  "A result is an estimate from facial expression in a photo. It can be wrong, and it is not a stress level or a diagnosis.",
+  "Never try to work out one person's result from class mood or from a class session, for example by comparing it with a class scan, by putting a class mood or class session photo through a class scan or any other face tool, or by comparing photos of almost the same group. Never write students' names in class mood or class session notes.",
   "Never use results for grades or discipline, or to single anyone out.",
-  "Class mood photos are kept for 30 days and only you can open them. If a student asks for a photo to be removed, delete that reading. Do not keep or share your own copies of class photos or of anything a student sent you. If your phone saved a copy, delete it.",
+  "Class mood and class session photos are kept for 30 days and only you can open them. If a student asks for a photo to be removed, delete it. Do not keep or share your own copies of class photos or of anything a student sent you. If your phone saved a copy, delete it.",
   "Every time you open a class scan's results, a class photo or a sent report, it is logged.",
-  "Class session videos stay in the browser on the device you recorded with. Use your own device, don't copy, share or upload them, and delete them when you no longer need them or if a student asks.",
 ];
 
 // The server's limits (facultyClassModel.js, classScanModel.js).
@@ -178,8 +177,8 @@ export const READING_OPTIONS = [
   },
   {
     path: "session",
-    title: "Class session (recording)",
-    body: "Record the class and see how faces looked over time, with no names. The video stays on this device. Tell the class first.",
+    title: "Class session (photos)",
+    body: "The camera stays on and takes up to 3 photos at the interval you pick, to see how faces looked, with no names. Photos are kept 30 days, only for you. Tell the class first.",
     blockedBy: "lastScanAt",
     after: "class scan",
   },
