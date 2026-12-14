@@ -71,8 +71,11 @@ export const deleteSessionPhotos = async (filter, now = new Date()) => {
 
 // Class sessions matching `filter` with their photos. Answers how many went.
 export const deleteSessions = async (filter) => {
-    await deleteSessionPhotos(filter);
-    const { deletedCount } = await classSessionModel.deleteMany(filter);
+    const ids = (await classSessionModel.find(filter).select('_id').lean()).map(({ _id }) => _id);
+    await deleteSessionPhotos({ _id: { $in: ids } });
+    const { deletedCount } = await classSessionModel.deleteMany({ _id: { $in: ids } });
+    // A photo saved while this ran. With the rows gone no more can be, so this takes the last of them.
+    for (const id of ids) await removeFiles({ session: id });
     return deletedCount;
 };
 

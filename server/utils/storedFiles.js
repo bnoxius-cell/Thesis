@@ -24,7 +24,7 @@ const SWEEP_INTERVAL_MS = HOUR_MS;
 const FIRST_SWEEP_MS = 60 * 1000;
 const FIRST_RECONCILE_MS = 90 * 1000;
 const SWEEP_BATCH = 200;
-const REMOVE_FILTER_KEYS = new Set(['_id', 'owner', 'group', 'message', 'subject', 'folder']);
+const REMOVE_FILTER_KEYS = new Set(['_id', 'owner', 'group', 'message', 'subject', 'folder', 'session']);
 
 // Only these are shown in the browser; everything else downloads. An explicit list, not
 // "image/*", so a type like SVG could never be served inline even if it got past the checks.
@@ -217,14 +217,14 @@ export const readStoredFiles = async (rows, { userId, now = new Date() }) => {
     return buffers;
 };
 
-// Removes every file matching `filter` (by owner, group, message, subject, folder or _id). Rows are marked
+// Removes every file matching `filter` (by owner, group, message, subject, folder, session or _id). Rows are marked
 // removing first, so they stop handing out links at once even when the objects can't be deleted
 // yet (files off, or the store failing); the sweeper finishes those later.
 export const removeFiles = async (filter) => {
     // Plain ids only, so a value from a request (say { $ne: null }) can never widen the match.
     const entries = Object.entries(filter);
     if (!entries.length || entries.some(([key, value]) => !REMOVE_FILTER_KEYS.has(key) || !mongoose.isObjectIdOrHexString(value))) {
-        throw new TypeError('removeFiles needs an id filter on owner, group, message, subject, folder or _id');
+        throw new TypeError('removeFiles needs an id filter on owner, group, message, subject, folder, session or _id');
     }
     await fileModel.updateMany({ ...filter, state: { $ne: 'removing' } }, { $set: { state: 'removing' } });
     const store = currentStore();

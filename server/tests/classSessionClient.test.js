@@ -19,8 +19,7 @@ import { ENGINE_VERSION_PATTERN } from '../utils/classMood.js';
 import * as server from '../utils/classSession.js';
 
 const SHARED = [
-    'SESSION_NOTICE_VERSION', 'SESSION_NOTE_MAX', 'MIN_SAMPLE_GAP_SECONDS', 'MAX_SESSION_MINUTES', 'MAX_BATCH',
-    'STALE_MINUTES',
+    'SESSION_NOTICE_VERSION', 'SESSION_NOTE_MAX', 'MAX_SESSION_MINUTES', 'STALE_MINUTES',
 ];
 
 describe('session rules', () => {
@@ -156,7 +155,6 @@ const AGENTS = [
 describe('device label', () => {
     it.each(AGENTS)('is %s', (label, userAgent) => {
         expect(deviceLabel(userAgent)).toBe(label);
-        expect(label).toMatch(server.DEVICE_PATTERN);
         expect(isSafari(userAgent)).toBe(label.startsWith('Safari'));
     });
 });

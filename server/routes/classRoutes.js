@@ -15,18 +15,17 @@ import {
     saveMood, listMoods, getMood, getMoodPhotoLink, removeMood,
 } from '../controllers/classMoodController.js';
 import {
-    startSession, addSamples, finishSession, listSessions, getSession, updateSession, removeSession, listSessionIds,
+    startSession, addPhoto, finishSession, listSessions, getSession, updateSession, removeSession,
+    getSessionPhotoLink, removeSessionPhoto,
 } from '../controllers/classSessionController.js';
 import { listReceived, getReceived } from '../controllers/faceReportController.js';
-import { classMoodUpload, classScanUpload } from '../utils/classScanUpload.js';
+import { classMoodUpload, classScanUpload, classSessionUpload } from '../utils/classScanUpload.js';
 
 // Faculty classes (plan 44). Teacher routes live on their own router behind requireFaculty, so a new one
 // can't forget the check; only accepting the agreement skips the agreement part of it.
 const teachingRouter = express.Router();
 teachingRouter.use(requireFaculty);
 teachingRouter.get('/', listTeaching);
-// Before the /:id routes, so "session-ids" is never read as a class id.
-teachingRouter.get('/session-ids', listSessionIds);
 teachingRouter.post('/', createClass);
 teachingRouter.patch('/:id', updateClass);
 teachingRouter.delete('/:id', removeClass);
@@ -48,7 +47,9 @@ teachingRouter.get('/:id/sessions', listSessions);
 teachingRouter.get('/:id/sessions/:sessionId', getSession);
 teachingRouter.patch('/:id/sessions/:sessionId', updateSession);
 teachingRouter.delete('/:id/sessions/:sessionId', removeSession);
-teachingRouter.post('/:id/sessions/:sessionId/samples', addSamples);
+teachingRouter.post('/:id/sessions/:sessionId/photos', ...classSessionUpload, addPhoto);
+teachingRouter.post('/:id/sessions/:sessionId/photos/:photoId/link', getSessionPhotoLink);
+teachingRouter.delete('/:id/sessions/:sessionId/photos/:photoId', removeSessionPhoto);
 teachingRouter.post('/:id/sessions/:sessionId/finish', finishSession);
 
 // Face check reports students sent this teacher.

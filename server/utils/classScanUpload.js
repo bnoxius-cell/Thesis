@@ -1,5 +1,5 @@
-// The door for saving a class photo (a class scan, plan 44 batch C3, or a class mood, plan 46), after
-// userAuth and requireFaculty.
+// The door for saving a class photo (a class scan, plan 44 batch C3, a class mood, plan 46, or a class
+// session, plan 51), after userAuth and requireFaculty.
 // The cheap refusals come first, so a body is only read for a teacher within the burst limit whose upload
 // declares a small enough length; then multer holds the photo in memory and its bytes are checked. The
 // controller gets the checked photo in `req.classPhoto` and the text fields in `req.body`. The photo is
@@ -92,4 +92,15 @@ export const classMoodUpload = classPhotoUpload({
     fields: 1,
     fieldBytes: 4 * 1024,
     failed: "The reading didn't save. Try again.",
+});
+
+// One field beside the photo: `sample`, the JSON of its counts.
+export const classSessionUpload = classPhotoUpload({
+    rateKey: 'class-session-photo',
+    tooMany: 'Too many photos. Wait a minute and try again.',
+    maxBytes: MAX_MOOD_PHOTO_BYTES,
+    maxSide: MAX_MOOD_PHOTO_SIDE,
+    fields: 1,
+    fieldBytes: 1024,
+    failed: "The photo didn't save. Try again.",
 });
