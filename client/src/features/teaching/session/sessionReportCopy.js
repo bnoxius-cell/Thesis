@@ -1,17 +1,29 @@
-// Every word of the class session report, the class page's session rows and the delete confirms (plan 47,
-// sections 1, 3 and 4; Figma 47-SE-6, 47-SE-7, 47-TC-2). Counts are "faces", never students. Emoji only sit
-// next to their word, and the markup hides them from screen readers. Pure, so the server's tests can import it.
-import { dateTimeOf, timeOf } from "../../../shared/lib/dates.js";
+// Every word of the class session report, the class page's session rows and the delete confirms (plan 51,
+// sections 2 and 5.2). Counts are "faces", never students. Emoji only sit next to their word, and the markup
+// hides them from screen readers. A session without an `intervalSeconds` is from before photos, when
+// sessions recorded video. Pure, so the server's tests can import it.
+import { dateTimeOf, dayOf, timeOf } from "../../../shared/lib/dates.js";
 import { facesText } from "../copy.js";
 import { moodVerdict } from "../engine/moodBands.js";
 import { SESSION_BANDS } from "./sessionCopy.js";
 import { pooledCounts } from "./sessionMaths.js";
+import { MAX_PHOTOS, PHOTO_DAYS, intervalLabel } from "./sessionRules.js";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export const isOldSession = ({ intervalSeconds }) => intervalSeconds === null;
 
 export const HONESTY_TITLE = "What this can and can't tell";
-export const HONESTY_TEXT = "An estimate from facial expression only. It can be wrong and isn't a stress level or a diagnosis. Relaxed means no sign of tension was seen, not that someone felt calm. Smiling is a smile, not happiness. Each reading counts the faces in view at that moment, so the same person is counted many times. Use it to decide whether to check in with the class, never to grade or single anyone out.";
-export const STILL_RECORDING = "This session is still recording. The report appears when it stops.";
-export const VIDEO_KEPT = "Kept in this browser on this device. StressCare never receives it.";
-export const SEEK_HINT = "Select a chart point to jump there.";
+const HONESTY_START = "An estimate from facial expression only. It can be wrong and isn't a stress level or a diagnosis. Relaxed means no sign of tension was seen, not that someone felt calm. Smiling is a smile, not happiness.";
+const HONESTY_END = "Use it to decide whether to check in with the class, never to grade or single anyone out.";
+export function honestyText(session) {
+  const counted = isOldSession(session)
+    ? "Each reading counts the faces in view at that moment, so the same person is counted many times."
+    : "Each photo counts the faces in view at that moment, so the same person is counted in every photo.";
+  return `${HONESTY_START} ${counted} ${HONESTY_END}`;
+}
+export const STILL_RUNNING = "This session is still running. The report appears when it ends. If the page that started it was closed, it ends on its own, or when you start a new session.";
+export const OLD_SESSION_LINE = "Recorded as video before class sessions switched to photos, so only the overall counts are shown.";
 export const NO_SESSIONS = "No class sessions yet. Start one from New reading.";
 
 // "1 h 27 min", "52 min", "2 h".
@@ -27,10 +39,20 @@ export function durationText(seconds) {
 export const reportTitle = ({ startedAt }) =>
   `Class session, ${new Date(startedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`;
 
-// "10:05 AM to 11:32 AM · 1 h 27 min recorded"; only the start while it's still recording.
-export function reportTimes({ startedAt, endedAt, seconds }) {
+// How long an ended session took, in seconds. An old session's `seconds` leaves its pauses out; a photo
+// session's only reaches its last photo, so the clock times are used.
+const lengthOf = (session) => (isOldSession(session)
+  ? session.seconds
+  : (new Date(session.endedAt) - new Date(session.startedAt)) / 1000);
+
+// "10:05 AM to 10:31 AM · a photo every 5 min"; only the start while it's still running.
+export function reportTimes(session) {
+  const { startedAt, endedAt } = session;
   if (!endedAt) return `Started ${timeOf(startedAt)}`;
-  return `${timeOf(startedAt)} to ${timeOf(endedAt)} · ${durationText(seconds)} recorded`;
+  const how = isOldSession(session)
+    ? `${durationText(session.seconds)} recorded`
+    : `a photo every ${intervalLabel(session.intervalSeconds)}`;
+  return `${timeOf(startedAt)} to ${timeOf(endedAt)} · ${how}`;
 }
 
 // The headline for a whole session (pooled verdict) as { emoji, text }.
@@ -41,7 +63,7 @@ export function sessionVerdict(totals) {
   return { emoji, text: verdict === "mixed" ? "A mixed session" : `Mostly ${word.toLowerCase()}` };
 }
 
-export const unreadLine = (count) => (count === 1 ? "1 reading couldn't be read" : `${count} readings couldn't be read`);
+export const unreadLine = (count) => `${facesText(count)} couldn't be read`;
 
 export const TILE_BANDS = ["relaxed", "neutral", "tense", "smiling"];
 
@@ -53,39 +75,24 @@ export function tileValues(totals) {
   return TILE_BANDS.map((band) => ({ band, value: percents[band] == null ? "–" : `${percents[band]}%` }));
 }
 
-export const TIMELINE_SERIES = [
-  { key: "relaxed", label: "Looked relaxed (%)", tone: "good", height: 96 },
-  { key: "tense", label: "Looked tense (%)", tone: "accent", height: 96 },
-  { key: "smiling", label: "Smiling (%)", tone: "violet", height: 80 },
-];
+const clockAt = (startedAt, t) => timeOf(new Date(startedAt).getTime() + t * 1000);
 
-// sessionMaths.js timeline() points as chart points: clock times from the start of the recording.
-export function chartPoints(series, startedAt) {
-  const start = new Date(startedAt).getTime();
-  return series.map(({ t, value, read, unsure }) => {
-    const time = timeOf(start + t * 1000);
-    return {
-      t,
-      value,
-      title: time,
-      label: time.replace(/\s?[AP]M$/, ""),
-      emptyText: "No face read",
-      details: [{ label: "Faces read", value: read }, { label: "Couldn't tell", value: unsure }],
-    };
-  });
-}
+// "Photo 2 · 10:10 AM"
+export const photoTitle = (number, { t }, startedAt) => `Photo ${number} · ${clockAt(startedAt, t)}`;
 
-function typicalLine(typical) {
-  if (typical === null) return null;
-  if (!typical) return "Most of the time, no faces read looked tense.";
-  return `Most of the time, about ${typical} of 10 faces read looked tense.`;
-}
-
-function trendLine(change) {
+function changeLine(change) {
   if (!change) return null;
-  if (!change.band) return "Faces looked about the same from start to end.";
+  if (!change.band) {
+    return `Faces looked about the same in ${change.everyPhoto ? "every photo" : "the first and last photo"}.`;
+  }
   const word = change.end > change.start ? "more" : "less";
-  return `Faces looked ${word} ${change.band} toward the end (about ${change.start} in 10 at the start, ${change.end} in 10 at the end).`;
+  return `From the first photo to the last, faces looked ${word} ${change.band} (about ${change.start} in 10, then ${change.end} in 10).`;
+}
+
+function inViewRange(range) {
+  if (!range) return null;
+  const { least, most } = range;
+  return least === most ? `${facesText(most)} in view in each photo.` : `From ${least} to ${most} faces in view.`;
 }
 
 function unreadShareLine(unread) {
@@ -95,67 +102,65 @@ function unreadShareLine(unread) {
   return `${share} couldn't be read. Put the camera closer to the class or add light.`;
 }
 
-// "What stood out": sessionMaths.js sessionSummary() as the lines that apply, in order.
+// "30 seconds", "1 minute", "5 minutes".
+function spanText(seconds) {
+  if (seconds < 60) return `${seconds} seconds`;
+  return seconds === 60 ? "1 minute" : `${seconds / 60} minutes`;
+}
+
+function coverageLine(coverage) {
+  if (!coverage) return null;
+  const { count, apart } = coverage;
+  if (count === 1) return "1 photo.";
+  if (count < MAX_PHOTOS) return `${count} photos, stopped before the third.`;
+  return apart === null ? `${count} photos.` : `${count} photos, ${spanText(apart)} apart.`;
+}
+
+// "What stood out": sessionMaths.js photoSummary() as the lines that apply, in order.
 export function summaryLines(summary, startedAt) {
-  const start = new Date(startedAt).getTime();
-  const at = (t) => timeOf(start + t * 1000);
-  const { typicalTense, mostTense, mostRelaxed, change, smiles, facesInView, unread, coverage } = summary;
-  const peakLine = (peak, band) =>
-    peak && `At ${at(peak.t)}, ${peak.count} of ${facesText(peak.read)} read looked ${band}, the most this session.`;
-  const range = facesInView && facesInView.least !== facesInView.most
-    ? ` (from ${facesInView.least} to ${facesInView.most})`
-    : "";
-  let read = null;
-  if (coverage) {
-    read = coverage.everySeconds === null
-      ? "Read once."
-      : `Read ${coverage.count} times, about every ${coverage.everySeconds} seconds.`;
-  }
+  const { change, mostTense, smiles, facesInView, unread, coverage } = summary;
   return [
-    typicalLine(typicalTense),
-    peakLine(mostTense, "tense"),
-    peakLine(mostRelaxed, "relaxed"),
-    trendLine(change),
-    smiles && `Smiles were seen in ${smiles.percent}% of faces read${smiles.t === null ? "" : `, most around ${at(smiles.t)}`}.`,
-    facesInView && `Usually ${facesText(facesInView.usual)} in view${range}.`,
+    changeLine(change),
+    mostTense && `Photo ${mostTense.number} (${clockAt(startedAt, mostTense.t)}) had the most faces looking tense: ${mostTense.count} of ${mostTense.read} read.`,
+    smiles !== null && `Smiles were seen in ${smiles}% of faces read.`,
+    inViewRange(facesInView),
     unreadShareLine(unread),
-    read,
+    coverageLine(coverage),
   ].filter(Boolean);
 }
 
-// What stands in the video panel when there's no player. No status yet: still looking.
-export function videoLine(status, device) {
-  const lines = {
-    none: "Recorded without video.",
-    deleted: "Video deleted.",
-    missing: "That browser no longer has the video.",
-    elsewhere: `The video is only on ${device}, the device it was recorded on.`,
-    unavailable: "The video can't be opened right now. Reload the page to try again.",
-  };
-  return lines[status] ?? "Loading the video...";
+// Why a photo's row has no "View photo", or null when the photo is kept. The server doesn't say why one went,
+// so after PHOTO_DAYS it's put down to its age.
+export function photoGoneLine({ photoId, photoDeleted }, startedAt, now = Date.now()) {
+  if (photoId) return null;
+  if (!photoDeleted) return "No photo kept (files were off)";
+  const expired = now >= new Date(startedAt).getTime() + PHOTO_DAYS * DAY_MS;
+  return expired ? `Deleted after ${PHOTO_DAYS} days` : "Photo deleted";
 }
 
-// A class page row: { title, emoji (only for an ended session), meta }. `here` is whether this browser
-// recorded it.
-export function sessionRow({ state, startedAt, seconds, totals, video }, here) {
-  if (state === "recording") {
-    return { title: "Recording now", meta: `Started ${timeOf(startedAt)} on ${video.device}` };
-  }
+export const keptLine = (photosKeptUntil) => `Photos kept until ${dayOf(photosKeptUntil)}. Only you can open them.`;
+export const photoSubtitle = (number, photosKeptUntil) =>
+  `Photo ${number} · kept until ${dayOf(photosKeptUntil)}. Only you can open it.`;
+
+// A class page row: { title, emoji (only for an ended session), meta }.
+export function sessionRow(session) {
+  const { state, startedAt, totals, photoCount, photosKeptUntil } = session;
+  if (state === "recording") return { title: "Running now", meta: `Started ${timeOf(startedAt)}` };
   const { emoji, text } = sessionVerdict(totals);
-  let where = "No video";
-  if (video.state === "onDevice") where = here ? "Video on this device" : `Video on ${video.device}`;
-  return { title: `${dateTimeOf(startedAt)} · ${durationText(seconds)}`, emoji, meta: `${text} · ${where}` };
+  let kept = "Older video session";
+  if (!isOldSession(session)) {
+    const photos = photoCount === 1 ? "1 photo" : `${photoCount} photos`;
+    kept = photoCount ? `${photos} kept until ${dayOf(photosKeptUntil)}` : "no photo kept";
+  }
+  return { title: `${dateTimeOf(startedAt)} · ${durationText(lengthOf(session))}`, emoji, meta: `${text} · ${kept}` };
 }
 
-export const DELETE_VIDEO = { title: "Delete this video?", body: "The report stays. This can't be undone.", confirm: "Delete video" };
+export const DELETE_PHOTO = {
+  title: "Delete this photo?",
+  body: "Its counts stay in the report. This can't be undone.",
+  confirm: "Delete photo",
+};
 
-// The report confirm as { body, note (or null) }. `here` is whether this browser holds the video.
-export function deleteReportText({ video }, here) {
-  const lead = "The counts and your note are deleted.";
-  if (video.state !== "onDevice") return { body: `${lead} This can't be undone.`, note: null };
-  if (here) return { body: `${lead} The video is deleted too. This can't be undone.`, note: null };
-  return {
-    body: `${lead} This can't be undone.`,
-    note: `The video on ${video.device} is deleted the next time you open StressCare there.`,
-  };
-}
+export const deleteReportText = (session) => (isOldSession(session)
+  ? "The counts and your note are deleted. This can't be undone."
+  : "The counts, your note and the photos are deleted. This can't be undone.");

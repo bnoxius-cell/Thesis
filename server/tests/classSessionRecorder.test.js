@@ -1,161 +1,148 @@
-// The class session's moving parts with the browser and the server faked (plan 47, C1 and C2): the readings
-// queue, closing a session, and the recorder's pause, resume, away limit, stop and video failures.
+// The class session's moving parts with the browser and the server faked (plan 51, C1): the photo queue,
+// closing a session, and the photo taker's interval, pause, away limit, retry and stop.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { finishSession, sendSamples } from '@/shared/api/classes.js';
-import { stopCamera } from '@/features/facecheck/engine/camera.js';
-import { forgetRecorded } from '@/features/teaching/session/recordedHere.js';
-import { takeSample } from '@/features/teaching/session/takeSample.js';
-import {
-    addChunk, addPending, deleteVideo, dropPending, endRecording, storageRoom,
-} from '@/features/teaching/session/videoStore.js';
-import { createSampleQueue } from '@/features/teaching/session/sampleQueue.js';
+import { finishSession, sendSessionPhoto } from '@/shared/api/classes.js';
+import { detachCamera, stopCamera } from '@/features/facecheck/engine/camera.js';
+import { takePhoto } from '@/features/teaching/session/takePhoto.js';
+import { createPhotoQueue } from '@/features/teaching/session/photoQueue.js';
 import { closeSession, onSessionClosed } from '@/features/teaching/session/closeSession.js';
 import { createSessionRecorder } from '@/features/teaching/session/sessionRecorder.js';
-import { SESSION_FAILURES, nothingReadMessage } from '@/features/teaching/session/sessionCopy.js';
-import { AWAY_MINUTES, MAX_BATCH } from '@/features/teaching/session/sessionRules.js';
+import { AWAY_MINUTES, RETRY_UPLOAD_SECONDS } from '@/features/teaching/session/sessionRules.js';
 
-vi.mock('@/shared/api/classes.js', () => ({ finishSession: vi.fn(), sendSamples: vi.fn() }));
+vi.mock('@/shared/api/classes.js', () => ({ finishSession: vi.fn(), sendSessionPhoto: vi.fn() }));
 vi.mock('@/features/facecheck/engine/camera.js', () => ({ stopCamera: vi.fn(), detachCamera: vi.fn() }));
-vi.mock('@/features/teaching/session/recordedHere.js', () => ({ forgetRecorded: vi.fn() }));
-vi.mock('@/features/teaching/session/takeSample.js', () => ({ takeSample: vi.fn() }));
-vi.mock('@/features/teaching/session/videoStore.js', () => ({
-    addChunk: vi.fn(), addPending: vi.fn(), deleteVideo: vi.fn(), dropPending: vi.fn(), endRecording: vi.fn(),
-    storageRoom: vi.fn(),
-}));
+vi.mock('@/features/teaching/session/takePhoto.js', () => ({ takePhoto: vi.fn() }));
 
-const sample = (t) => ({ t, relaxed: 1, neutral: 0, tense: 0, unsure: 0, smiling: 0 });
-// sendSamples' answer when the server stored everything up to `lastT`.
-const stored = (lastT) => ({ data: { lastT }, status: 200 });
+const counts = (t) => ({ t, relaxed: 1, neutral: 0, tense: 0, unsure: 0, smiling: 0 });
+const photo = (t) => ({ counts: counts(t), image: new Blob(['jpeg'], { type: 'image/jpeg' }) });
+const saved = { data: { photoSaved: true }, status: 201 };
+const offline = { error: 'offline' };
+// The `t` of every photo that was sent, in order.
+const sentTimes = () => sendSessionPhoto.mock.calls.map(([, , form]) => JSON.parse(form.get('sample')).t);
 
 beforeEach(() => {
     vi.resetAllMocks();
-    addPending.mockResolvedValue();
-    dropPending.mockResolvedValue();
-    deleteVideo.mockResolvedValue();
-    endRecording.mockResolvedValue();
-    addChunk.mockResolvedValue();
-    storageRoom.mockResolvedValue({ free: null, persisted: false });
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    sendSessionPhoto.mockResolvedValue(saved);
 });
 
-afterEach(() => {
-    vi.restoreAllMocks();
-});
-
-describe('sample queue', () => {
-    const queueOf = (count) => {
-        const queue = createSampleQueue({ classId: 'c', sessionId: 's' });
-        for (let i = 0; i < count; i += 1) queue.add(sample(i * 15));
+describe('photo queue', () => {
+    let onChange;
+    const queueOf = (...times) => {
+        const queue = createPhotoQueue({ classId: 'c', sessionId: 's', onChange });
+        times.forEach((t) => queue.add(photo(t)));
         return queue;
     };
+    const changes = (key) => onChange.mock.calls.map(([change]) => change).filter((change) => key in change);
+    const statuses = () => changes('photos').at(-1).photos.map(({ status }) => status);
 
-    it('keeps each reading on the device and sends them in batches', async () => {
-        const queue = queueOf(MAX_BATCH + 1);
-        sendSamples.mockImplementation(async (classId, sessionId, batch) => stored(batch.at(-1).t));
-        expect(addPending).toHaveBeenCalledTimes(MAX_BATCH + 1);
-        expect(await queue.flush()).toBe('sent');
-        expect(sendSamples.mock.calls.map(([, , batch]) => batch.length)).toEqual([MAX_BATCH, 1]);
-        expect(dropPending).toHaveBeenLastCalledWith('s', MAX_BATCH * 15);
-        expect(await queue.flush()).toBe('sent');
-        expect(sendSamples).toHaveBeenCalledTimes(2);
+    beforeEach(() => {
+        onChange = vi.fn();
     });
 
-    it('sends a batch once more when another got in first', async () => {
-        const queue = queueOf(2);
-        sendSamples.mockResolvedValueOnce({ code: 'retry', status: 409 }).mockResolvedValueOnce(stored(15));
+    it('sends each photo with its counts, one at a time, and never hands out the picture', async () => {
+        const queue = queueOf(0, 300);
         expect(await queue.flush()).toBe('sent');
-        expect(sendSamples).toHaveBeenCalledTimes(2);
+        expect(sendSessionPhoto.mock.calls[0].slice(0, 2)).toEqual(['c', 's']);
+        const form = sendSessionPhoto.mock.calls[0][2];
+        expect(JSON.parse(form.get('sample'))).toEqual(counts(0));
+        expect(form.get('photo').type).toBe('image/jpeg');
+        expect(sentTimes()).toEqual([0, 300]);
+        expect(changes('photos').at(-1).photos).toEqual([
+            { t: 0, counts: counts(0), status: 'kept' }, { t: 300, counts: counts(300), status: 'kept' },
+        ]);
+        expect([queue.count, queue.waiting]).toEqual([2, 0]);
+        await queue.flush();
+        expect(sendSessionPhoto).toHaveBeenCalledTimes(2);
     });
 
-    it('keeps readings the server did not store for the next try', async () => {
-        const queue = queueOf(2);
-        sendSamples.mockResolvedValueOnce({ error: 'offline', status: 0 });
-        expect(await queue.flush()).toBe('failed');
-        sendSamples.mockResolvedValueOnce(stored(0));
-        expect(await queue.flush()).toBe('failed');
-        sendSamples.mockResolvedValueOnce(stored(15));
-        expect(await queue.flush()).toBe('sent');
-        expect(sendSamples.mock.calls[2][2].map(({ t }) => t)).toEqual([0, 15]);
-    });
-
-    it('says when the session ended or is gone', async () => {
-        sendSamples.mockResolvedValueOnce({ code: 'session_ended', status: 409 });
-        expect(await queueOf(1).flush()).toBe('ended');
-        sendSamples.mockResolvedValueOnce({ status: 404 });
-        expect(await queueOf(1).flush()).toBe('gone');
-    });
-
-    it('shares a flush on its way, and drain sends what came after it', async () => {
-        const queue = queueOf(1);
+    it('shares a send on its way, which takes what is added meanwhile', async () => {
         let answer;
-        sendSamples.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+        sendSessionPhoto.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+        const queue = queueOf(0);
         const first = queue.flush();
+        queue.add(photo(30));
         expect(queue.flush()).toBe(first);
-        queue.add(sample(15));
-        const drained = queue.drain();
-        answer(stored(0));
-        sendSamples.mockResolvedValueOnce(stored(15));
-        expect(await drained).toBe('sent');
-        expect(sendSamples.mock.calls.map(([, , batch]) => batch.map(({ t }) => t))).toEqual([[0], [15]]);
+        expect(sendSessionPhoto).toHaveBeenCalledTimes(1);
+        answer(saved);
+        expect(await first).toBe('sent');
+        expect(sentTimes()).toEqual([0, 30]);
+    });
+
+    it('sends a photo once more when another got in first', async () => {
+        sendSessionPhoto.mockResolvedValueOnce({ code: 'retry', status: 409 });
+        expect(await queueOf(0).flush()).toBe('sent');
+        expect(sentTimes()).toEqual([0, 0]);
+    });
+
+    it('treats a full session as sent', async () => {
+        sendSessionPhoto.mockResolvedValue({ code: 'photos_full', status: 409 });
+        const queue = queueOf(0);
+        expect(await queue.flush()).toBe('sent');
+        expect(queue.waiting).toBe(0);
+        expect(statuses()).toEqual(['kept']);
+    });
+
+    it.each([[offline], [{ status: 500 }], [{ status: 429 }]])('keeps a photo for the next try after %o', async (answer) => {
+        sendSessionPhoto.mockResolvedValueOnce(answer);
+        const queue = queueOf(0, 30);
+        expect(await queue.flush()).toBe('failed');
+        expect(statuses()).toEqual(['failed', 'sending']);
+        expect(queue.waiting).toBe(2);
+        expect(await queue.flush()).toBe('sent');
+        expect(sentTimes()).toEqual([0, 0, 30]);
+        expect(statuses()).toEqual(['kept', 'kept']);
+    });
+
+    it.each([
+        [{ code: 'session_ended', status: 409 }, 'ended'], [{ status: 404 }, 'gone'],
+    ])('drops what it can never save after %o', async (answer, result) => {
+        sendSessionPhoto.mockResolvedValueOnce(saved).mockResolvedValueOnce(answer);
+        const queue = queueOf(0, 30, 60);
+        expect(await queue.flush()).toBe(result);
+        expect([queue.count, queue.waiting]).toEqual([1, 0]);
+        expect(statuses()).toEqual(['kept']);
+    });
+
+    it('drops a refused photo, says why and goes on', async () => {
+        sendSessionPhoto.mockResolvedValueOnce({ error: 'Too big.', status: 413 });
+        const queue = queueOf(0, 30);
+        expect(await queue.flush()).toBe('sent');
+        expect(queue.count).toBe(1);
+        expect(changes('notice')).toEqual([{ notice: 'Too big.' }]);
+    });
+
+    it('passes on why a photo was not kept', async () => {
+        sendSessionPhoto.mockResolvedValue({ data: { photoSaved: false, message: 'Files are off.' } });
+        await queueOf(0).flush();
+        expect(changes('notice')).toEqual([{ notice: 'Files are off.' }]);
     });
 });
 
 describe('closing a session', () => {
-    const queue = (answer) => ({ drain: vi.fn().mockResolvedValue(answer) });
-    const close = (answer, seconds) => closeSession({ classId: 'c', sessionId: 's', queue: queue(answer), seconds });
+    const close = () => closeSession({ classId: 'c', sessionId: 's' });
+
+    it.each([
+        [{ data: { session: {} }, status: 200 }, 'saved'],
+        [{ data: { deleted: true }, status: 200 }, 'deleted'],
+        [{ status: 404 }, 'gone'],
+        [offline, 'failed'],
+    ])('answers %o as %s', async (answer, outcome) => {
+        finishSession.mockResolvedValue(answer);
+        expect(await close()).toBe(outcome);
+        expect(finishSession).toHaveBeenCalledWith('c', 's');
+    });
 
     it('tells listeners once a session has ended, not when it failed', async () => {
         const listener = vi.fn();
         const stop = onSessionClosed(listener);
-        await close('failed');
+        finishSession.mockResolvedValueOnce(offline).mockResolvedValue({ status: 404 });
+        await close();
         expect(listener).not.toHaveBeenCalled();
-        await close('gone');
+        await close();
         expect(listener).toHaveBeenCalledTimes(1);
         stop();
-        await close('gone');
+        await close();
         expect(listener).toHaveBeenCalledTimes(1);
-    });
-
-    it('changes nothing when the last readings could not be sent', async () => {
-        expect(await close('failed')).toBe('failed');
-        expect(finishSession).not.toHaveBeenCalled();
-        expect(endRecording).not.toHaveBeenCalled();
-    });
-
-    it('keeps the video when the session is gone', async () => {
-        expect(await close('gone', 90)).toBe('gone');
-        expect(finishSession).not.toHaveBeenCalled();
-        finishSession.mockResolvedValueOnce({ status: 404 });
-        expect(await close('sent')).toBe('gone');
-        expect(endRecording.mock.calls).toEqual([['s', { seconds: 90 }], ['s', { seconds: 0 }]]);
-        expect(deleteVideo).not.toHaveBeenCalled();
-    });
-
-    it('fails when the server could not be reached', async () => {
-        finishSession.mockResolvedValueOnce({ error: 'offline', status: 0 });
-        expect(await close('sent')).toBe('failed');
-        expect(endRecording).not.toHaveBeenCalled();
-    });
-
-    it('drops the video when nothing was read', async () => {
-        finishSession.mockResolvedValueOnce({ data: { deleted: true }, status: 200 });
-        expect(await close('sent', 600)).toBe('deleted');
-        expect(deleteVideo).toHaveBeenCalledWith('s');
-        expect(forgetRecorded).toHaveBeenCalledWith('s');
-    });
-
-    it('stores the video length, or the session time when it is unknown', async () => {
-        finishSession.mockResolvedValue({ data: { session: { seconds: 300 } }, status: 200 });
-        expect(await close('sent', 120)).toBe('saved');
-        expect(await close('sent')).toBe('saved');
-        expect(endRecording.mock.calls).toEqual([['s', { seconds: 120 }], ['s', { seconds: 300 }]]);
-    });
-
-    it('tells the teacher plainly when a long recording kept nothing', () => {
-        expect(nothingReadMessage(61)).toBe('No faces could be read in this recording, so no report or video was kept.');
-        expect(nothingReadMessage(60)).toBeUndefined();
-        expect(nothingReadMessage(undefined)).toBeUndefined();
-        expect(SESSION_FAILURES.nothingRead[1]).toBeTruthy();
     });
 });
 
@@ -174,31 +161,7 @@ function fakePage() {
     return page;
 }
 
-// MediaRecorder as far as the video writer uses it; `latest` is the last one made.
-class FakeMediaRecorder extends EventTarget {
-    static latest = null;
-
-    constructor() {
-        super();
-        this.state = 'inactive';
-        FakeMediaRecorder.latest = this;
-    }
-
-    start() { this.state = 'recording'; }
-
-    pause() { this.state = 'paused'; }
-
-    resume() { this.state = 'recording'; }
-
-    stop() {
-        this.state = 'inactive';
-        queueMicrotask(() => this.dispatchEvent(new Event('stop')));
-    }
-
-    piece() { this.ondataavailable({ data: new Blob(['frame']) }); }
-}
-
-describe('session recorder', () => {
+describe('photo taker', () => {
     let page;
     let track;
     let onChange;
@@ -206,29 +169,29 @@ describe('session recorder', () => {
     let queue;
 
     const changes = (key) => onChange.mock.calls.map(([change]) => change).filter((change) => key in change);
-    const lastSeconds = () => changes('seconds').at(-1)?.seconds;
+    const taken = () => takePhoto.mock.calls.map(([{ t }]) => t);
+    const wait = (seconds) => vi.advanceTimersByTimeAsync(seconds * 1000);
 
-    function startRecorder({ mimeType = 'video/webm' } = {}) {
+    function startTaker(intervalSeconds = 30) {
         const stream = { getVideoTracks: () => [track] };
-        const recorder = createSessionRecorder({
-            stream, video: { play: () => Promise.resolve() }, sessionId: 's', mimeType, queue, engine: {}, onChange, onStop,
+        queue = createPhotoQueue({ classId: 'c', sessionId: 's', onChange });
+        const taker = createSessionRecorder({
+            stream, video: { play: () => Promise.resolve() }, intervalSeconds, queue, engine: {}, onChange, onStop,
         });
-        recorder.start();
-        return recorder;
+        taker.start();
+        return taker;
     }
 
     beforeEach(() => {
-        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'] });
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
         page = fakePage();
         track = Object.assign(new EventTarget(), { readyState: 'live' });
         onChange = vi.fn();
         onStop = vi.fn();
-        queue = { add: vi.fn(), flush: vi.fn().mockResolvedValue('sent') };
-        takeSample.mockImplementation(async ({ t }) => sample(t));
+        takePhoto.mockImplementation(async ({ t }) => photo(t));
         vi.stubGlobal('document', page);
         vi.stubGlobal('window', new EventTarget());
         vi.stubGlobal('navigator', {});
-        vi.stubGlobal('MediaRecorder', FakeMediaRecorder);
     });
 
     afterEach(() => {
@@ -236,34 +199,87 @@ describe('session recorder', () => {
         vi.unstubAllGlobals();
     });
 
-    it('takes readings and counts recorded time', async () => {
-        startRecorder();
-        await vi.advanceTimersByTimeAsync(31_000);
-        expect(lastSeconds()).toBe(31);
-        expect(queue.add.mock.calls.map(([counts]) => counts.t)).toEqual([0, 15, 30]);
+    it('takes the first photo at once, then one every interval, and stops at three', async () => {
+        startTaker();
+        await wait(0);
+        expect(taken()).toEqual([0]);
+        expect(changes('nextT').at(-1)).toEqual({ taking: false, notRead: null, nextT: 30 });
+        await wait(29);
+        expect(taken()).toEqual([0]);
+        await wait(1);
+        expect(taken()).toEqual([0, 30]);
+        await wait(300);
+        expect(taken()).toEqual([0, 30, 60]);
+        expect(sentTimes()).toEqual([0, 30, 60]);
+        expect(changes('seconds').at(-1)).toEqual({ seconds: 330 });
     });
 
-    it('pauses off screen, leaving that time out, and resumes on return', async () => {
-        startRecorder();
-        await vi.advanceTimersByTimeAsync(10_000);
+    it('does not count or send a photo with no face read, and tries again an interval later', async () => {
+        takePhoto.mockImplementationOnce(async ({ t }) => ({ counts: counts(t), image: null }));
+        startTaker();
+        await wait(0);
+        expect(changes('notRead').at(-1)).toEqual({ taking: false, notRead: 0, nextT: 30 });
+        expect(sendSessionPhoto).not.toHaveBeenCalled();
+        await wait(200);
+        expect(taken()).toEqual([0, 30, 60, 90]);
+        expect(sentTimes()).toEqual([30, 60, 90]);
+    });
+
+    it('takes no photo while off screen and the due one on return', async () => {
+        startTaker();
+        await wait(10);
         page.show(true);
         expect(changes('step').at(-1)).toEqual({ step: 'paused' });
-        expect(FakeMediaRecorder.latest.state).toBe('paused');
-        expect(queue.flush).toHaveBeenCalled();
-        await vi.advanceTimersByTimeAsync(60_000);
-        expect(lastSeconds()).toBe(10);
-        const readings = queue.add.mock.calls.length;
+        await wait(50);
+        expect(taken()).toEqual([0]);
         page.show(false);
-        expect(changes('step').at(-1)).toEqual({ step: 'recording' });
-        expect(FakeMediaRecorder.latest.state).toBe('recording');
-        await vi.advanceTimersByTimeAsync(5_000);
-        expect(lastSeconds()).toBe(15);
-        expect(queue.add.mock.calls.length).toBeGreaterThan(readings);
+        expect(changes('step').at(-1)).toEqual({ step: 'live' });
+        await wait(0);
+        expect(taken()).toEqual([0, 60]);
+        await wait(30);
+        expect(taken()).toEqual([0, 60, 90]);
         expect(onStop).not.toHaveBeenCalled();
     });
 
+    it('drops a photo being read when the page is hidden, and takes it on return', async () => {
+        let signal;
+        takePhoto.mockImplementationOnce((args) => new Promise((resolve) => {
+            signal = args.signal;
+            signal.addEventListener('abort', () => resolve(null));
+        }));
+        startTaker();
+        await wait(0);
+        page.show(true);
+        expect(signal.aborted).toBe(true);
+        expect(changes('taking').at(-1)).toEqual({ taking: false });
+        page.show(false);
+        await wait(0);
+        expect(sentTimes()).toEqual([0]);
+    });
+
+    it('sends a photo again every 15 seconds until it arrives', async () => {
+        sendSessionPhoto.mockResolvedValueOnce(offline).mockResolvedValueOnce(offline);
+        startTaker(600);
+        await wait(RETRY_UPLOAD_SECONDS - 1);
+        expect(sentTimes()).toEqual([0]);
+        await wait(1);
+        expect(sentTimes()).toEqual([0, 0]);
+        await wait(RETRY_UPLOAD_SECONDS);
+        expect(sentTimes()).toEqual([0, 0, 0]);
+        await wait(60);
+        expect(sendSessionPhoto).toHaveBeenCalledTimes(3);
+        expect(queue.waiting).toBe(0);
+    });
+
+    it('asks to stop when the server ended the session', async () => {
+        sendSessionPhoto.mockResolvedValue({ code: 'session_ended', status: 409 });
+        startTaker();
+        await wait(0);
+        expect(onStop).toHaveBeenCalledWith('ended');
+    });
+
     it('stops as away after enough time off screen', async () => {
-        startRecorder();
+        startTaker();
         page.show(true);
         await vi.advanceTimersByTimeAsync(AWAY_MINUTES * 60_000 - 1);
         expect(onStop).not.toHaveBeenCalled();
@@ -272,7 +288,7 @@ describe('session recorder', () => {
     });
 
     it('stops as away on return when a slowed timer has not fired yet', () => {
-        startRecorder();
+        startTaker();
         page.show(true);
         // The clock moves on without the timer running, as in a throttled or sleeping tab.
         vi.setSystemTime(Date.now() + AWAY_MINUTES * 60_000);
@@ -282,56 +298,36 @@ describe('session recorder', () => {
     });
 
     it('stops as away when the camera is gone on return', () => {
-        startRecorder();
+        startTaker();
         page.show(true);
         track.readyState = 'ended';
         page.show(false);
         expect(onStop).toHaveBeenCalledWith('away');
     });
 
-    it('stops once: camera off, video finished, no more readings', async () => {
-        const recorder = startRecorder();
-        await vi.advanceTimersByTimeAsync(20_000);
-        const stopping = recorder.stop();
-        expect(recorder.stop()).toBe(stopping);
+    it('turns the camera off at once on stop and takes nothing more', async () => {
+        const taker = startTaker();
+        await wait(10);
+        const stopping = taker.stop();
+        expect(taker.stop()).toBe(stopping);
         expect(stopCamera).toHaveBeenCalledTimes(1);
-        expect(FakeMediaRecorder.latest.state).toBe('inactive');
-        expect(await stopping).toEqual({ videoSeconds: 20, seconds: 20 });
-        const readings = queue.add.mock.calls.length;
-        await vi.advanceTimersByTimeAsync(AWAY_MINUTES * 60_000);
+        expect(detachCamera).toHaveBeenCalledTimes(1);
+        expect(await stopping).toEqual({ waiting: 0 });
+        await wait(AWAY_MINUTES * 60);
         page.show(true);
         page.show(false);
-        expect(queue.add).toHaveBeenCalledTimes(readings);
+        expect(taken()).toEqual([0]);
         expect(onStop).not.toHaveBeenCalled();
     });
 
-    it('stops the video on a failed write, notes it and keeps the length it reached', async () => {
-        const recorder = startRecorder();
-        await vi.advanceTimersByTimeAsync(10_000);
-        addChunk.mockRejectedValueOnce(new Error('QuotaExceededError'));
-        // The second piece is queued behind the first before that one fails.
-        FakeMediaRecorder.latest.piece();
-        FakeMediaRecorder.latest.piece();
-        await vi.advanceTimersByTimeAsync(0);
-        expect(addChunk).toHaveBeenCalledTimes(1);
-        expect(FakeMediaRecorder.latest.state).toBe('inactive');
-        const notes = changes('videoNote');
-        expect(notes).toHaveLength(1);
-        expect(notes[0].videoNote.stoppedAt).toBeInstanceOf(Date);
-        // The readings go on without the video.
-        await vi.advanceTimersByTimeAsync(20_000);
-        FakeMediaRecorder.latest.piece();
-        await vi.advanceTimersByTimeAsync(0);
-        expect(addChunk).toHaveBeenCalledTimes(1);
-        expect(await recorder.stop()).toEqual({ videoSeconds: 10, seconds: 30 });
-    });
-
-    it('stops the video when the device runs low on room', async () => {
-        storageRoom.mockResolvedValue({ free: 1024, persisted: false });
-        const recorder = startRecorder();
-        await vi.advanceTimersByTimeAsync(60_000);
-        expect(FakeMediaRecorder.latest.state).toBe('inactive');
-        expect(changes('videoNote')).toHaveLength(1);
-        expect(await recorder.stop()).toEqual({ videoSeconds: 60, seconds: 60 });
+    it('tries once more on stop and says what is still unsent', async () => {
+        sendSessionPhoto.mockResolvedValue(offline);
+        const taker = startTaker();
+        await wait(0);
+        expect(await taker.stop()).toEqual({ waiting: 1 });
+        const tries = sendSessionPhoto.mock.calls.length;
+        expect(tries).toBeGreaterThan(1);
+        await wait(120);
+        expect(sendSessionPhoto).toHaveBeenCalledTimes(tries);
     });
 });

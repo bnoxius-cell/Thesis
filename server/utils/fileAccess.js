@@ -5,6 +5,7 @@ import groupMessageModel from '../models/groupMessageModel.js';
 import userModel from '../models/userModel.js';
 import classScanModel from '../models/classScanModel.js';
 import classMoodModel from '../models/classMoodModel.js';
+import classSessionModel from '../models/classSessionModel.js';
 import facultyClassModel from '../models/facultyClassModel.js';
 import { isAdminUser } from './adminAccess.js';
 import { isFacultyUser } from './facultyAccess.js';
@@ -34,23 +35,32 @@ const canReadClassScan = async (userId, file) => {
     return isFacultyUser(user) && Boolean(await facultyClassModel.exists({ _id: scan.class, faculty: userId }));
 };
 
-// classMood: only the class's teacher while they are still faculty; admins can't (owner, plan 46 Q1).
-// The mood must still hold this photo.
-const canReadClassMood = async (userId, file) => {
-    if (!file.mood) return false;
-    const [user, mood] = await Promise.all([
+// A photo only the class's teacher can open, while they are still faculty; admins can't (owner, plan 46
+// Q1). `holder` queries for the row that must still hold the photo.
+const canReadTeacherPhoto = async (userId, holder) => {
+    const [user, row] = await Promise.all([
         userModel.findById(userId).select('isAccountVerified isFaculty').lean(),
-        classMoodModel.findOne({ _id: file.mood, photo: file._id }).select('class').lean(),
+        holder.select('class').lean(),
     ]);
-    if (!user || !mood || !isFacultyUser(user)) return false;
-    return Boolean(await facultyClassModel.exists({ _id: mood.class, faculty: userId }));
+    if (!user || !row || !isFacultyUser(user)) return false;
+    return Boolean(await facultyClassModel.exists({ _id: row.class, faculty: userId }));
 };
+
+const canReadClassMood = async (userId, file) => Boolean(file.mood)
+    && canReadTeacherPhoto(userId, classMoodModel.findOne({ _id: file.mood, photo: file._id }));
+
+// Not past `photoExpiresAt`, even before the hourly job has deleted the photo.
+const canReadClassSession = async (userId, file) => Boolean(file.session)
+    && canReadTeacherPhoto(userId, classSessionModel.findOne({
+        _id: file.session, 'samples.photo': file._id, photoExpiresAt: { $gt: new Date() },
+    }));
 
 const READERS = {
     library: async (userId, file) => sameId(file.owner, userId),
     chat: canReadChat,
     classScan: canReadClassScan,
     classMood: canReadClassMood,
+    classSession: canReadClassSession,
 };
 
 // Anything without a reader: no.

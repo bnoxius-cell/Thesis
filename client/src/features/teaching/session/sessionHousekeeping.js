@@ -1,36 +1,29 @@
-// Tidying this device's class session recordings when Teaching or a class page opens (plan 47, section 3.4).
+// Class sessions used to record video into this browser (plan 47). Nothing does now (plan 51), so whatever
+// is left on the device is removed when Teaching or a class page opens. No server call.
 import { useEffect } from "react";
-import { useAuth } from "@/pages/authentication/AuthContext";
-import { closeSession, onSessionClosed } from "./closeSession";
-import { sweepVideos } from "./sessionCleanup";
-import { createSampleQueue } from "./sampleQueue";
-import { whenFree } from "./sessionLock";
-import { listRecordings, pendingFor } from "./videoStore";
 
-// Recovery: a recording left unfinished by a closed tab or a crash (no tab holds its lock) sends the readings
-// it kept, then ends the session. One the server can't be reached for stays as it is for the next visit.
-export async function recoverSessions(userId) {
-  const unfinished = (await listRecordings(userId)).filter((row) => !row.complete);
-  for (const { sessionId, classId } of unfinished) {
-    await whenFree(sessionId, async () => {
-      const queue = createSampleQueue({ classId, sessionId, waiting: await pendingFor(sessionId) });
-      await closeSession({ classId, sessionId, queue });
-    });
+const OLD_DATABASE = "stresscare-sessions";
+const OLD_KEY = "stresscare-recorded-sessions";
+
+let cleared = false;
+
+// Once per page load. Deleting what isn't there does nothing.
+function clearOldVideos() {
+  if (cleared) return;
+  cleared = true;
+  try {
+    // A delete blocked by another tab happens once that tab lets go; a failed one is tried again next load.
+    indexedDB.deleteDatabase(OLD_DATABASE);
+  } catch {
+    // No IndexedDB here (some private windows), so no video either.
+  }
+  try {
+    localStorage.removeItem(OLD_KEY);
+  } catch {
+    // No storage here, so nothing was saved.
   }
 }
 
-// Runs the housekeeping once for the signed-in teacher: recovery, then the sweep of videos whose session
-// was deleted elsewhere. `onClosed` (same identity between renders) runs whenever a session ends: one recovery
-// ended, or a recording still saving after the teacher left its screen.
-export function useSessionHousekeeping(onClosed) {
-  const { userData } = useAuth();
-  const userId = userData?._id;
-  useEffect(() => (onClosed ? onSessionClosed(onClosed) : undefined), [onClosed]);
-  useEffect(() => {
-    if (!userId) return;
-    recoverSessions(userId)
-      .catch((error) => console.warn("Class sessions: recovering a recording failed", error))
-      .then(() => sweepVideos(userId))
-      .catch((error) => console.warn("Class sessions: clearing deleted videos failed", error));
-  }, [userId]);
+export function useOldVideoCleanup() {
+  useEffect(clearOldVideos, []);
 }

@@ -1,3 +1,4 @@
+import http from 'node:http';
 import { expect, vi } from 'vitest';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
@@ -25,6 +26,23 @@ export const makeAdmin = () => makeUser({ isAdmin: true });
 
 export const cookieOf = (user) => `token=${jwt.sign({ id: String(user._id) }, process.env.JWT_SECRET)}`;
 export const as = (user, req) => req.set('Cookie', cookieOf(user));
+
+// A request written by hand, for what supertest can't send: a body with no length, or a declared one that
+// never arrives. The request is dropped once the answer is in.
+export const rawPost = (port, path, user, headers) => new Promise((resolve, reject) => {
+    const req = http.request({
+        host: '127.0.0.1', port, path, method: 'POST', headers: { cookie: cookieOf(user), 'content-type': 'multipart/form-data; boundary=x', ...headers },
+    }, (res) => {
+        let raw = '';
+        res.on('data', (chunk) => { raw += chunk; });
+        res.on('end', () => {
+            resolve({ status: res.statusCode, body: JSON.parse(raw) });
+            req.destroy();
+        });
+    });
+    req.on('error', reject);
+    req.write('--x\r\n');
+});
 
 export const makeClass = async (teacher, name = 'IT 301') => (
     await as(teacher, request(app).post('/api/classes/teaching')).send({ name })

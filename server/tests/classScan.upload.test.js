@@ -206,7 +206,7 @@ describe('saving a scan', () => {
             ['a PNG', { matchToken: token, results, photo: makePng(1600, 1200) }, 400],
             ['a JPEG over 2560 px', { matchToken: token, results, photo: makeJpeg(2561, 1200) }, 400],
             ['no photo', { matchToken: token, results, photo: null }, 400],
-            ['a file just over 2 MB', { matchToken: token, results, photo: justOver }, 400],
+            ['a file just over 2 MB', { matchToken: token, results, photo: justOver }, 413],
         ];
         for (const [label, body, status] of cases) {
             resetRateLimits();

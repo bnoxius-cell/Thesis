@@ -10,7 +10,7 @@
 // Accounts (password Password123): maria@student.fatima.edu.ph (full data),
 // ana@student.fatima.edu.ph (empty), jose@student.fatima.edu.ph (a friend),
 // admin@student.fatima.edu.ph (the only admin: opens /admin, which has seeded numbers to draw),
-// teacher@student.fatima.edu.ph (faculty: teaches IT 301, with two students, three class moods and two
+// teacher@student.fatima.edu.ph (faculty: teaches IT 301, with two students, three class moods and three
 // class sessions).
 // Never use port 5000: that is the real dev server.
 import bcrypt from 'bcryptjs';
@@ -284,37 +284,78 @@ for (const [moment, note, counts] of moodReadings) {
     if (!saved.mood) throw new Error(`Seeding a class mood failed: ${saved.message}`);
 }
 
-// Two class sessions in IT 301: yesterday's recorded with video (on "Chrome on Windows", so another
-// browser says where it is) and today's without. Each starts through the real route, so the confirm is
-// recorded, is moved back through the model, and gets its readings and its end through the real routes.
+// Three class sessions in IT 301: yesterday's with 3 photos 5 minutes apart, today's with 2 a minute apart,
+// and one from before photos, recorded as video. Each photo session starts through the real route, so the
+// confirm is recorded, is moved back through the model, and gets its photos and its end through the real
+// routes. The photos are the same picture-less JPEG as the moods'.
 const { default: classSessionModel } = await import('../models/classSessionModel.js');
-const { MAX_BATCH, SESSION_NOTICE_VERSION } = await import('../utils/classSession.js');
+const { SESSION_NOTICE_VERSION, totalsOf } = await import('../utils/classSession.js');
+const { PHOTO_DAYS } = await import('../utils/classScan.js');
 const MINUTE_MS = 60 * 1000;
-// A reading every 15 s for 45 minutes: 24 to 30 faces, tension rising and falling, a few smiles.
-const sessionReadings = (seed) => Array.from({ length: 181 }, (_, i) => {
-    const faces = 24 + ((i * 7 + seed) % 7);
-    const unsure = (i + seed) % 4;
-    const tense = Math.round(faces * (0.1 + 0.25 * Math.sin((i + seed * 20) / 30) ** 2));
-    const neutral = Math.round((faces - tense - unsure) * 0.4);
-    const relaxed = faces - tense - unsure - neutral;
-    return { t: i * 15, relaxed, neutral, tense, unsure, smiling: Math.min(relaxed, (i * 3 + seed) % 9) };
-});
-const recordSession = async ({ daysAgo, withVideo, note, seed }) => {
-    const { session, message } = await teacherApi(`/api/classes/teaching/${it301.id}/sessions`, 'POST', {
-        noticeConfirmed: true, noticeVersion: SESSION_NOTICE_VERSION, engineVersion: 'harness', device: 'Chrome on Windows', withVideo, note,
+const DAY_MINUTES = 24 * 60;
+const photoSession = async ({ minutesAgo, intervalSeconds, note, photos, endedAfterMinutes }) => {
+    const sessions = `/api/classes/teaching/${it301.id}/sessions`;
+    const { session, message } = await teacherApi(sessions, 'POST', {
+        noticeConfirmed: true, noticeVersion: SESSION_NOTICE_VERSION, engineVersion: 'harness', intervalSeconds, note,
     });
     if (!session) throw new Error(`Seeding a class session failed: ${message}`);
-    const startedAt = new Date(Date.now() - (daysAgo * 24 * 60 + 50) * MINUTE_MS);
-    await classSessionModel.updateOne({ _id: session.id }, { $set: { startedAt, noticeConfirmedAt: startedAt } });
-    const readings = sessionReadings(seed);
-    for (let i = 0; i < readings.length; i += MAX_BATCH) {
-        await teacherApi(`/api/classes/teaching/${it301.id}/sessions/${session.id}/samples`, 'POST', { samples: readings.slice(i, i + MAX_BATCH) });
+    const startedAt = new Date(Date.now() - minutesAgo * MINUTE_MS);
+    const photoExpiresAt = new Date(startedAt.getTime() + PHOTO_DAYS * DAY_MINUTES * MINUTE_MS);
+    await classSessionModel.updateOne({ _id: session.id }, { $set: { startedAt, noticeConfirmedAt: startedAt, photoExpiresAt } });
+    for (const [i, counts] of photos.entries()) {
+        const form = new FormData();
+        form.append('sample', JSON.stringify({ t: i * intervalSeconds, ...counts }));
+        form.append('photo', new Blob([makeJpeg(1600, 1200)], { type: 'image/jpeg' }), 'class-session.jpg');
+        const saved = await teacherApi(`${sessions}/${session.id}/photos`, 'POST', form);
+        if (!saved.photoSaved) throw new Error(`Seeding a class session photo failed: ${saved.message}`);
     }
-    await teacherApi(`/api/classes/teaching/${it301.id}/sessions/${session.id}/finish`, 'POST', {});
-    // An older session would end at the longest a session can run; this one stopped after its readings.
-    if (daysAgo) await classSessionModel.updateOne({ _id: session.id }, { $set: { endedAt: new Date(startedAt.getTime() + 46 * MINUTE_MS) } });
+    await teacherApi(`${sessions}/${session.id}/finish`, 'POST', {});
+    // Finishing ends it now; an older session ended soon after its last photo.
+    if (endedAfterMinutes) {
+        const endedAt = new Date(startedAt.getTime() + endedAfterMinutes * MINUTE_MS);
+        await classSessionModel.updateOne({ _id: session.id }, { $set: { endedAt } });
+    }
 };
-await recordSession({ daysAgo: 1, withVideo: true, note: 'Midterm review', seed: 3 });
-await recordSession({ daysAgo: 0, withVideo: false, note: '', seed: 11 });
+await photoSession({
+    minutesAgo: DAY_MINUTES + 50, intervalSeconds: 300, note: 'Midterm review', endedAfterMinutes: 12,
+    photos: [
+        { relaxed: 16, neutral: 8, tense: 3, unsure: 2, smiling: 7 },
+        { relaxed: 6, neutral: 9, tense: 12, unsure: 3, smiling: 2 },
+        { relaxed: 12, neutral: 11, tense: 5, unsure: 1, smiling: 5 },
+    ],
+});
+await photoSession({
+    minutesAgo: 3, intervalSeconds: 60, note: '',
+    photos: [
+        { relaxed: 10, neutral: 12, tense: 6, unsure: 2, smiling: 3 },
+        { relaxed: 14, neutral: 10, tense: 4, unsure: 2, smiling: 6 },
+    ],
+});
+// A reading every 15 s for 10 minutes. Written past the schema, which no longer has `video`.
+const videoStart = new Date(Date.now() - 3 * DAY_MINUTES * MINUTE_MS);
+const videoEnd = new Date(videoStart.getTime() + 10 * MINUTE_MS);
+const videoSamples = Array.from({ length: 40 }, (_, i) => ({
+    t: i * 15, relaxed: 12 + (i % 5), neutral: 9, tense: 3 + (i % 4), unsure: i % 3, smiling: i % 6,
+}));
+await classSessionModel.collection.insertOne({
+    class: new mongoose.Types.ObjectId(it301.id),
+    faculty: (await userModel.findOne({ email: 'teacher@student.fatima.edu.ph' }))._id,
+    note: 'First week',
+    noticeVersion: SESSION_NOTICE_VERSION,
+    noticeConfirmedAt: videoStart,
+    engineVersion: 'harness',
+    state: 'ended',
+    endReason: 'stopped',
+    startedAt: videoStart,
+    endedAt: videoEnd,
+    lastSampleAt: videoEnd,
+    lastT: videoSamples.at(-1).t,
+    sampleCount: videoSamples.length,
+    samples: videoSamples,
+    totals: totalsOf(videoSamples),
+    video: { state: 'onDevice', device: 'Chrome on Windows' },
+    createdAt: videoStart,
+    updatedAt: videoEnd,
+});
 
 console.log('Seeded. Log in as maria@student.fatima.edu.ph / Password123 (or ana@ for an empty account, teacher@ for faculty).');

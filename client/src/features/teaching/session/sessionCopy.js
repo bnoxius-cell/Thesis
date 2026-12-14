@@ -1,9 +1,9 @@
-// Every word of the class session recording flow (plan 47, sections 1 and 2.1; Figma 47-SE-1 to 47-SE-5).
-// Counts are always "faces", never students. Emoji only sit next to their word, and the markup hides them
-// from screen readers. Pure, so the server's tests can import it (relative imports for the same reason).
+// Every word of the class session photo flow (plan 51, section 5.1). Counts are always "faces", never
+// students. Emoji only sit next to their word, and the markup hides them from screen readers. Pure, so the
+// server's tests can import it (relative imports for the same reason).
 import { facesText } from "../copy.js";
 import { moodVerdict, readableCount } from "../engine/moodBands.js";
-import { bytesPerMinute } from "./sessionRules.js";
+import { MAX_PHOTOS, intervalLabel } from "./sessionRules.js";
 
 // [emoji, word] for each way a face can look, and for a room with no clear majority.
 export const SESSION_BANDS = {
@@ -15,89 +15,63 @@ export const SESSION_BANDS = {
   mixed: ["🔀", "Mixed"],
 };
 
-// Asked before every recording and never remembered. Keep SESSION_NOTICE_VERSION (sessionRules.js) in step.
+// Asked before every session and never remembered. Keep SESSION_NOTICE_VERSION (sessionRules.js) in step.
 export const SESSION_NOTICE_POINTS = [
-  "I told the class I'm recording video of them now, and why.",
-  "Anyone who doesn't want to be recorded is out of view.",
+  "I told the class I'm taking up to 3 photos of them, how often, and that the photos are kept for 30 days.",
+  "Anyone who doesn't want to be in the photos is out of view.",
   "Everyone in view is 18 or older.",
 ];
-export const START_LABEL = "My class knows. Start recording";
-export const START_WITHOUT_VIDEO_LABEL = "My class knows. Start without video";
-export const VIDEO_STAYS = "The video stays in this browser on this device. StressCare never receives it.";
-export const MAY_CLEAR = "This browser may clear videos if the device runs low on space.";
-export const SAFARI_LINE = "Safari may delete videos if you don't open StressCare for 7 days.";
+export const START_LABEL = "My class knows. Turn on the camera";
+export const INTERVAL_LABEL = "Take a photo every";
+export const photosLine = (intervalSeconds) =>
+  `The first photo is taken as soon as the camera is ready, then one every ${intervalLabel(intervalSeconds)}, up to ${MAX_PHOTOS}. Faces are read on this device. Each photo is saved with its counts for 30 days, and only you can open it.`;
 export const NOTE_LABEL = "Note (optional)";
 export const NOTE_PLACEHOLDER = "For example: lecture on networking";
 export const NOTE_HINT = "Only you see this note. Don't write students' names.";
 
-// Why a session starts without video, shown in place of the room line.
-export const NO_VIDEO_REASONS = {
-  space: "This device doesn't have room for 30 minutes of video. The counts and report still work.",
-  noVideo: "This browser can't record video here. The counts and report still work.",
-};
-
 export const STARTING_LINE = "Opening the camera and loading the face reader…";
 export const PREVIEW_LABEL = "Live camera";
-export const KEEP_ON_SCREEN = "Keep StressCare on screen while you record.";
-export const FIRST_READING = "The first reading comes in a moment.";
-export const PAUSED_LINE = "Paused while StressCare isn't on screen.";
-export const SAVING_LINE = "Saving the last readings and your video. Keep this page open.";
+export const KEEP_ON_SCREEN = "Keep StressCare on screen while the camera is on.";
+export const FIRST_PHOTO = "The first photo comes in a moment.";
+export const PAUSED_LINE = "Paused while StressCare isn't on screen. No photos are taken.";
+export const SAVING_LINE = "Saving your photos. Keep this page open.";
+export const STOP_LABEL = "Stop camera";
 export const STOP_CONFIRM = {
-  title: "Stop recording?",
-  body: "What was recorded so far is saved and the report opens.",
-  confirm: "Stop recording",
-  cancel: "Keep recording",
+  title: "Stop the camera?",
+  body: "Your photos so far are kept and the report opens.",
+  confirm: STOP_LABEL,
+  cancel: "Keep the camera on",
 };
 
-// Why a recording didn't start or stopped early: [title, body, button]. `gap` and `already` take the
-// server's own message as the body. The button's job is in SessionFlow.
+// "StressCare couldn't be reached, so 2 photos aren't saved yet. ..." With no photo waiting it's the
+// session itself that couldn't be ended.
+export function saveFailedLine(waiting) {
+  let what = "the session isn't";
+  if (waiting === 1) what = "1 photo isn't";
+  if (waiting > 1) what = `${waiting} photos aren't`;
+  return `StressCare couldn't be reached, so ${what} saved yet. Keep this page open and try again.`;
+}
+
+// Why a session didn't start or stopped early: [title, body, button]. `gap` takes the server's own message
+// as the body. The button's job is in SessionFlow.
 export const SESSION_FAILURES = {
   denied: ["Camera is blocked", "Allow the camera for this site in your browser settings, then try again.", "Try again"],
   "no-camera": ["No camera found", "This device has no camera StressCare can use.", "Back to class"],
   "camera-busy": ["Camera is busy", "Another app is using it. Close that app, then try again.", "Try again"],
   "camera-failed": ["The camera couldn't start", "Try again. If it keeps happening, restart the browser.", "Try again"],
-  engine: ["The face reader didn't load", "Check your connection and try again. Nothing was recorded.", "Try again"],
-  noVideo: ["This browser can't record video", "You can still run a session. Only the counts and report are kept.", "Start without video"],
+  engine: ["The face reader didn't load", "Check your connection and try again. No photo was taken.", "Try again"],
   gap: ["Too soon after a class scan", undefined, "Back to class"],
-  already: ["A recording is already running", undefined, "Back to class"],
-  ended: ["Recording stopped", "This recording stopped because the page was away too long. What was read so far is saved.", "Open report"],
-  away: ["Recording stopped", "StressCare was off screen too long, or the camera turned off while it was, so the recording stopped. What was read so far is saved.", "Open report"],
-  cameraLost: ["Recording stopped", "The camera stopped, so the recording did too. What was read so far is saved.", "Open report"],
-  nothingRead: ["Nothing was saved", "No faces were read before the recording stopped, so there's no report.", "Back to class"],
+  ended: ["Session ended", "This session ended on the server. The photos already saved are kept.", "Open report"],
+  away: ["Stopped while away", "StressCare was off screen too long, or the camera turned off while it was, so it stopped taking photos. The photos already saved are kept.", "Open report"],
+  cameraLost: ["The camera was lost", "No more photos can be taken. The photos already saved are kept.", "Open report"],
+  nothingRead: ["Nothing was saved", "No face could be read in any photo, so nothing was kept.", "Back to class"],
   gone: ["Nothing was saved", "This class or session no longer exists.", "Back to class"],
-  saveFailed: ["Not saved yet", "StressCare couldn't be reached. The readings stay on this device and are sent the next time you open the class.", "Try again"],
+  saveFailed: ["Not saved yet", saveFailedLine(0), "Try again"],
 };
 
-// The nothingRead body after a recording that ran over a minute, so the teacher knows that time is gone.
-// undefined for a shorter one, which keeps the usual body.
-export const nothingReadMessage = (seconds) => (seconds > 60
-  ? "No faces could be read in this recording, so no report or video was kept."
-  : undefined);
-
-// The page heading over a failure: a start that didn't happen, or a recording that ended early.
+// The page heading over a failure: a start that didn't happen, or a session that ended early.
 const STOPPED_KINDS = new Set(["ended", "away", "cameraLost", "nothingRead", "gone", "saveFailed"]);
-export const failureHeading = (kind) => (STOPPED_KINDS.has(kind) ? "Recording stopped" : "Couldn't record");
-
-// The video can stop while the readings go on.
-export const videoStoppedLine = (time) => `Space ran out on this device. The video stopped at ${time}; the report keeps going.`;
-export const VIDEO_NOT_KEPT = "This browser couldn't keep the video, so this session runs without it. The report still works.";
-
-const MB_PER_HOUR = Math.round((bytesPerMinute() * 60) / 1e7) * 10;
-
-// "About 340 MB an hour. Room for about 6 hours here. Use your own device." `minutes` is null when the
-// browser doesn't say how much room it has.
-export function roomLine(minutes) {
-  const parts = [`About ${MB_PER_HOUR} MB an hour.`];
-  if (minutes !== null) {
-    const hours = Math.floor(minutes / 60);
-    let room = `about ${minutes} minutes`;
-    if (hours === 1) room = "about 1 hour";
-    if (hours > 1) room = `about ${hours} hours`;
-    parts.push(`Room for ${room} here.`);
-  }
-  parts.push("Use your own device.");
-  return parts.join(" ");
-}
+export const failureHeading = (kind) => (STOPPED_KINDS.has(kind) ? "Camera stopped" : "Couldn't start");
 
 // "12:48", or "1:02:05" past an hour.
 export function clockText(seconds) {
@@ -108,9 +82,29 @@ export function clockText(seconds) {
   return hours ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`;
 }
 
-// ---- The live mood panel while recording: the latest reading, totals only. ----
+// The line under the preview as { text, next }: what happened to the photos, and when the next one is due
+// (null when none is, or one is on its way). Only `text` is announced, so the countdown stays quiet.
+// `photos` is photoQueue.js's list, `notRead` the `t` of a last photo no face could be read in, `nextT` and
+// `seconds` the recorder's clock.
+export function photoStatus({ photos, taking, notRead, nextT, seconds }) {
+  const failed = photos.findIndex((photo) => photo.status === "failed");
+  if (failed >= 0) return { text: `Photo ${failed + 1} couldn't be saved yet. Trying again.`, next: null };
+  if (taking) return { text: `Taking photo ${photos.length + 1}…`, next: null };
+  if (photos.at(-1)?.status === "sending") return { text: `Taking photo ${photos.length}…`, next: null };
+  if (photos.length >= MAX_PHOTOS) {
+    return { text: `All ${MAX_PHOTOS} photos kept. The camera stays on until you stop it.`, next: null };
+  }
+  const left = clockText(Math.max(0, (nextT ?? 0) - (seconds ?? 0)));
+  if (notRead != null) {
+    return { text: "No face could be read in that photo, so it wasn't kept.", next: `Next try in ${left}.` };
+  }
+  if (!photos.length) return { text: "No photo yet.", next: `Next try in ${left}.` };
+  return { text: `Photo ${photos.length} of ${MAX_PHOTOS} kept.`, next: `Next in ${left}.` };
+}
 
-export const LIVE_EYEBROW = "Right now";
+// ---- The live mood panel while the camera is on: the latest photo, totals only. ----
+
+export const LIVE_EYEBROW = "Latest photo";
 export const LIVE_DISCLAIMER = "An estimate from facial expression. It can be wrong and isn't a stress level.";
 
 // The latest reading's headline as { emoji, text }: "😌" and "Most faces looked relaxed". Says so when no
@@ -141,7 +135,7 @@ export function inViewLine(counts) {
   return `${facesText(readable + counts.unsure)} in view, ${readable} read.`;
 }
 
-// How long ago the latest reading was taken, in recorded seconds.
+// How long ago the latest photo was taken.
 export function agoLine(seconds) {
   if (seconds < 5) return "Read just now";
   if (seconds < 60) return `Read ${seconds} seconds ago`;
@@ -149,10 +143,9 @@ export function agoLine(seconds) {
   return `Read ${minutes === 1 ? "1 minute" : `${minutes} minutes`} ago`;
 }
 
-// sessionMaths.js recentChange's answer as a line, or null when there isn't enough to compare yet.
-export function changeLine(change, minutes) {
+// sessionMaths.js photoChange's answer as a line, or null when there's nothing to compare.
+export function changeLine(change) {
   if (!change) return null;
-  const ago = `than ${minutes} minutes ago`;
-  if (!change.band) return `About the same as ${minutes} minutes ago.`;
-  return `${change.direction === "more" ? "More" : "Fewer"} faces looked ${change.band} ${ago}.`;
+  if (!change.band) return "About the same as the photo before.";
+  return `${change.direction === "more" ? "More" : "Fewer"} faces looked ${change.band} than in the photo before.`;
 }

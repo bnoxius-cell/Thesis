@@ -1,19 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { startSession } from "@/shared/api/classes";
 import { attachCamera, openCamera, stopCamera } from "@/features/facecheck";
-import { useAuth } from "@/pages/authentication/AuthContext";
 import * as engine from "../engine";
 import { closeSession } from "./closeSession";
-import { deviceLabel, isSafari } from "./deviceLabel";
-import { rememberRecorded } from "./recordedHere";
-import { nothingReadMessage } from "./sessionCopy";
-import { createSampleQueue } from "./sampleQueue";
+import { createPhotoQueue } from "./photoQueue";
+import { saveFailedLine } from "./sessionCopy";
 import { createSessionRecorder } from "./sessionRecorder";
-import { holdLock } from "./sessionLock";
-import {
-  MIN_ROOM_MINUTES, SESSION_ENGINE_VERSION, SESSION_NOTICE_VERSION, minutesOfRoom, pickMimeType,
-} from "./sessionRules";
-import { askPersist, beginRecording, openStore, storageRoom } from "./videoStore";
+import { SESSION_ENGINE_VERSION, SESSION_NOTICE_VERSION } from "./sessionRules";
 
 // The rear camera when there is one, as large as it gives: faces across a classroom are small.
 const CAMERA = {
@@ -21,74 +14,47 @@ const CAMERA = {
   video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
 };
 
-// A recording that stopped on its own ends on this failure screen once saved (sessionCopy.js
+// A session that stopped on its own ends on this failure screen once saved (sessionCopy.js
 // SESSION_FAILURES); a stop by the teacher, or at the time limit, opens the report.
 const STOPPED_SCREENS = { ended: "ended", away: "away", cameraLost: "cameraLost" };
 // What closeSession's answer shows, other than "saved".
 const CLOSE_FAILURES = { deleted: "nothingRead", gone: "gone", failed: "saveFailed" };
 
-const browserFormat = () =>
-  typeof MediaRecorder === "undefined" ? null : pickMimeType((type) => MediaRecorder.isTypeSupported(type));
-
-// What the before-recording screen needs: { withVideo, reason ("space" | "noVideo" | null), minutes
-// (null when unknown), persisted, safari }.
-async function checkRoom() {
-  const [{ free, persisted }, storeOpens] = await Promise.all([
-    storageRoom(),
-    openStore().then(() => true, () => false),
-  ]);
-  const minutes = minutesOfRoom(free);
-  let reason = null;
-  if (!browserFormat() || !storeOpens) reason = "noVideo";
-  else if (minutes !== null && minutes < MIN_ROOM_MINUTES) reason = "space";
-  return { withVideo: !reason, reason, minutes, persisted, safari: isSafari(navigator.userAgent) };
-}
-
-// The class session screen's state (plan 47, C1). `step` is "checking" | "ready" | "starting" | "loading" |
-// "recording" | "paused" | "saving" | "done" | "failed".
-//   room         checkRoom()'s answer, from "ready" on
+// The class session screen's state (plan 51, batch C1). `step` is "ready" | "starting" | "loading" |
+// "live" | "paused" | "saving" | "done" | "failed".
+//   choice       { note, intervalSeconds } of the last start
 //   startError   a refused start the teacher can try again, shown on "ready"
-//   seconds      recorded time, pauses left out
-//   recent       the counts of the last few minutes' readings ({ t, relaxed, neutral, tense, unsure,
-//                smiling }, oldest first; sessionMaths.js CHANGE_KEEP_SECONDS), empty before the first
-//   videoNote    { stoppedAt } when the video stopped for room, { notKept: true } when it couldn't be kept
+//   seconds, photos, taking, nextT, notRead, notice   what the recorder and photo queue report
 //   failure      { kind, message? } in "failed" (sessionCopy.js SESSION_FAILURES)
 //   sessionId    once the server has the session
-//   start({ note, withVideo }), restart(changes) (the last start again, with `changes`), stop(), retrySave()
+//   start({ note, intervalSeconds }), restart() (the last start again), stop(), retrySave()
 // The camera opens only after the server answered 201. Every way out turns the camera off; leaving the
-// screen while recording stops and saves in the background.
+// screen while the camera is on stops and saves in the background.
 export default function useSessionRecorder(classId, videoRef) {
-  const { userData } = useAuth();
-  const userId = userData?._id;
-  const [state, setState] = useState({ step: "checking" });
+  const [state, setState] = useState({ step: "ready" });
   const mounted = useRef(true);
   const startRef = useRef(null);
   const lastStart = useRef(null);
-  // { sessionId, queue, releaseLock, recorder, videoSeconds, seconds, reason } of the session this screen
-  // holds; it stays after a failed save so "Try again" can send it.
+  // { sessionId, queue, recorder, reason } of the session this screen holds; it stays after a failed save so
+  // "Try again" can send it.
   const sessionRef = useRef(null);
 
   const update = useCallback((change) => {
     if (mounted.current) setState((current) => ({ ...current, ...change }));
   }, []);
 
-  useEffect(() => {
-    checkRoom().then((room) => update({ step: "ready", room }));
-  }, [update]);
-
-  // Ends the held session on the server and shows how it went. Another tab's recovery may take over once
-  // the lock is let go, which is safe: ending a session twice answers the same.
+  // Ends the held session on the server, unless a photo is still unsent, and shows how it went.
   const close = useCallback(async () => {
-    const session = sessionRef.current;
+    const { sessionId, queue, reason } = sessionRef.current;
     update({ step: "saving" });
-    const outcome = await closeSession({ classId, sessionId: session.sessionId, queue: session.queue, seconds: session.videoSeconds });
-    session.releaseLock();
+    const { waiting } = queue;
+    const outcome = waiting ? "failed" : await closeSession({ classId, sessionId });
     if (outcome !== "failed") sessionRef.current = null;
     if (outcome === "saved") {
-      const screen = STOPPED_SCREENS[session.reason];
+      const screen = STOPPED_SCREENS[reason];
       update(screen ? { step: "failed", failure: { kind: screen } } : { step: "done" });
     } else {
-      const message = outcome === "deleted" ? nothingReadMessage(session.seconds) : undefined;
+      const message = outcome === "failed" ? saveFailedLine(waiting) : undefined;
       update({ step: "failed", failure: { kind: CLOSE_FAILURES[outcome], message } });
     }
   }, [classId, update]);
@@ -101,65 +67,56 @@ export default function useSessionRecorder(classId, videoRef) {
     session.recorder = null;
     session.reason = reason;
     update({ step: "saving" });
-    const { videoSeconds, seconds } = await stopping;
-    session.videoSeconds = videoSeconds;
-    session.seconds = seconds;
+    await stopping;
     await close();
   }, [close, update]);
 
-  const retrySave = useCallback(() => (sessionRef.current ? close() : undefined), [close]);
+  const retrySave = useCallback(async () => {
+    if (!sessionRef.current) return;
+    update({ step: "saving" });
+    await sessionRef.current.queue.flush();
+    await close();
+  }, [close, update]);
 
-  // A start that never recorded: the camera goes off, and the server drops a session without readings.
+  // A start that never took a photo: the camera goes off, and the server drops the empty session.
   const abandon = useCallback(async (stream) => {
     stopCamera(stream);
     const session = sessionRef.current;
     if (!session) return;
     sessionRef.current = null;
-    await closeSession({ classId, sessionId: session.sessionId, queue: session.queue });
-    session.releaseLock();
+    await closeSession({ classId, sessionId: session.sessionId });
   }, [classId]);
 
   const fail = useCallback((failure) => update({ step: "failed", failure }), [update]);
 
-  const start = useCallback(async ({ note, withVideo }) => {
+  const start = useCallback(async (choice) => {
     const controller = new AbortController();
     const { signal } = controller;
     startRef.current = controller;
-    lastStart.current = { note, withVideo };
-    let mimeType = withVideo ? browserFormat() : null;
-    update({ step: "starting", startError: null, failure: null, videoNote: null, recent: [], seconds: 0 });
+    lastStart.current = choice;
+    update({
+      step: "starting", choice, startError: null, failure: null, seconds: 0, photos: [], taking: false,
+      nextT: null, notRead: null, notice: null,
+    });
 
     const { data, error, code } = await startSession(classId, {
       noticeConfirmed: true,
       noticeVersion: SESSION_NOTICE_VERSION,
       engineVersion: SESSION_ENGINE_VERSION,
-      device: deviceLabel(navigator.userAgent),
-      withVideo: Boolean(mimeType),
-      note,
+      intervalSeconds: choice.intervalSeconds,
+      note: choice.note,
     });
     if (!data) {
       if (code === "mode_gap") fail({ kind: "gap", message: error });
-      else if (code === "already_recording") fail({ kind: "already", message: error });
       else update({ step: "ready", startError: error });
-      return;
+      return undefined;
     }
 
-    const { id: sessionId, startedAt } = data.session;
-    rememberRecorded(sessionId);
-    sessionRef.current = {
-      sessionId, queue: createSampleQueue({ classId, sessionId }), releaseLock: holdLock(sessionId), recorder: null,
-    };
+    const { id: sessionId } = data.session;
+    const queue = createPhotoQueue({ classId, sessionId, onChange: update });
+    sessionRef.current = { sessionId, queue, recorder: null };
     update({ sessionId });
-    try {
-      // Also without video: recovery finds an unfinished session by this row.
-      await beginRecording({ sessionId, userId, classId, mimeType, startedAt });
-    } catch (storeError) {
-      console.warn("Class session: this browser didn't keep the recording", storeError);
-      if (mimeType) update({ videoNote: { notKept: true } });
-      mimeType = null;
-    }
     if (signal.aborted) return abandon(null);
-    if (mimeType && !state.room?.persisted) askPersist();
 
     let stream = null;
     // Leaving while the face reader loads turns the camera off then, not once it has loaded.
@@ -179,26 +136,31 @@ export default function useSessionRecorder(classId, videoRef) {
       return fail({ kind: startError.reason ?? "engine" });
     }
 
-    let recorder;
-    try {
-      recorder = createSessionRecorder({
-        stream, video: videoRef.current, sessionId, mimeType, queue: sessionRef.current.queue, engine,
-        onChange: update, onStop: finish,
-      });
-    } catch (recordError) {
-      console.warn("Class session: this browser can't record video", recordError);
-      await abandon(stream);
-      return fail({ kind: "noVideo" });
-    }
+    const recorder = createSessionRecorder({
+      stream, video: videoRef.current, intervalSeconds: choice.intervalSeconds, queue, engine,
+      onChange: update, onStop: finish,
+    });
     sessionRef.current.recorder = recorder;
-    update({ step: "recording" });
+    update({ step: "live" });
     recorder.start();
     return undefined;
-  }, [abandon, classId, fail, finish, state.room, update, userId, videoRef]);
+  }, [abandon, classId, fail, finish, update, videoRef]);
 
-  const restart = useCallback((changes = {}) => start({ ...lastStart.current, ...changes }), [start]);
+  const restart = useCallback(() => start(lastStart.current), [start]);
 
-  // Leaving the screen calls off a start on its way and stops and saves a recording.
+  // Unsent photos are only in memory, so closing the tab now would lose them.
+  const holding = state.step === "saving" || state.failure?.kind === "saveFailed";
+  useEffect(() => {
+    if (!holding) return undefined;
+    const warn = (event) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [holding]);
+
+  // Leaving the screen calls off a start on its way and stops and saves a live session.
   useEffect(() => {
     mounted.current = true;
     return () => {

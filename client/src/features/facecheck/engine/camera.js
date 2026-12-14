@@ -1,6 +1,6 @@
 // The camera: the front one for the face check unless a caller asks otherwise. Video only. The face check never
-// records: frames are read in memory and dropped. A class session (plan 47) records through its own
-// MediaRecorder in teaching/session. Every way out goes through stopCamera, which turns the camera light off.
+// records: frames are read in memory and dropped. A class session (plan 51) takes still photos from the
+// stream; nothing records video. Every way out goes through stopCamera, which turns the camera light off.
 
 const CONSTRAINTS = Object.freeze({
   audio: false,

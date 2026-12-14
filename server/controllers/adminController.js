@@ -164,8 +164,8 @@ const personOf = (user) => (user ? { id: String(user._id), name: user.name } : n
 const idOf = (value) => (value ? String(value) : null);
 
 // GET /api/admin/access-log?limit=: who opened which class scan, photo or sent face check report, newest
-// first. A scan read has classId and scanId, a class mood photo read classId and moodId, a sent report
-// read has reportId; the others are null.
+// first. A scan read has classId and scanId, a class mood photo read classId and moodId, a class session
+// photo read classId and sessionId, a sent report read has reportId; the others are null.
 export const getAccessLog = async (req, res) => {
     try {
         const rows = await accessLogModel.find()
@@ -185,6 +185,7 @@ export const getAccessLog = async (req, res) => {
                 classId: idOf(row.class),
                 scanId: idOf(row.scan),
                 moodId: idOf(row.mood),
+                sessionId: idOf(row.session),
                 reportId: idOf(row.report),
                 subjects: row.subjects.filter(Boolean).map(personOf),
             })),

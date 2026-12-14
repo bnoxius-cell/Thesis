@@ -1,5 +1,5 @@
-// The door for saving a class photo (a class scan, plan 44 batch C3, or a class mood, plan 46), after
-// userAuth and requireFaculty.
+// The door for saving a class photo (a class scan, plan 44 batch C3, a class mood, plan 46, or a class
+// session, plan 51), after userAuth and requireFaculty.
 // The cheap refusals come first, so a body is only read for a teacher within the burst limit whose upload
 // declares a small enough length; then multer holds the photo in memory and its bytes are checked. The
 // controller gets the checked photo in `req.classPhoto` and the text fields in `req.body`. The photo is
@@ -29,6 +29,8 @@ const isJpeg = (buffer) => buffer.length > 3 && buffer[0] === 0xff && buffer[1] 
 // `fields` text fields of `fieldBytes` each. `rateKey` names its burst limit; `tooMany` and `failed` are
 // what the teacher reads when that limit or the upload itself fails.
 const classPhotoUpload = ({ rateKey, tooMany, maxBytes, maxSide, fields, fieldBytes, failed }) => {
+    const tooBig = `That photo is too big. The limit is ${maxBytes / MIB} MB.`;
+
     const limitBurst = (req, res, next) => (hit(`${rateKey}:${req.faculty._id}`, SAVE_RATE).ok
         ? next()
         : refuse(req, res, 429, tooMany));
@@ -38,7 +40,7 @@ const classPhotoUpload = ({ rateKey, tooMany, maxBytes, maxSide, fields, fieldBy
         const length = Number(req.headers['content-length']);
         if (!Number.isSafeInteger(length) || length <= 0) return refuse(req, res, 400, failed);
         if (length > maxBytes + fieldBytes + BODY_HEADROOM_BYTES) {
-            return refuse(req, res, 413, `That photo is too big. The limit is ${maxBytes / MIB} MB.`);
+            return refuse(req, res, 413, tooBig);
         }
         next();
     };
@@ -51,6 +53,8 @@ const classPhotoUpload = ({ rateKey, tooMany, maxBytes, maxSide, fields, fieldBy
     // Multer's own errors would otherwise reach Express's default HTML error page.
     const readBody = (req, res, next) => parsePhoto(req, res, (error) => {
         if (res.headersSent) return;
+        // A photo just over the limit passes the length check (which allows for the fields) and stops here.
+        if (error?.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ success: false, message: tooBig });
         if (error) return res.status(400).json({ success: false, message: failed });
         next();
     });
@@ -92,4 +96,15 @@ export const classMoodUpload = classPhotoUpload({
     fields: 1,
     fieldBytes: 4 * 1024,
     failed: "The reading didn't save. Try again.",
+});
+
+// One field beside the photo: `sample`, the JSON of its counts.
+export const classSessionUpload = classPhotoUpload({
+    rateKey: 'class-session-photo',
+    tooMany: 'Too many photos. Wait a minute and try again.',
+    maxBytes: MAX_MOOD_PHOTO_BYTES,
+    maxSide: MAX_MOOD_PHOTO_SIDE,
+    fields: 1,
+    fieldBytes: 1024,
+    failed: "The photo didn't save. Try again.",
 });

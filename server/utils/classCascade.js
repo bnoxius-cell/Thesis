@@ -39,6 +39,46 @@ export const deleteMoods = async (filter) => {
     return deletedCount;
 };
 
+// A class session holds a photo per sample, so these two can't go through deletePhotos.
+
+// One of a session's photos; its counts stay. The caller has checked that the photo is this session's.
+export const deleteSessionPhoto = async (sessionId, photoId, now = new Date()) => {
+    await removeFiles({ _id: photoId });
+    await classSessionModel.updateOne(
+        { _id: sessionId, 'samples.photo': photoId },
+        { $set: { 'samples.$.photo': null, 'samples.$.photoDeletedAt': now } },
+    );
+};
+
+// Every photo of the sessions matching `filter`; the counts stay. Only the photos whose files were removed
+// are forgotten, so one saved meanwhile isn't left without its row. Answers how many photos went.
+export const deleteSessionPhotos = async (filter, now = new Date()) => {
+    const sessions = await classSessionModel.find({ ...filter, samples: { $elemMatch: { photo: { $ne: null } } } })
+        .select('samples.photo').lean();
+    let count = 0;
+    for (const { _id, samples } of sessions) {
+        const photos = samples.map(({ photo }) => photo).filter(Boolean);
+        for (const photo of photos) await removeFiles({ _id: photo });
+        await classSessionModel.updateOne(
+            { _id },
+            { $set: { 'samples.$[kept].photo': null, 'samples.$[kept].photoDeletedAt': now } },
+            { arrayFilters: [{ 'kept.photo': { $in: photos } }] },
+        );
+        count += photos.length;
+    }
+    return count;
+};
+
+// Class sessions matching `filter` with their photos. Answers how many went.
+export const deleteSessions = async (filter) => {
+    const ids = (await classSessionModel.find(filter).select('_id').lean()).map(({ _id }) => _id);
+    await deleteSessionPhotos({ _id: { $in: ids } });
+    const { deletedCount } = await classSessionModel.deleteMany({ _id: { $in: ids } });
+    // A photo saved while this ran. With the rows gone no more can be, so this takes the last of them.
+    for (const id of ids) await removeFiles({ session: id });
+    return deletedCount;
+};
+
 // Scans matching `filter` with their photos and results. Access log rows stay.
 export const deleteScans = async (filter) => {
     const ids = (await classScanModel.find(filter).select('_id').lean()).map(({ _id }) => _id);
@@ -122,7 +162,7 @@ export const deleteClasses = async (filter) => {
     const { deletedCount } = await facultyClassModel.deleteMany({ _id: { $in: ids } });
     await forgetClassScans(ids);
     await deleteMoods({ class: { $in: ids } });
-    await classSessionModel.deleteMany({ class: { $in: ids } });
+    await deleteSessions({ class: { $in: ids } });
     const members = await classMemberModel.find({ class: { $in: ids } }).select('class student').lean();
     await classMemberModel.deleteMany({ class: { $in: ids } });
     await forgetReportsOutsideClasses(teacherPairs(members, classes));

@@ -21,14 +21,15 @@
 // On Save the four counts and that picture are sent (POST /api/classes/teaching/:id/moods): no face or
 // descriptor.
 //
-// A class session (plan 47, section 2.2) does this for every sample (session/takeSample.js):
-//   await loadMoodModels();                             once, before the first sample
+// A class session (plan 51) does this for every photo (session/takePhoto.js):
+//   await loadMoodModels();                             once, before the first photo
 //   const frame = canvasFromVideo(video);
 //   const faces = await findClassFaces(frame);
 //   const readings = await readClassFaces(frame, faces);
 //   const counts = tallySession(readings);              moodBands.js; drop the readings
+//   const image = await buildMoodImage(frame);          only when a face was read
 //   clearPhoto(frame);
-// Only `t` and the five counts are sent; no picture, face or descriptor.
+// `t`, the five counts and that plain picture are sent; no face or descriptor.
 export { canvasFromFile, canvasFromVideo, clearPhoto } from "./photo";
 export { tallySession } from "./moodBands";
 export {

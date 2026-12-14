@@ -1,5 +1,4 @@
 import { describe, test, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
-import http from 'node:http';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import app from '../app.js';
@@ -22,7 +21,7 @@ import { resetRateLimits } from '../utils/rateLimit.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
 import { makeJpeg, makePng } from './helpers/fileFixtures.js';
 import {
-    as, cookieOf, makeUser, makeTeacher, makeAdmin, makeClass, readyStudent, match, photoOf, faceResult, upload, scanClass,
+    as, rawPost, makeUser, makeTeacher, makeAdmin, makeClass, readyStudent, match, photoOf, faceResult, upload, scanClass,
     deleteClassMidUpload,
 } from './helpers/classScans.js';
 
@@ -88,23 +87,6 @@ const expectNoMoodOrPhoto = async () => {
     expect(await fileModel.countDocuments()).toBe(0);
     expect(store.size()).toBe(0);
 };
-
-// A request written by hand, for what supertest can't send: a body with no length, or a declared one that
-// never arrives. The request is dropped once the answer is in.
-const rawPost = (path, user, headers) => new Promise((resolve, reject) => {
-    const req = http.request({
-        host: '127.0.0.1', port, path, method: 'POST', headers: { cookie: cookieOf(user), 'content-type': 'multipart/form-data; boundary=x', ...headers },
-    }, (res) => {
-        let raw = '';
-        res.on('data', (chunk) => { raw += chunk; });
-        res.on('end', () => {
-            resolve({ status: res.statusCode, body: JSON.parse(raw) });
-            req.destroy();
-        });
-    });
-    req.on('error', reject);
-    req.write('--x\r\n');
-});
 
 const setUp = async () => {
     const teacher = await makeTeacher();
@@ -486,7 +468,6 @@ describe('the class mood photo', () => {
             ['no photo', {}, { photo: null }],
             ['a PNG', {}, { photo: makePng(1600, 1200) }],
             ['a JPEG over 1600 px', {}, { photo: makeJpeg(1601, 1200) }],
-            ['a file just over 1 MB', {}, { photo: justOver }],
             ['a reading that is not JSON', {}, { reading: '{nope' }],
             ['no reading', {}, { reading: '' }],
             ['the confirmation as text', { noticeConfirmed: 'true' }],
@@ -498,16 +479,20 @@ describe('the class mood photo', () => {
             expect(res.status, label).toBe(400);
             expect(res.body.success, label).toBe(false);
         }
+        resetRateLimits();
+        const big = await save(teacher, cls.id, {}, { photo: justOver });
+        expect(big.status).toBe(413);
+        expect(big.body).toEqual({ success: false, message: 'That photo is too big. The limit is 1 MB.' });
         await expectNoMoodOrPhoto();
         expect((await facultyClassModel.findById(cls.id).lean()).lastMoodAt).toBeNull();
     });
 
     test('a body over the limit is refused before it is read, and so is one with no length', async () => {
         const { teacher, cls } = await setUp();
-        const big = await rawPost(moodsUrl(cls.id), teacher, { 'content-length': String(2 * 1024 * 1024) });
+        const big = await rawPost(port, moodsUrl(cls.id), teacher, { 'content-length': String(2 * 1024 * 1024) });
         expect(big.status).toBe(413);
         expect(big.body.message).toBe('That photo is too big. The limit is 1 MB.');
-        const chunked = await rawPost(moodsUrl(cls.id), teacher, { 'transfer-encoding': 'chunked' });
+        const chunked = await rawPost(port, moodsUrl(cls.id), teacher, { 'transfer-encoding': 'chunked' });
         expect(chunked.status).toBe(400);
         await expectNoMoodOrPhoto();
     });
