@@ -16,6 +16,9 @@ export const MAX_SAMPLES = 2160;
 export const MAX_BATCH = 40;
 // A session with no sample for this long was left behind (a closed tab, a dead battery) and is ended.
 export const STALE_MINUTES = 30;
+// How often a teacher can set a session to take a photo, and the most photos it keeps (plan 51).
+export const PHOTO_INTERVALS = Object.freeze([30, 60, 120, 300, 600]);
+export const MAX_PHOTOS = 3;
 // How far a sample's time may run ahead of the server's own clock since the start.
 export const CLOCK_SLACK_SECONDS = 10;
 // Where the video is: on the recording device, never made, deleted by the teacher, or cleared by the browser.

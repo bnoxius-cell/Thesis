@@ -1,6 +1,7 @@
 import facultyClassModel from '../models/facultyClassModel.js';
 import classSessionModel from '../models/classSessionModel.js';
 import { STALE_MINUTES } from './classSession.js';
+import { deleteSessions } from './classCascade.js';
 
 // Ending a class session (plan 47): the teacher stops it, it reaches the sample limit, or it went quiet.
 
@@ -26,7 +27,7 @@ export const endSession = async (session, { endReason, endedAt, note }) => {
         { $max: { lastMoodAt: ended.endedAt, lastSessionAt: ended.endedAt } },
     );
     if (!matchedCount) {
-        await classSessionModel.deleteOne({ _id: ended._id });
+        await deleteSessions({ _id: ended._id });
         return { classGone: true };
     }
     return { session: ended };

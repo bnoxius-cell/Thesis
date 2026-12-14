@@ -5,7 +5,14 @@ import app from '../app.js';
 import classSessionModel from '../models/classSessionModel.js';
 import classScanModel from '../models/classScanModel.js';
 import facultyClassModel from '../models/facultyClassModel.js';
+import fileModel from '../models/fileModel.js';
+import userModel from '../models/userModel.js';
+import accessLogModel from '../models/accessLogModel.js';
+import { PHOTO_DAYS } from '../utils/classScan.js';
 import { MAX_SAMPLES, SESSION_NOTICE_VERSION } from '../utils/classSession.js';
+import { deleteSessionPhoto, deleteSessionPhotos, deleteSessions } from '../utils/classCascade.js';
+import { expireSessionPhotos } from '../utils/classScanJob.js';
+import { storeFile } from '../utils/storedFiles.js';
 import { endSession, endStale } from '../utils/classSessionEnd.js';
 import { deleteAccount } from '../utils/accountDeletion.js';
 import { reloadFileLimits, setFileLimitsForTests } from '../utils/fileLimits.js';
@@ -13,17 +20,21 @@ import { setFileStoreForTests } from '../utils/fileStore.js';
 import { createMemoryStore } from '../utils/fileStores/memoryStore.js';
 import { resetRateLimits } from '../utils/rateLimit.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/testDb.js';
+import { makeJpeg } from './helpers/fileFixtures.js';
 import {
-    as, makeUser, makeTeacher, makeClass, readyStudent, match, photoOf, scanClass,
+    as, makeUser, makeTeacher, makeAdmin, makeClass, readyStudent, match, photoOf, scanClass,
 } from './helpers/classScans.js';
 
 // Class sessions (plan 47, batch S1).
 
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
+const DAY_SECONDS = 24 * HOUR;
 const T0 = new Date('2026-12-11T02:00:00.000Z');
 const NO_CLASS = { success: false, message: 'Class not found.' };
 const NO_SESSION = { success: false, message: 'Class session not found.' };
+
+let store;
 
 beforeAll(connectTestDB);
 afterAll(async () => {
@@ -34,7 +45,8 @@ beforeEach(async () => {
     await clearTestDB();
     resetRateLimits();
     setFileLimitsForTests({});
-    setFileStoreForTests(createMemoryStore());
+    store = createMemoryStore();
+    setFileStoreForTests(store);
     vi.setSystemTime(T0);
 });
 afterEach(() => {
@@ -71,6 +83,8 @@ const classRow = (classId) => facultyClassModel.findById(classId).lean();
 
 const sample = (t, overrides = {}) => ({ t, relaxed: 6, neutral: 3, tense: 2, unsure: 1, smiling: 4, ...overrides });
 const FIRST_BATCH = [sample(0), sample(15, { tense: 5 }), sample(30, { smiling: 0 }), sample(45, { relaxed: 0, unsure: 7 })];
+// As a row holds them: no photo yet.
+const stored = (samples) => samples.map((one) => ({ ...one, photo: null, photoDeletedAt: null }));
 
 const setUp = async () => {
     const teacher = await makeTeacher();
@@ -118,9 +132,9 @@ describe('starting a class session', () => {
 
         const row = await classSessionModel.findById(res.body.session.id).lean();
         expect(Object.keys(row).sort()).toEqual([
-            '__v', '_id', 'class', 'createdAt', 'endReason', 'endedAt', 'engineVersion', 'faculty', 'lastSampleAt',
-            'lastT', 'note', 'noticeConfirmedAt', 'noticeVersion', 'sampleCount', 'samples', 'startedAt', 'state',
-            'totals', 'updatedAt', 'video',
+            '__v', '_id', 'class', 'createdAt', 'endReason', 'endedAt', 'engineVersion', 'faculty', 'intervalSeconds',
+            'lastSampleAt', 'lastT', 'note', 'noticeConfirmedAt', 'noticeVersion', 'photoExpiresAt', 'sampleCount',
+            'samples', 'startedAt', 'state', 'totals', 'updatedAt', 'video',
         ]);
         expect(row).toMatchObject({
             noticeVersion: SESSION_NOTICE_VERSION, noticeConfirmedAt: T0, engineVersion: START.engineVersion,
@@ -200,7 +214,7 @@ describe('readings', () => {
             sampleCount: 4,
             totals: { relaxed: 18, neutral: 12, tense: 11, unsure: 10, smiling: 12 },
         });
-        expect(row.samples).toEqual(FIRST_BATCH);
+        expect(row.samples).toEqual(stored(FIRST_BATCH));
 
         const again = await send(teacher, cls.id, sessionId, FIRST_BATCH);
         expect(again.status).toBe(200);
@@ -482,7 +496,7 @@ describe('reading sessions', () => {
         expect(sessions.every((session) => !('samples' in session))).toBe(true);
 
         const { session } = (await read(made.teacher, made.cls.id, made.sessionId)).body;
-        expect(session).toMatchObject({ id: made.sessionId, state: 'ended', sampleCount: 4, samples: FIRST_BATCH });
+        expect(session).toMatchObject({ id: made.sessionId, state: 'ended', sampleCount: 4, samples: stored(FIRST_BATCH) });
     });
 
     test("session ids are every one of this teacher's, in any class, and no one else's", async () => {
@@ -538,6 +552,97 @@ describe('deleting', () => {
         expect((await classSessionModel.find().lean()).map(({ _id }) => String(_id))).toEqual([kept]);
     });
 
+    // The recorded session with a stored photo on its first two samples (there's no upload route yet).
+    const withPhotos = async (session) => {
+        const photos = [];
+        for (const index of [0, 1]) {
+            const file = await storeFile({
+                ownerId: session.teacher._id,
+                scope: 'classSession',
+                refs: { session: session.sessionId },
+                file: { buffer: makeJpeg(1600, 1200), name: 'class-session.jpg', ext: 'jpg', mimeType: 'image/jpeg' },
+            });
+            await classSessionModel.updateOne({ _id: session.sessionId }, { $set: { [`samples.${index}.photo`]: file._id } });
+            photos.push(file._id);
+        }
+        await classSessionModel.updateOne({ _id: session.sessionId }, { $set: { photoExpiresAt: time(PHOTO_DAYS * DAY_SECONDS) } });
+        return { ...session, photos };
+    };
+    const row = (sessionId) => classSessionModel.findById(sessionId).lean();
+
+    test('one photo goes with its file; the other and the counts stay', async () => {
+        const { sessionId, photos } = await withPhotos(await recorded());
+        const before = await row(sessionId);
+
+        await deleteSessionPhoto(sessionId, photos[0], time(HOUR));
+        const after = await row(sessionId);
+        expect(after.samples[0]).toEqual({ ...before.samples[0], photo: null, photoDeletedAt: time(HOUR) });
+        expect(after.samples.slice(1)).toEqual(before.samples.slice(1));
+        expect((await fileModel.find().lean()).map(({ _id }) => _id)).toEqual([photos[1]]);
+        expect(store.size()).toBe(1);
+    });
+
+    test('photos are kept 29 days and deleted at 30; counts and totals stay', async () => {
+        const { sessionId, photos } = await withPhotos(await recorded());
+        await deleteSessionPhoto(sessionId, photos[0], time(HOUR));
+        const before = await row(sessionId);
+        const expiry = time(PHOTO_DAYS * DAY_SECONDS);
+
+        expect(await expireSessionPhotos(time((PHOTO_DAYS - 1) * DAY_SECONDS))).toBe(0);
+        expect(store.size()).toBe(1);
+        expect(await expireSessionPhotos(expiry)).toBe(1);
+
+        const after = await row(sessionId);
+        expect(after.samples.map(({ photo, photoDeletedAt }) => [photo, photoDeletedAt])).toEqual([
+            [null, time(HOUR)], [null, expiry], [null, null], [null, null],
+        ]);
+        expect(after.totals).toEqual(before.totals);
+        expect(after.sampleCount).toBe(before.sampleCount);
+        expect(await fileModel.countDocuments()).toBe(0);
+        expect(store.size()).toBe(0);
+        expect((await userModel.findById((await row(sessionId)).faculty).lean()).storageUsedBytes).toBe(0);
+        expect(await expireSessionPhotos(expiry)).toBe(0);
+    });
+
+    test('files are marked to be removed when the store is off', async () => {
+        await withPhotos(await recorded());
+        setFileLimitsForTests({ availability: { on: false, store: null, reason: 'disabled' } });
+        expect(await expireSessionPhotos(time(PHOTO_DAYS * DAY_SECONDS))).toBe(2);
+        expect((await fileModel.find().lean()).map(({ state }) => state)).toEqual(['removing', 'removing']);
+    });
+
+    test('a session recorded as video, with no photo keys, is left as it was', async () => {
+        const { teacher, sessionId } = await recorded();
+        await classSessionModel.collection.updateOne(
+            { _id: new mongoose.Types.ObjectId(sessionId) },
+            { $unset: { intervalSeconds: '', photoExpiresAt: '', 'samples.$[].photo': '', 'samples.$[].photoDeletedAt': '' } },
+        );
+        const before = await row(sessionId);
+
+        expect(await deleteSessionPhotos({ faculty: teacher._id })).toBe(0);
+        expect(await expireSessionPhotos(time(365 * DAY_SECONDS))).toBe(0);
+        expect(await row(sessionId)).toEqual(before);
+        expect(await deleteSessions({ faculty: teacher._id })).toBe(1);
+    });
+
+    test("a session's photos go with it when its class or its teacher's account is deleted", async () => {
+        const first = await withPhotos(await recorded());
+        expect((await as(first.teacher, request(app).delete(`/api/classes/teaching/${first.cls.id}`))).status).toBe(200);
+        expect(await classSessionModel.countDocuments()).toBe(0);
+        expect(await fileModel.countDocuments()).toBe(0);
+        expect(store.size()).toBe(0);
+
+        const second = await withPhotos(await recorded());
+        const student = await makeUser();
+        await as(student, request(app).post('/api/classes/join')).send({ code: second.cls.joinCode });
+        await deleteAccount(student._id);
+        expect(store.size()).toBe(2);
+        await deleteAccount(second.teacher._id);
+        expect(await classSessionModel.countDocuments()).toBe(0);
+        expect(await fileModel.countDocuments()).toBe(0);
+        expect(store.size()).toBe(0);
+    });
+
     test("a student's account leaves the sessions alone; the teacher's takes them", async () => {
         const made = await recorded();
         const student = await makeUser();
@@ -548,6 +653,20 @@ describe('deleting', () => {
         expect(await classSessionModel.find().lean()).toEqual(before);
         await deleteAccount(made.teacher._id);
         expect(await classSessionModel.countDocuments()).toBe(0);
+    });
+});
+
+describe('the access log', () => {
+    test('a session photo read names its class and session, and no student', async () => {
+        const { teacher, cls, sessionId } = await recorded();
+        const read = { actor: teacher._id, actorRole: 'faculty', action: 'sessionPhoto', class: cls.id };
+        await expect(accessLogModel.create(read)).rejects.toThrow(/session/);
+        await accessLogModel.create({ ...read, session: sessionId });
+
+        const [entry] = (await as(await makeAdmin(), request(app).get('/api/admin/access-log'))).body.entries;
+        expect(entry).toMatchObject({
+            action: 'sessionPhoto', classId: cls.id, sessionId, moodId: null, scanId: null, subjects: [],
+        });
     });
 });
 

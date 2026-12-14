@@ -7,6 +7,7 @@ import groupMessageModel from '../models/groupMessageModel.js';
 import facultyClassModel from '../models/facultyClassModel.js';
 import classScanModel from '../models/classScanModel.js';
 import classMoodModel from '../models/classMoodModel.js';
+import classSessionModel from '../models/classSessionModel.js';
 import { canRead } from '../utils/fileAccess.js';
 
 beforeAll(connectTestDB);
@@ -99,6 +100,34 @@ describe('canRead', () => {
         expect(await canRead(teacher._id, file)).toBe(false);
         await userModel.updateOne({ _id: teacher._id }, { isFaculty: true });
         await classMoodModel.updateOne({ _id: mood._id }, { photo: null });
+        expect(await canRead(teacher._id, file)).toBe(false);
+    });
+
+    test("classSession: only the class's teacher while still faculty, never an admin; only while a sample holds the photo", async () => {
+        const teacher = await userModel.create({ name: 't', email: 't@x.com', isAccountVerified: true, isFaculty: true });
+        const otherTeacher = await userModel.create({ name: 'o', email: 'o@x.com', isAccountVerified: true, isFaculty: true });
+        const admin = await userModel.create({ name: 'd', email: 'd@x.com', isAccountVerified: true, isAdmin: true });
+        const cls = await facultyClassModel.create({ faculty: teacher._id, name: 'IT 301', joinCode: 'ABCDEF' });
+        const photoId = new mongoose.Types.ObjectId();
+        const counts = { relaxed: 1, neutral: 0, tense: 0, unsure: 0, smiling: 0 };
+        const session = await classSessionModel.create({
+            class: cls._id, faculty: teacher._id, noticeVersion: 'x', noticeConfirmedAt: new Date(), engineVersion: 'x',
+            startedAt: new Date(), video: { state: 'none', device: 'x' },
+            samples: [{ t: 0, ...counts }, { t: 60, ...counts, photo: photoId }],
+        });
+        const file = { _id: photoId, scope: 'classSession', owner: teacher._id, session: session._id };
+
+        expect(await canRead(teacher._id, file)).toBe(true);
+        expect(await canRead(admin._id, file)).toBe(false);
+        expect(await canRead(otherTeacher._id, file)).toBe(false);
+        expect(await canRead(owner._id, file)).toBe(false);
+        expect(await canRead(teacher._id, { ...file, session: null })).toBe(false);
+        expect(await canRead(teacher._id, { ...file, _id: new mongoose.Types.ObjectId() })).toBe(false);
+
+        await userModel.updateOne({ _id: teacher._id }, { isFaculty: false });
+        expect(await canRead(teacher._id, file)).toBe(false);
+        await userModel.updateOne({ _id: teacher._id }, { isFaculty: true });
+        await classSessionModel.updateOne({ _id: session._id }, { $set: { 'samples.$[].photo': null } });
         expect(await canRead(teacher._id, file)).toBe(false);
     });
 
