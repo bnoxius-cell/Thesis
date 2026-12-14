@@ -8,7 +8,7 @@ import { ENGINE_VERSION_PATTERN, sessionGapRefusal } from '../utils/classMood.js
 import { PHOTO_DAYS } from '../utils/classScan.js';
 import { endSession, endStale } from '../utils/classSessionEnd.js';
 import { deleteSessionPhoto, deleteSessions } from '../utils/classCascade.js';
-import { sendClassPhotoLink } from '../utils/classScanReports.js';
+import { PHOTO_EXPIRED, sendClassPhotoLink } from '../utils/classScanReports.js';
 import { filesAvailability } from '../utils/fileLimits.js';
 import { sendFileError } from '../utils/fileResponse.js';
 import { removeFiles, storeFile } from '../utils/storedFiles.js';
@@ -33,7 +33,7 @@ const DUPLICATE_KEY = 11000;
 const START_RATE = { limit: 5, windowMs: 60 * 1000 };
 
 const ALREADY_RECORDING = {
-    success: false, code: 'already_recording', message: "You're already recording a class session. Stop it first.",
+    success: false, code: 'already_recording', message: 'You already have a class session running. Stop it first.',
 };
 const SESSION_ENDED = { success: false, code: 'session_ended', message: 'This class session has already ended.' };
 const PHOTOS_FULL = { success: false, code: 'photos_full', message: `This session already has ${MAX_PHOTOS} photos.` };
@@ -132,15 +132,14 @@ export const startSession = async (req, res) => {
         if (!found) return fail(res, 404, NO_CLASS);
         const now = new Date();
         await endStale({ faculty: teacherId }, now);
-        const gap = sessionGapRefusal(found.lastScanAt);
-        if (gap) return res.status(409).json(gap);
-        const live = await classSessionModel.findOne({ faculty: teacherId, state: 'recording' }).select('_id startedAt lastSampleAt').lean();
-        if (live) await endSession(live, { endReason: 'stopped', endedAt: live.lastSampleAt ?? live.startedAt });
+        // Claimed before the live session is ended, so a refused start leaves it running.
         if (!(await claimMode(found._id, teacherId, { field: 'lastMoodAt', other: 'lastScanAt' }, now))) {
             const current = await ownClass(req, req.params.id);
             if (!current) return fail(res, 404, NO_CLASS);
             return res.status(409).json(sessionGapRefusal(current.lastScanAt));
         }
+        const live = await classSessionModel.findOne({ faculty: teacherId, state: 'recording' }).select('_id startedAt lastSampleAt').lean();
+        if (live) await endSession(live, { endReason: 'stopped', endedAt: live.lastSampleAt ?? live.startedAt });
         const { session, conflict } = await createSession({
             class: found._id,
             faculty: teacherId,
@@ -262,9 +261,15 @@ export const addPhoto = onOwnSession(async (req, res, session) => {
 // Only the teacher gets here: admins can't open class session photos.
 export const getSessionPhotoLink = onOwnSession((req, res, session) => {
     const actor = req.faculty._id;
+    // A deleted photo's id is on no sample, so it reads as not kept.
+    const photo = heldPhoto(session, req.params.photoId);
+    // Due, but the hourly job hasn't deleted it yet.
+    if (photo && session.photoExpiresAt <= new Date()) {
+        res.set('Cache-Control', 'no-store');
+        return fail(res, 410, PHOTO_EXPIRED);
+    }
     return sendClassPhotoLink(res, {
-        // A deleted photo's id is on no sample, so it reads as not kept.
-        doc: { _id: session._id, photo: heldPhoto(session, req.params.photoId), photoExpiresAt: session.photoExpiresAt },
+        doc: { _id: session._id, photo, photoExpiresAt: session.photoExpiresAt },
         scope: 'classSession',
         refKey: 'session',
         actor,

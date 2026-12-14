@@ -15,6 +15,7 @@ import { serverError } from './httpErrors.js';
 const emptyCounts = () => Object.fromEntries(SCAN_BANDS.map((band) => [band, 0]));
 
 // Until when the photo is kept, or null once it's gone (or was never stored).
+export const PHOTO_EXPIRED = `This photo was deleted after ${PHOTO_DAYS} days.`;
 export const photoKeptUntil = (scan) => (scan.photo ? scan.photoExpiresAt : null);
 
 const scanSummary = (scan, counts) => ({
@@ -104,7 +105,7 @@ export const sendClassPhotoLink = async (res, { doc, scope, refKey, actor, log, 
         const expired = doc.photoExpiresAt && doc.photoExpiresAt <= doc.photoDeletedAt;
         return res.status(410).json({
             success: false,
-            message: expired ? `This photo was deleted after ${PHOTO_DAYS} days.` : 'This photo was deleted.',
+            message: expired ? PHOTO_EXPIRED : 'This photo was deleted.',
         });
     }
     try {

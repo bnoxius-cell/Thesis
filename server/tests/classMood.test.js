@@ -468,7 +468,6 @@ describe('the class mood photo', () => {
             ['no photo', {}, { photo: null }],
             ['a PNG', {}, { photo: makePng(1600, 1200) }],
             ['a JPEG over 1600 px', {}, { photo: makeJpeg(1601, 1200) }],
-            ['a file just over 1 MB', {}, { photo: justOver }],
             ['a reading that is not JSON', {}, { reading: '{nope' }],
             ['no reading', {}, { reading: '' }],
             ['the confirmation as text', { noticeConfirmed: 'true' }],
@@ -480,6 +479,10 @@ describe('the class mood photo', () => {
             expect(res.status, label).toBe(400);
             expect(res.body.success, label).toBe(false);
         }
+        resetRateLimits();
+        const big = await save(teacher, cls.id, {}, { photo: justOver });
+        expect(big.status).toBe(413);
+        expect(big.body).toEqual({ success: false, message: 'That photo is too big. The limit is 1 MB.' });
         await expectNoMoodOrPhoto();
         expect((await facultyClassModel.findById(cls.id).lean()).lastMoodAt).toBeNull();
     });

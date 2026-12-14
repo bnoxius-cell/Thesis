@@ -51,7 +51,7 @@ const classSessionSchema = new mongoose.Schema({
 
 classSessionSchema.index({ class: 1, startedAt: -1 });
 classSessionSchema.index({ faculty: 1, state: 1 });
-classSessionSchema.index({ state: 1, lastSampleAt: 1 });
+classSessionSchema.index({ state: 1, startedAt: 1 });
 classSessionSchema.index({ photoExpiresAt: 1 });
 // One live session per teacher, even when two starts arrive at once.
 classSessionSchema.index({ faculty: 1 }, { unique: true, partialFilterExpression: { state: 'recording' } });

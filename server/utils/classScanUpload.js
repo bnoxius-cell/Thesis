@@ -29,6 +29,8 @@ const isJpeg = (buffer) => buffer.length > 3 && buffer[0] === 0xff && buffer[1] 
 // `fields` text fields of `fieldBytes` each. `rateKey` names its burst limit; `tooMany` and `failed` are
 // what the teacher reads when that limit or the upload itself fails.
 const classPhotoUpload = ({ rateKey, tooMany, maxBytes, maxSide, fields, fieldBytes, failed }) => {
+    const tooBig = `That photo is too big. The limit is ${maxBytes / MIB} MB.`;
+
     const limitBurst = (req, res, next) => (hit(`${rateKey}:${req.faculty._id}`, SAVE_RATE).ok
         ? next()
         : refuse(req, res, 429, tooMany));
@@ -38,7 +40,7 @@ const classPhotoUpload = ({ rateKey, tooMany, maxBytes, maxSide, fields, fieldBy
         const length = Number(req.headers['content-length']);
         if (!Number.isSafeInteger(length) || length <= 0) return refuse(req, res, 400, failed);
         if (length > maxBytes + fieldBytes + BODY_HEADROOM_BYTES) {
-            return refuse(req, res, 413, `That photo is too big. The limit is ${maxBytes / MIB} MB.`);
+            return refuse(req, res, 413, tooBig);
         }
         next();
     };
@@ -51,6 +53,8 @@ const classPhotoUpload = ({ rateKey, tooMany, maxBytes, maxSide, fields, fieldBy
     // Multer's own errors would otherwise reach Express's default HTML error page.
     const readBody = (req, res, next) => parsePhoto(req, res, (error) => {
         if (res.headersSent) return;
+        // A photo just over the limit passes the length check (which allows for the fields) and stops here.
+        if (error?.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ success: false, message: tooBig });
         if (error) return res.status(400).json({ success: false, message: failed });
         next();
     });

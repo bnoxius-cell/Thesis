@@ -17,7 +17,7 @@ import { ENGINE_VERSION_PATTERN } from '../utils/classMood.js';
 import * as server from '../utils/classSession.js';
 
 const SHARED = [
-    'SESSION_NOTICE_VERSION', 'SESSION_NOTE_MAX', 'MAX_SESSION_MINUTES', 'STALE_MINUTES', 'MAX_PHOTOS',
+    'SESSION_NOTICE_VERSION', 'SESSION_NOTE_MAX', 'MAX_SESSION_MINUTES', 'MAX_PHOTOS',
 ];
 
 describe('session rules', () => {

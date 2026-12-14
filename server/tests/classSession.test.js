@@ -9,7 +9,7 @@ import fileModel from '../models/fileModel.js';
 import userModel from '../models/userModel.js';
 import accessLogModel from '../models/accessLogModel.js';
 import { PHOTO_DAYS } from '../utils/classScan.js';
-import { SESSION_NOTICE_VERSION } from '../utils/classSession.js';
+import { SESSION_NOTICE_VERSION, STALE_MINUTES } from '../utils/classSession.js';
 import { deleteClass, deleteSessionPhoto, deleteSessionPhotos, deleteSessions } from '../utils/classCascade.js';
 import { expireSessionPhotos } from '../utils/classScanJob.js';
 import { endSession, endStale } from '../utils/classSessionEnd.js';
@@ -238,6 +238,24 @@ describe('starting a class session', () => {
         expect((await row(live)).state).toBe('recording');
     });
 
+    test('a scan saved while a start is running refuses it and leaves the live session running', async () => {
+        const { teacher, cls } = await setUp();
+        const scanned = await makeClass(teacher, 'IT 302');
+        const live = (await start(teacher, cls.id)).body.session.id;
+        // The scan lands after the class was read, just as the start claims the gap.
+        const claim = facultyClassModel.findOneAndUpdate.bind(facultyClassModel);
+        vi.spyOn(facultyClassModel, 'findOneAndUpdate').mockImplementationOnce((...args) => ({
+            lean: async () => {
+                await facultyClassModel.updateOne({ _id: scanned.id }, { $set: { lastScanAt: T0 } });
+                return claim(...args).lean();
+            },
+        }));
+        const res = await start(teacher, scanned.id);
+        expect(res.status).toBe(409);
+        expect(res.body.code).toBe('mode_gap');
+        expect((await row(live)).state).toBe('recording');
+    });
+
     test('a session started at the same instant keeps one', async () => {
         await classSessionModel.init();
         const { teacher, cls } = await setUp();
@@ -249,7 +267,9 @@ describe('starting a class session', () => {
         });
         const res = await start(teacher, cls.id);
         expect(res.status).toBe(409);
-        expect(res.body).toMatchObject({ code: 'already_recording' });
+        expect(res.body).toMatchObject({
+            code: 'already_recording', message: 'You already have a class session running. Stop it first.',
+        });
         expect(await classSessionModel.countDocuments()).toBe(1);
     });
 
@@ -512,6 +532,27 @@ describe('one photo', () => {
         expect(await accessLogModel.countDocuments()).toBe(0);
     });
 
+    test('past its date it is refused, even before the hourly job deletes it', async () => {
+        const { teacher, cls, sessionId } = await recorded();
+        const [photoId] = await photosOf(sessionId);
+        at(PHOTO_DAYS * DAY_SECONDS);
+        const res = await link(teacher, cls.id, sessionId, photoId);
+        expect(res.status).toBe(410);
+        expect(res.body).toEqual({ success: false, message: `This photo was deleted after ${PHOTO_DAYS} days.` });
+        expect(res.headers['cache-control']).toBe('no-store');
+        expect(await accessLogModel.countDocuments()).toBe(0);
+    });
+
+    test('a photo just over 1 MB is refused as too big', async () => {
+        const { teacher, cls, sessionId } = await recording();
+        at(100);
+        const photo = Buffer.concat([makeJpeg(1600, 1200), Buffer.alloc(1024 * 1024)]);
+        const res = await send(teacher, cls.id, sessionId, sample(90), { photo });
+        expect(res.status).toBe(413);
+        expect(res.body).toEqual({ success: false, message: 'That photo is too big. The limit is 1 MB.' });
+        expect(await fileModel.countDocuments()).toBe(2);
+    });
+
     test("another session's photo is not this one's", async () => {
         const mine = await recorded();
         const [photoId] = await photosOf(mine.sessionId);
@@ -616,11 +657,20 @@ describe('the gap between class scans and class sessions', () => {
 });
 
 describe('stale sessions', () => {
-    test('listing ends a session with no reading for 30 minutes at its last reading', async () => {
+    test('a long quiet stretch after the photos does not end it, and Stop keeps the note', async () => {
         const { teacher, cls, sessionId } = await recording();
-        at(50 + 29 * MINUTE);
+        at(180 * MINUTE);
         expect((await list(teacher, cls.id)).body.sessions[0].state).toBe('recording');
-        at(50 + 31 * MINUTE);
+        expect(await endStale({})).toBe(0);
+        const res = await finish(teacher, cls.id, sessionId, { note: 'Midterm' });
+        expect(res.body.session).toMatchObject({ endReason: 'stopped', note: 'Midterm' });
+    });
+
+    test('listing ends one past the longest session, at its last reading', async () => {
+        const { teacher, cls, sessionId } = await recording();
+        at(STALE_MINUTES * MINUTE);
+        expect((await list(teacher, cls.id)).body.sessions[0].state).toBe('recording');
+        at(STALE_MINUTES * MINUTE + 1);
         const [listed] = (await list(teacher, cls.id)).body.sessions;
         expect(listed).toMatchObject({ id: sessionId, state: 'ended', endReason: 'stale', endedAt: time(50).toISOString() });
         expect((await classRow(cls.id)).lastSessionAt).toEqual(time(50));
@@ -631,11 +681,11 @@ describe('stale sessions', () => {
         const empty = await setUp();
         at(0);
         const emptyId = (await start(empty.teacher, empty.cls.id)).body.session.id;
-        at(20 * MINUTE);
+        at(60 * MINUTE);
         const fresh = await setUp();
         const freshId = (await start(fresh.teacher, fresh.cls.id)).body.session.id;
 
-        at(40 * MINUTE);
+        at((STALE_MINUTES + 1) * MINUTE);
         expect(await endStale({})).toBe(2);
         expect(await classSessionModel.findById(quiet.sessionId).lean()).toMatchObject({
             state: 'ended', endReason: 'stale', endedAt: time(50),

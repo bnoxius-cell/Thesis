@@ -112,7 +112,7 @@ describe('canRead', () => {
         const counts = { relaxed: 1, neutral: 0, tense: 0, unsure: 0, smiling: 0 };
         const session = await classSessionModel.create({
             class: cls._id, faculty: teacher._id, noticeVersion: 'x', noticeConfirmedAt: new Date(), engineVersion: 'x',
-            startedAt: new Date(), video: { state: 'none', device: 'x' },
+            startedAt: new Date(), video: { state: 'none', device: 'x' }, photoExpiresAt: new Date(Date.now() + 60_000),
             samples: [{ t: 0, ...counts }, { t: 60, ...counts, photo: photoId }],
         });
         const file = { _id: photoId, scope: 'classSession', owner: teacher._id, session: session._id };
@@ -122,6 +122,10 @@ describe('canRead', () => {
         expect(await canRead(otherTeacher._id, file)).toBe(false);
         expect(await canRead(owner._id, file)).toBe(false);
         expect(await canRead(teacher._id, { ...file, session: null })).toBe(false);
+        // Past its date, before the hourly job has deleted it.
+        await classSessionModel.updateOne({ _id: session._id }, { $set: { photoExpiresAt: new Date() } });
+        expect(await canRead(teacher._id, file)).toBe(false);
+        await classSessionModel.updateOne({ _id: session._id }, { $set: { photoExpiresAt: new Date(Date.now() + 60_000) } });
         expect(await canRead(teacher._id, { ...file, _id: new mongoose.Types.ObjectId() })).toBe(false);
 
         await userModel.updateOne({ _id: teacher._id }, { isFaculty: false });

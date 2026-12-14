@@ -6,13 +6,14 @@ import { MAX_MOOD_FACES, MIN_READ_FACES, readableCount, totalCount } from './cla
 // teacher's device takes a photo every interval, reads the faces in it and sends the counts (a sample)
 // with the photo.
 
-// The "my class knows" wording a teacher confirms before each recording. Bump it (and the client's copy)
+// The "my class knows" wording a teacher confirms before each session. Bump it (and the client's copy)
 // when that text changes.
 export const SESSION_NOTICE_VERSION = '2026-12-11.1';
 export const SESSION_NOTE_MAX = 200;
 export const MAX_SESSION_MINUTES = 180;
-// A session with no sample for this long was left behind (a closed tab, a dead battery) and is ended.
-export const STALE_MINUTES = 30;
+// A session still live this long after its start was left behind (a closed tab, a dead battery) and is
+// ended. Gaps between photos say nothing: the camera stays on after the last one, until Stop.
+export const STALE_MINUTES = MAX_SESSION_MINUTES + 10;
 // How often a teacher can set a session to take a photo, and the most photos it keeps (plan 51).
 export const PHOTO_INTERVALS = Object.freeze([30, 60, 120, 300, 600]);
 export const MAX_PHOTOS = 3;

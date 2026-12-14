@@ -5,7 +5,6 @@
 export const SESSION_NOTICE_VERSION = "2026-12-11.1";
 export const SESSION_NOTE_MAX = 200;
 export const MAX_SESSION_MINUTES = 180;
-export const STALE_MINUTES = 30;
 export const PHOTO_INTERVALS = Object.freeze([30, 60, 120, 300, 600]);
 export const MAX_PHOTOS = 3;
 

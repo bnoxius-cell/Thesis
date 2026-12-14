@@ -49,8 +49,11 @@ const canReadTeacherPhoto = async (userId, holder) => {
 const canReadClassMood = async (userId, file) => Boolean(file.mood)
     && canReadTeacherPhoto(userId, classMoodModel.findOne({ _id: file.mood, photo: file._id }));
 
+// Not past `photoExpiresAt`, even before the hourly job has deleted the photo.
 const canReadClassSession = async (userId, file) => Boolean(file.session)
-    && canReadTeacherPhoto(userId, classSessionModel.findOne({ _id: file.session, 'samples.photo': file._id }));
+    && canReadTeacherPhoto(userId, classSessionModel.findOne({
+        _id: file.session, 'samples.photo': file._id, photoExpiresAt: { $gt: new Date() },
+    }));
 
 const READERS = {
     library: async (userId, file) => sameId(file.owner, userId),
