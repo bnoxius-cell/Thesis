@@ -139,11 +139,12 @@ export function videoLine(status, device) {
 // recorded it.
 export function sessionRow({ state, startedAt, seconds, totals, video }, here) {
   if (state === "recording") {
-    return { title: "Recording now", meta: `Started ${timeOf(startedAt)} on ${video.device}` };
+    const on = video ? ` on ${video.device}` : "";
+    return { title: "Recording now", meta: `Started ${timeOf(startedAt)}${on}` };
   }
   const { emoji, text } = sessionVerdict(totals);
   let where = "No video";
-  if (video.state === "onDevice") where = here ? "Video on this device" : `Video on ${video.device}`;
+  if (video?.state === "onDevice") where = here ? "Video on this device" : `Video on ${video.device}`;
   return { title: `${dateTimeOf(startedAt)} · ${durationText(seconds)}`, emoji, meta: `${text} · ${where}` };
 }
 
@@ -152,7 +153,7 @@ export const DELETE_VIDEO = { title: "Delete this video?", body: "The report sta
 // The report confirm as { body, note (or null) }. `here` is whether this browser holds the video.
 export function deleteReportText({ video }, here) {
   const lead = "The counts and your note are deleted.";
-  if (video.state !== "onDevice") return { body: `${lead} This can't be undone.`, note: null };
+  if (video?.state !== "onDevice") return { body: `${lead} This can't be undone.`, note: null };
   if (here) return { body: `${lead} The video is deleted too. This can't be undone.`, note: null };
   return {
     body: `${lead} This can't be undone.`,

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import { Button, Card, CardsSkeleton, ConfirmDialog, Field, LoadError } from "@/shared/ui";
@@ -8,18 +8,13 @@ import NotFound from "@/app/NotFound";
 import { deleteSession, updateSession } from "@/shared/api/classes";
 import { useSession, useTeachingClass } from "../useTeaching";
 import SessionTimeline from "./SessionTimeline";
-import SessionVideo from "./SessionVideo";
-import { forgetRecorded } from "./recordedHere";
-import { deleteLocalSession } from "./sessionCleanup";
 import { NOTE_HINT, NOTE_LABEL, SESSION_BANDS } from "./sessionCopy";
 import { sessionSummary } from "./sessionMaths";
 import {
-  DELETE_VIDEO, HONESTY_TEXT, HONESTY_TITLE, STILL_RECORDING, deleteReportText, reportTimes, reportTitle,
+  HONESTY_TEXT, HONESTY_TITLE, STILL_RECORDING, deleteReportText, reportTimes, reportTitle,
   sessionVerdict, summaryLines, tileValues, unreadLine,
 } from "./sessionReportCopy";
 import { SESSION_NOTE_MAX } from "./sessionRules";
-import useSessionVideo from "./useSessionVideo";
-import { deleteVideo, openStore } from "./videoStore";
 import "@/shared/ui/classroom.css";
 import "../teaching.css";
 
@@ -105,73 +100,35 @@ function Overall({ totals }) {
   );
 }
 
-// The numbers, the video and the two deletes of an ended session.
-function Report({ classId, session, onChanged }) {
+// The numbers of an ended session, and deleting it.
+function Report({ classId, session }) {
   const navigate = useNavigate();
-  const videoRef = useRef(null);
-  const local = useSessionVideo(classId, session, onChanged);
-  // "video" | "report" | null: which delete is being confirmed.
-  const [asking, setAsking] = useState(null);
+  const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const here = local?.status === "here";
   const lines = summaryLines(sessionSummary(session.samples), session.startedAt);
-  const reportText = deleteReportText(session, here);
+  const reportText = deleteReportText(session, false);
 
   const close = () => {
-    setAsking(null);
+    setAsking(false);
     setError("");
-  };
-
-  // Both answer an error message, or nothing once done.
-  const removeVideo = async () => {
-    try {
-      await openStore();
-      await deleteVideo(session.id);
-    } catch (storeError) {
-      console.warn("Class session: the video wasn't deleted", storeError);
-      return "The video couldn't be deleted here. Try again.";
-    }
-    const { data, error: failure } = await updateSession(classId, session.id, { videoState: "deleted" });
-    if (failure) return failure;
-    forgetRecorded(session.id);
-    onChanged(data.session);
-    toast.success("Video deleted.");
-    close();
-    return undefined;
-  };
-
-  const removeReport = async () => {
-    const { error: failure } = await deleteSession(classId, session.id);
-    if (failure) return failure;
-    // A video left behind here is swept on the next visit.
-    await deleteLocalSession(session.id)
-      .catch((cleanupError) => console.warn("Class session: this device's video wasn't deleted", cleanupError));
-    toast.success("Report deleted.");
-    navigate(`/teaching/${classId}`, { replace: true });
-    return undefined;
   };
 
   const confirm = async () => {
     setBusy(true);
     setError("");
-    const failure = await (asking === "video" ? removeVideo() : removeReport());
+    const { error: failure } = await deleteSession(classId, session.id);
     setBusy(false);
-    if (failure) setError(failure);
-  };
-
-  const seek = (seconds) => {
-    const video = videoRef.current;
-    if (!video) return;
-    video.currentTime = Math.min(seconds, local.seconds || video.duration);
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    video.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "nearest" });
+    if (failure) return setError(failure);
+    toast.success("Report deleted.");
+    navigate(`/teaching/${classId}`, { replace: true });
+    return undefined;
   };
 
   return (
     <>
       <Overall totals={session.totals} />
-      <SessionTimeline session={session} onPick={here && session.video.state === "onDevice" ? seek : undefined} />
+      <SessionTimeline session={session} />
       <Card as="section" className="classroom-card teach-session-card">
         <h2 className="teach-session-title">What stood out</h2>
         <ul className="teach-session-points">
@@ -182,22 +139,20 @@ function Report({ classId, session, onChanged }) {
         <h2 className="teach-advice__title">{HONESTY_TITLE}</h2>
         <p>{HONESTY_TEXT}</p>
       </div>
-      <SessionVideo session={session} local={local} videoRef={videoRef} onDelete={() => setAsking("video")} />
       <div className="classroom-actions">
-        <Button variant="secondary" onClick={() => setAsking("report")}>Delete report</Button>
+        <Button variant="secondary" onClick={() => setAsking(true)}>Delete report</Button>
       </div>
       <ConfirmDialog
-        open={asking !== null}
+        open={asking}
         sheet
         tone="danger"
-        title={asking === "video" ? DELETE_VIDEO.title : "Delete this report?"}
-        confirmLabel={asking === "video" ? DELETE_VIDEO.confirm : "Delete report"}
+        title="Delete this report?"
+        confirmLabel="Delete report"
         busy={busy}
         onConfirm={confirm}
         onCancel={close}
       >
-        {asking === "video" ? DELETE_VIDEO.body : reportText.body}
-        {asking === "report" && reportText.note && <span className="classroom-meta teach-report__elsewhere">{reportText.note}</span>}
+        {reportText.body}
         {error && <span className="classroom-dialog-error" role="alert"> {error}</span>}
       </ConfirmDialog>
     </>
@@ -212,7 +167,7 @@ export default function SessionReport() {
   const loaded = useSession(classId, sessionId);
   const { update } = loaded;
   const session = loaded.data?.session;
-  // The server's answers to a change leave the samples out. Stable, for useSessionVideo.
+  // The server's answers to a change leave the samples out.
   const changed = useCallback(
     (next) => update((data) => ({ ...data, session: { ...data.session, ...next } })),
     [update],
@@ -236,7 +191,7 @@ export default function SessionReport() {
           <Note classId={classId} session={session} onSaved={changed} />
           {session.state === "recording"
             ? <p className="classroom-text">{STILL_RECORDING}</p>
-            : <Report classId={classId} session={session} onChanged={changed} />}
+            : <Report classId={classId} session={session} />}
         </div>
       )}
     </Page>

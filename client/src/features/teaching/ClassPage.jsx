@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import { Button, Card, CardsSkeleton, ConfirmDialog, LoadError } from "@/shared/ui";
@@ -16,7 +16,8 @@ import { useAuth } from "@/pages/authentication/AuthContext";
 import { wasRecordedHere } from "./session/recordedHere";
 import { deleteLocalSessions } from "./session/sessionCleanup";
 import { NO_SESSIONS, sessionRow } from "./session/sessionReportCopy";
-import { useSessionHousekeeping } from "./session/sessionHousekeeping";
+import { onSessionClosed } from "./session/closeSession";
+import { useOldVideoCleanup } from "./session/sessionHousekeeping";
 import "@/shared/ui/classroom.css";
 import "./teaching.css";
 
@@ -280,7 +281,9 @@ export default function ClassPage() {
   const scans = useScans(classId);
   const moods = useMoods(classId);
   const sessions = useSessions(classId);
-  useSessionHousekeeping(sessions.reload);
+  useOldVideoCleanup();
+  // A session still saving when the teacher left its screen ends after this list was read.
+  useEffect(() => onSessionClosed(sessions.reload), [sessions.reload]);
   // "reading" | "edit" | "delete" | null: only one of the page's dialogs is open at a time.
   const [dialog, setDialog] = useState(null);
   const closeDialog = () => setDialog(null);

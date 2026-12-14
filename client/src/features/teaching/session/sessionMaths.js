@@ -71,24 +71,11 @@ function changeOver(read) {
   return { band, start: inTen(start[band], readableCount(start)), end: inTen(end[band], readableCount(end)) };
 }
 
-// While recording: the last minute against about CHANGE_MINUTES earlier, so a teacher sees a turn as it
-// happens. Keep this many seconds of readings for it.
-export const CHANGE_MINUTES = 5;
-export const CHANGE_KEEP_SECONDS = (CHANGE_MINUTES + 1) * 60;
-const RECENT_SECONDS = 60;
-const RECENT_MIN_SAMPLES = 2;
-
-// `samples` oldest first, ending with the latest reading. { band, direction } or { band: null } as
-// bandChange, or null until both stretches have at least RECENT_MIN_SAMPLES readings with a face read.
-export function recentChange(samples) {
-  const now = samples.at(-1)?.t;
-  if (now === undefined) return null;
-  const read = samples.filter((sample) => readableCount(sample) > 0);
-  const recent = read.filter((sample) => sample.t > now - RECENT_SECONDS);
-  const earlier = read.filter((sample) => sample.t <= now - (CHANGE_MINUTES - 1) * 60
-    && sample.t > now - CHANGE_KEEP_SECONDS);
-  if (recent.length < RECENT_MIN_SAMPLES || earlier.length < RECENT_MIN_SAMPLES) return null;
-  return bandChange(pool(earlier), pool(recent));
+// While the camera is on: the latest photo against the one before, as bandChange; null when there isn't a
+// pair with a face read in both.
+export function photoChange(previous, latest) {
+  if (!previous || !readableCount(previous) || !readableCount(latest)) return null;
+  return bandChange(previous, latest);
 }
 
 // { percent, t }: `t` is null when the only smiles were in readings with very few faces.

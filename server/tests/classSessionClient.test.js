@@ -1,25 +1,23 @@
-// The client side of a class session that needs no browser (plan 47, batch E1): the limits it shares with
-// the server, the smile rule, one sample, the device label, the report's numbers, and the video store's
-// behaviour where there is no database.
+// The client side of a class session that needs no browser (plans 47 and 51): the limits it shares with
+// the server, the smile rule, one photo, the report's numbers, and the flow's and report's words.
 import { describe, expect, it, vi } from 'vitest';
 import { SMILE_MIN, isSmiling, tallySession } from '@/features/teaching/engine/moodBands';
-import { deviceLabel, isSafari } from '@/features/teaching/session/deviceLabel';
 import * as rules from '@/features/teaching/session/sessionRules';
 import {
-    CHANGE_MINUTES, bucketSeconds, pooledCounts, recentChange, sessionSummary, timeline,
+    bucketSeconds, photoChange, pooledCounts, sessionSummary, timeline,
 } from '@/features/teaching/session/sessionMaths';
 import {
-    SESSION_FAILURES, agoLine, changeLine, clockText, inViewLine, liveCounts, liveVerdict, roomLine,
+    SESSION_FAILURES, agoLine, changeLine, clockText, inViewLine, liveCounts, liveVerdict, photoStatus,
+    photosLine, saveFailedLine,
 } from '@/features/teaching/session/sessionCopy';
 import { READING_OPTIONS, lastReadingLine } from '@/features/teaching/copy';
-import { takeSample } from '@/features/teaching/session/takeSample';
+import { takePhoto } from '@/features/teaching/session/takePhoto';
 import * as report from '@/features/teaching/session/sessionReportCopy';
-import * as videoStore from '@/features/teaching/session/videoStore';
 import { ENGINE_VERSION_PATTERN } from '../utils/classMood.js';
 import * as server from '../utils/classSession.js';
 
 const SHARED = [
-    'SESSION_NOTICE_VERSION', 'SESSION_NOTE_MAX', 'MAX_SESSION_MINUTES', 'STALE_MINUTES',
+    'SESSION_NOTICE_VERSION', 'SESSION_NOTE_MAX', 'MAX_SESSION_MINUTES', 'STALE_MINUTES', 'MAX_PHOTOS',
 ];
 
 describe('session rules', () => {
@@ -27,25 +25,15 @@ describe('session rules', () => {
         expect(rules[name]).toBe(server[name]);
     });
 
+    it('offers the intervals the server accepts, five minutes first', () => {
+        expect(rules.PHOTO_INTERVALS).toEqual(server.PHOTO_INTERVALS);
+        expect(rules.PHOTO_INTERVALS).toContain(rules.DEFAULT_INTERVAL);
+        expect(rules.DEFAULT_INTERVAL).toBe(300);
+        expect(rules.PHOTO_INTERVALS.map(rules.intervalLabel)).toEqual(['30 s', '1 min', '2 min', '5 min', '10 min']);
+    });
+
     it('sends an engine version the server accepts', () => {
         expect(rules.SESSION_ENGINE_VERSION).toMatch(ENGINE_VERSION_PATTERN);
-    });
-
-    it('picks the best format the browser can record', () => {
-        expect(rules.pickMimeType(() => true)).toBe('video/webm;codecs=vp8');
-        expect(rules.pickMimeType((type) => type !== 'video/webm;codecs=vp8')).toBe('video/webm;codecs=vp9');
-        // Safari: MP4 only.
-        expect(rules.pickMimeType((type) => type.startsWith('video/mp4'))).toBe('video/mp4;codecs=avc1');
-        expect(rules.pickMimeType((type) => type === 'video/mp4')).toBe('video/mp4');
-        expect(rules.pickMimeType(() => false)).toBeNull();
-    });
-
-    it('counts the minutes of video that fit', () => {
-        expect(rules.bytesPerMinute()).toBe(5_625_000);
-        expect(rules.minutesOfRoom(5_625_000 * 30)).toBe(30);
-        expect(rules.minutesOfRoom(5_625_000 * 30 - 1)).toBe(29);
-        expect(rules.minutesOfRoom(0)).toBe(0);
-        expect(rules.minutesOfRoom(null)).toBeNull();
     });
 });
 
@@ -74,7 +62,7 @@ describe('smiles', () => {
     });
 });
 
-describe('takeSample', () => {
+describe('takePhoto', () => {
     const fakeEngine = (readings, overrides = {}) => {
         const frames = [];
         const never = () => {
@@ -88,6 +76,7 @@ describe('takeSample', () => {
             },
             findClassFaces: async () => readings.map((_, i) => ({ box: i })),
             readClassFaces: async () => readings,
+            buildMoodImage: vi.fn(async (frame) => `jpeg of ${frame.width} wide`),
             clearPhoto: (frame) => {
                 if (frame) frame.width = frame.height = 0;
             },
@@ -98,17 +87,21 @@ describe('takeSample', () => {
         };
     };
 
-    it('answers the counts and clears the frame', async () => {
+    it('answers the counts and the picture, and clears the frame', async () => {
         const engine = fakeEngine([reading({ smiling: true }), reading({ tension: 30 }), reading({ yaw: 80 })]);
-        const sample = await takeSample({ video: {}, t: 45, engine });
-        expect(sample).toEqual({ t: 45, relaxed: 1, neutral: 1, tense: 0, unsure: 1, smiling: 1 });
-        expect(server.sampleFrom(sample)).toEqual({ sample });
+        const photo = await takePhoto({ video: {}, t: 45, engine });
+        expect(photo).toEqual({
+            counts: { t: 45, relaxed: 1, neutral: 1, tense: 0, unsure: 1, smiling: 1 }, image: 'jpeg of 1920 wide',
+        });
+        expect(server.sampleFrom(photo.counts)).toEqual({ sample: photo.counts });
         expect(engine.frames).toEqual([{ width: 0, height: 0 }]);
     });
 
-    it('answers zeros when no face is in view', async () => {
-        const sample = await takeSample({ video: {}, t: 0, engine: fakeEngine([]) });
-        expect(sample).toEqual({ t: 0, relaxed: 0, neutral: 0, tense: 0, unsure: 0, smiling: 0 });
+    it.each([[[]], [[reading({ yaw: 80 })]]])('makes no picture when no face can be read', async (readings) => {
+        const engine = fakeEngine(readings);
+        const photo = await takePhoto({ video: {}, t: 0, engine });
+        expect(photo.image).toBeNull();
+        expect(engine.buildMoodImage).not.toHaveBeenCalled();
     });
 
     it('answers null when aborted, and clears the frame', async () => {
@@ -119,7 +112,7 @@ describe('takeSample', () => {
                 return [];
             },
         });
-        expect(await takeSample({ video: {}, t: 0, engine, signal: controller.signal })).toBeNull();
+        expect(await takePhoto({ video: {}, t: 0, engine, signal: controller.signal })).toBeNull();
         expect(engine.frames).toEqual([{ width: 0, height: 0 }]);
     });
 
@@ -130,32 +123,12 @@ describe('takeSample', () => {
                 throw new Error('boom');
             },
         });
-        await expect(takeSample({ video: {}, t: 0, engine })).rejects.toThrow('boom');
+        await expect(takePhoto({ video: {}, t: 0, engine })).rejects.toThrow('boom');
         expect(engine.frames).toEqual([{ width: 0, height: 0 }]);
         spies.forEach((spy) => {
             expect(spy).not.toHaveBeenCalled();
             spy.mockRestore();
         });
-    });
-});
-
-const AGENTS = [
-    ['Chrome on Windows', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'],
-    ['Edge on Windows', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0'],
-    ['Firefox on Linux', 'Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0'],
-    ['Safari on Mac', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Safari/605.1.15'],
-    ['Safari on iPhone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1'],
-    ['Chrome on iPad', 'Mozilla/5.0 (iPad; CPU OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1'],
-    ['Chrome on Android', 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'],
-    ['Chrome on ChromeOS', 'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'],
-    ['Browser on Android', 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/27.0 Chrome/125.0.0.0 Mobile Safari/537.36'],
-    ['Browser on a device', ''],
-];
-
-describe('device label', () => {
-    it.each(AGENTS)('is %s', (label, userAgent) => {
-        expect(deviceLabel(userAgent)).toBe(label);
-        expect(isSafari(userAgent)).toBe(label.startsWith('Safari'));
     });
 });
 
@@ -267,31 +240,6 @@ describe('session summary', () => {
     });
 });
 
-// Node has no IndexedDB, like some private windows.
-describe('video store with no database', () => {
-    it('refuses to start a recording', async () => {
-        await expect(videoStore.openStore()).rejects.toThrow(videoStore.VideoStoreError);
-        await expect(videoStore.beginRecording({ sessionId: 'a' })).rejects.toThrow(videoStore.VideoStoreError);
-    });
-
-    it('reads empty and writes nothing', async () => {
-        expect(await videoStore.getVideo('a')).toBeNull();
-        expect(await videoStore.listRecordings('u')).toEqual([]);
-        expect(await videoStore.pendingFor('a')).toEqual([]);
-        await videoStore.addChunk('a', 0, new Blob(['x']));
-        await videoStore.endRecording('a', { seconds: 1 });
-        await videoStore.addPending('a', [sample(0)]);
-        await videoStore.dropPending('a', 0);
-        await videoStore.dropPending('a', null);
-        await videoStore.deleteVideo('a');
-    });
-
-    it('says it does not know how much room there is', async () => {
-        expect(await videoStore.storageRoom()).toEqual({ free: null, persisted: false });
-        expect(await videoStore.askPersist()).toBe(false);
-    });
-});
-
 // Batch C1: the chooser's third option, the class card line, and the live panel's words and maths.
 describe('reading chooser', () => {
     it('offers a class session, closed for a while after a class scan', () => {
@@ -312,15 +260,13 @@ describe('reading chooser', () => {
     });
 });
 
-describe('recording words', () => {
-    it('says how much video fits', () => {
-        expect(roomLine(null)).toBe('About 340 MB an hour. Use your own device.');
-        expect(roomLine(45)).toBe('About 340 MB an hour. Room for about 45 minutes here. Use your own device.');
-        expect(roomLine(119)).toBe('About 340 MB an hour. Room for about 1 hour here. Use your own device.');
-        expect(roomLine(400)).toBe('About 340 MB an hour. Room for about 6 hours here. Use your own device.');
+describe('session words', () => {
+    it('says when photos are taken', () => {
+        expect(photosLine(30)).toContain('then one every 30 s, up to 3.');
+        expect(photosLine(300)).toContain('then one every 5 min, up to 3.');
     });
 
-    it('shows recorded time like a clock', () => {
+    it('shows time like a clock', () => {
         expect(clockText(0)).toBe('0:00');
         expect(clockText(768.9)).toBe('12:48');
         expect(clockText(3725)).toBe('1:02:05');
@@ -330,8 +276,29 @@ describe('recording words', () => {
         Object.entries(SESSION_FAILURES).forEach(([kind, [title, body, button]]) => {
             expect(title, kind).toBeTruthy();
             expect(button, kind).toBeTruthy();
-            if (!['gap', 'already'].includes(kind)) expect(body, kind).toBeTruthy();
+            if (kind !== 'gap') expect(body, kind).toBeTruthy();
         });
+    });
+
+    it('says what is not saved yet', () => {
+        expect(saveFailedLine(0)).toContain("so the session isn't saved yet.");
+        expect(saveFailedLine(1)).toContain("so 1 photo isn't saved yet.");
+        expect(saveFailedLine(2)).toContain("so 2 photos aren't saved yet.");
+    });
+
+    const kept = (n) => Array.from({ length: n }, () => ({ status: 'kept' }));
+    const status = (changes) => photoStatus({ photos: [], taking: false, notRead: null, nextT: 300, seconds: 12, ...changes });
+
+    it.each([
+        [{ taking: true }, 'Taking photo 1…', null],
+        [{ photos: [{ status: 'sending' }] }, 'Taking photo 1…', null],
+        [{ photos: kept(1) }, 'Photo 1 of 3 kept.', 'Next in 4:48.'],
+        [{ photos: kept(3) }, 'All 3 photos kept. The camera stays on until you stop it.', null],
+        [{ notRead: 0 }, "No face could be read in that photo, so it wasn't kept.", 'Next try in 4:48.'],
+        [{}, 'No photo yet.', 'Next try in 4:48.'],
+        [{ photos: [...kept(1), { status: 'failed' }], taking: true }, "Photo 2 couldn't be saved yet. Trying again.", null],
+    ])('tells the teacher where the photos are (%o)', (changes, text, next) => {
+        expect(status(changes)).toEqual({ text, next });
     });
 });
 
@@ -361,34 +328,30 @@ describe('live mood panel', () => {
         expect(agoLine(150)).toBe('Read 2 minutes ago');
     });
 
-    // Readings every 15 s from t = 0 to 360: the 4 minutes before the last minute, then the last minute.
-    const readings = (early, late) => Array.from({ length: 25 }, (_, i) => sample(i * 15, ...(i * 15 > 300 ? late : early)));
-
-    it('compares the last minute with about five minutes earlier', () => {
-        expect(CHANGE_MINUTES).toBe(5);
-        expect(recentChange(readings([8, 0, 2], [5, 0, 5]))).toEqual({ band: 'tense', direction: 'more' });
-        expect(recentChange(readings([5, 0, 5], [8, 0, 2]))).toEqual({ band: 'tense', direction: 'less' });
-        expect(recentChange(readings([8, 2, 0], [5, 5, 0]))).toEqual({ band: 'relaxed', direction: 'less' });
-        expect(recentChange(readings([8, 0, 2], [7, 0, 3]))).toEqual({ band: null });
+    it('compares a photo with the one before', () => {
+        const counts = (relaxed, neutral, tense) => sample(0, relaxed, neutral, tense);
+        expect(photoChange(counts(8, 0, 2), counts(5, 0, 5))).toEqual({ band: 'tense', direction: 'more' });
+        expect(photoChange(counts(5, 0, 5), counts(8, 0, 2))).toEqual({ band: 'tense', direction: 'less' });
+        expect(photoChange(counts(8, 2, 0), counts(5, 5, 0))).toEqual({ band: 'relaxed', direction: 'less' });
     });
 
     it('counts a 15 point move and not less', () => {
-        expect(recentChange(readings([17, 0, 3], [14, 0, 6]))).toEqual({ band: 'tense', direction: 'more' });
-        expect(recentChange(readings([17, 0, 3], [15, 0, 5]))).toEqual({ band: null });
+        const counts = (relaxed, tense) => sample(0, relaxed, 0, tense);
+        expect(photoChange(counts(17, 3), counts(14, 6))).toEqual({ band: 'tense', direction: 'more' });
+        expect(photoChange(counts(17, 3), counts(15, 5))).toEqual({ band: null });
     });
 
-    it('waits until both stretches have enough readings with a face read', () => {
-        expect(recentChange([])).toBeNull();
-        expect(recentChange(readings([8, 0, 2], [5, 0, 5]).slice(-10))).toBeNull();
-        const unread = readings([0, 0, 0, 3], [5, 0, 5]);
-        expect(recentChange(unread)).toBeNull();
+    it('has nothing to compare without a photo before with a face read', () => {
+        expect(photoChange(undefined, sample(0, 1))).toBeNull();
+        expect(photoChange(sample(0, 0, 0, 0, 3), sample(0, 1))).toBeNull();
+        expect(photoChange(sample(0, 1), sample(0))).toBeNull();
     });
 
     it('writes the comparison as a line', () => {
-        expect(changeLine(null, 5)).toBeNull();
-        expect(changeLine({ band: null }, 5)).toBe('About the same as 5 minutes ago.');
-        expect(changeLine({ band: 'tense', direction: 'more' }, 5)).toBe('More faces looked tense than 5 minutes ago.');
-        expect(changeLine({ band: 'relaxed', direction: 'less' }, 5)).toBe('Fewer faces looked relaxed than 5 minutes ago.');
+        expect(changeLine(null)).toBeNull();
+        expect(changeLine({ band: null })).toBe('About the same as the photo before.');
+        expect(changeLine({ band: 'tense', direction: 'more' })).toBe('More faces looked tense than in the photo before.');
+        expect(changeLine({ band: 'relaxed', direction: 'less' })).toBe('Fewer faces looked relaxed than in the photo before.');
     });
 });
 
@@ -451,6 +414,13 @@ describe('report words', () => {
         expect(report.sessionRow({ ...onDevice, state: 'recording' }, false)).toEqual({
             title: 'Recording now', meta: 'Started 10:05 AM on Safari on iPhone',
         });
+    });
+
+    it('gives a session without a video a row and a delete text', () => {
+        const photos = ended(undefined);
+        expect(report.sessionRow(photos, false).meta).toBe('Mostly relaxed · No video');
+        expect(report.sessionRow({ ...photos, state: 'recording' }, false).meta).toBe('Started 10:05 AM');
+        expect(report.deleteReportText(photos, false).note).toBeNull();
     });
 
     it('says what deleting a report does to the video', () => {

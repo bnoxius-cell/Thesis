@@ -50,29 +50,35 @@ export const fetchMood = (classId, moodId) => get(moodPath(classId, moodId));
 export const fetchMoodPhotoLink = (classId, moodId) => post(`${moodPath(classId, moodId)}/photo-link`);
 export const deleteMood = (classId, moodId) => del(moodPath(classId, moodId));
 
-// Class sessions (plan 47). A session is { id, classId, startedAt, endedAt, state ("recording" | "ended"),
-// endReason ("stopped" | "stale" | "limit" | null), seconds, note, sampleCount, totals: { relaxed, neutral,
-// tense, unsure, smiling }, video: { state ("onDevice" | "none" | "deleted" | "missing"), device } }. A sample
-// is { t, relaxed, neutral, tense, unsure, smiling } with `t` in whole seconds of recorded time. The video
-// itself never goes through these.
+// Class sessions (plans 47 and 51). A session is { id, classId, startedAt, endedAt, state ("recording" |
+// "ended"), endReason ("stopped" | "stale" | "limit" | null), seconds, note, sampleCount, totals: { relaxed,
+// neutral, tense, unsure, smiling }, intervalSeconds (null for an old video session), photoCount (photos
+// still kept), photosKeptUntil }. A sample is { t, relaxed, neutral, tense, unsure, smiling, photoId,
+// photoDeleted } with `t` in whole seconds since the camera opened.
 const sessionPath = (classId, sessionId) => `${classPath(classId)}/sessions/${encodeURIComponent(sessionId)}`;
-// { noticeConfirmed: true, noticeVersion, engineVersion, device, withVideo, note? }: records the teacher's
-// "my class knows". 201 { session }; 409 `mode_gap` after a recent scan, 409 `already_recording`.
+const sessionPhotoPath = (classId, sessionId, photoId) =>
+  `${sessionPath(classId, sessionId)}/photos/${encodeURIComponent(photoId)}`;
+// { noticeConfirmed: true, noticeVersion, engineVersion, intervalSeconds, note? }: records the teacher's
+// "my class knows" and ends a session they left running. 201 { session }; 409 `mode_gap` after a recent scan.
 export const startSession = (classId, body) => post(`${classPath(classId)}/sessions`, body);
-// Up to MAX_BATCH samples, oldest first. { lastT }, the last `t` the server has; a batch sent again answers
-// 200 too. 409 `retry` (send it again) or `session_ended`.
-export const sendSamples = (classId, sessionId, samples) => post(`${sessionPath(classId, sessionId)}/samples`, { samples });
-// { session }, also when it had already ended; { deleted: true } when it had no samples.
+// multipart: photo (the plain JPEG) and sample (the JSON of { t, relaxed, neutral, tense, unsure, smiling }).
+// { lastT, photoCount (slots used), photoSaved, message? }; a photo sent again answers 200 too. 409 `retry`
+// (send it again), `photos_full` or `session_ended`.
+export const sendSessionPhoto = (classId, sessionId, form) => post(`${sessionPath(classId, sessionId)}/photos`, form);
+// { link: { url, expiresAt } }, good for about a minute and logged.
+export const fetchSessionPhotoLink = (classId, sessionId, photoId) =>
+  post(`${sessionPhotoPath(classId, sessionId, photoId)}/link`);
+// The photo goes, its counts stay. { session } with its samples.
+export const deleteSessionPhoto = (classId, sessionId, photoId) => del(sessionPhotoPath(classId, sessionId, photoId));
+// { session }, also when it had already ended; { deleted: true } when it had no photos.
 export const finishSession = (classId, sessionId, changes = {}) => post(`${sessionPath(classId, sessionId)}/finish`, changes);
 // { sessions }, newest first, without samples.
 export const fetchSessions = (classId) => get(`${classPath(classId)}/sessions`);
 // { session } with its samples.
 export const fetchSession = (classId, sessionId) => get(sessionPath(classId, sessionId));
-// { note?, videoState?: "deleted" | "missing" }. { session } without samples.
+// { note }. { session } without samples.
 export const updateSession = (classId, sessionId, changes) => patch(sessionPath(classId, sessionId), changes);
 export const deleteSession = (classId, sessionId) => del(sessionPath(classId, sessionId));
-// { ids } of every session this teacher has, in any class.
-export const fetchSessionIds = () => get("/api/classes/teaching/session-ids");
 
 // Face check reports students sent this teacher: { reports: [{ id, studentName, sentAt, expiresAt, viewedAt }] },
 // newest first. No numbers in the list.

@@ -8,7 +8,7 @@ import { lastReadingLine } from "./copy";
 import ClassDialog from "./ClassDialog";
 import ReceivedReports from "./ReceivedReports";
 import { useClasses } from "./useTeaching";
-import { useSessionHousekeeping } from "./session/sessionHousekeeping";
+import { useOldVideoCleanup } from "./session/sessionHousekeeping";
 import "@/shared/ui/classroom.css";
 import "./teaching.css";
 
@@ -28,7 +28,7 @@ function ClassCard({ row }) {
 export default function TeachingPage() {
   const navigate = useNavigate();
   const { status, data, error, reload } = useClasses();
-  useSessionHousekeeping();
+  useOldVideoCleanup();
   const [creating, setCreating] = useState(false);
   const classes = data?.classes;
 
