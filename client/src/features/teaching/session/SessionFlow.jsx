@@ -1,15 +1,14 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button, Card, ConfirmDialog, Field, FocusHeading, Segment } from "@/shared/ui";
-import { readableCount } from "../engine/moodBands";
 import ForClass from "../ForClass";
-import { MoodBar } from "../MoodTotals";
 import useLeaveClass from "../useLeaveClass";
+import PhotoCounts from "./PhotoCounts";
 import {
   FIRST_PHOTO, INTERVAL_LABEL, KEEP_ON_SCREEN, LIVE_DISCLAIMER, LIVE_EYEBROW, NOTE_HINT, NOTE_LABEL,
   NOTE_PLACEHOLDER, PAUSED_LINE, PREVIEW_LABEL, SAVING_LINE, SESSION_FAILURES, SESSION_NOTICE_POINTS,
   START_LABEL, STARTING_LINE, STOP_CONFIRM, STOP_LABEL, agoLine, changeLine, clockText, failureHeading,
-  inViewLine, liveCounts, liveVerdict, photoStatus, photosLine,
+  inViewLine, photoStatus, photosLine,
 } from "./sessionCopy";
 import { photoChange } from "./sessionMaths";
 import { DEFAULT_INTERVAL, PHOTO_INTERVALS, SESSION_NOTE_MAX, intervalLabel } from "./sessionRules";
@@ -84,7 +83,6 @@ function LivePanel({ paused, photos, seconds }) {
     );
   }
   const { counts } = latest;
-  const verdict = liveVerdict(counts);
   const change = changeLine(photoChange(photos.at(-2)?.counts, counts));
   return (
     <Card className="classroom-card teach-session-card teach-live">
@@ -92,15 +90,7 @@ function LivePanel({ paused, photos, seconds }) {
         <p className="teach-verdict__eyebrow">{LIVE_EYEBROW}</p>
         <p className="classroom-meta">{agoLine(Math.max(0, (seconds ?? 0) - latest.t))}</p>
       </div>
-      <p className="teach-live__verdict" aria-live="polite">
-        <span aria-hidden="true">{verdict.emoji}</span> {verdict.text}
-      </p>
-      {readableCount(counts) > 0 && <MoodBar counts={{ ...counts, unsure: 0 }} />}
-      <ul className="teach-live__counts">
-        {liveCounts(counts).map(({ key, emoji, text }) => (
-          <li key={key}><span aria-hidden="true">{emoji}</span> {text}</li>
-        ))}
-      </ul>
+      <PhotoCounts counts={counts} live />
       <p className="classroom-text">{inViewLine(counts)}{change && ` ${change}`}</p>
       <p className="classroom-meta">{LIVE_DISCLAIMER} {KEEP_ON_SCREEN}</p>
     </Card>

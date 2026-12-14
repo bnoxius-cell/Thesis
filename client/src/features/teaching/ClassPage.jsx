@@ -12,9 +12,6 @@ import { MOOD_LIST_DISCLAIMER, scanMeta } from "./copy";
 import { MoodSummary } from "./MoodTotals";
 import ReadingChooser from "./ReadingChooser";
 import { useMembers, useMoods, useScans, useSessions, useTeachingClass } from "./useTeaching";
-import { useAuth } from "@/pages/authentication/AuthContext";
-import { wasRecordedHere } from "./session/recordedHere";
-import { deleteLocalSessions } from "./session/sessionCleanup";
 import { NO_SESSIONS, sessionRow } from "./session/sessionReportCopy";
 import { onSessionClosed } from "./session/closeSession";
 import { useOldVideoCleanup } from "./session/sessionHousekeeping";
@@ -35,7 +32,7 @@ function SessionsCard({ classId, sessions }) {
       {rows?.length > 0 && (
         <ul className="classroom-list">
           {rows.map((session) => {
-            const { title, emoji, meta } = sessionRow(session, wasRecordedHere(session.id));
+            const { title, emoji, meta } = sessionRow(session);
             return (
               <li key={session.id} className="classroom-item">
                 <div className="classroom-item__main">
@@ -235,7 +232,6 @@ function MembersCard({ classId, members, onRemoved }) {
 // Everything in the class goes with it, so the confirm lists it (Figma 45-TC-7 488:851).
 function DeleteClassConfirm({ row, onClose }) {
   const navigate = useNavigate();
-  const { userData } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -245,9 +241,6 @@ function DeleteClassConfirm({ row, onClose }) {
     const { error: failure } = await deleteClass(row.id);
     setBusy(false);
     if (failure) return setError(failure);
-    // A video left behind here is swept on the next visit.
-    deleteLocalSessions(userData?._id, (recording) => recording.classId === row.id)
-      .catch((cleanupError) => console.warn("Class sessions: this device's videos weren't deleted", cleanupError));
     toast.success("Class deleted.");
     navigate("/teaching", { replace: true });
   };
@@ -264,8 +257,7 @@ function DeleteClassConfirm({ row, onClose }) {
       onCancel={onClose}
     >
       Its join code, every class scan with its photos and results, every class mood reading with its photo, and every class
-      session report are deleted. Videos on this device are deleted too.
-      Students are taken out of the class, and face check reports they sent you are deleted unless they're in
+      session report with its photos are deleted. Students are taken out of the class, and face check reports they sent you are deleted unless they're in
       another of your classes. This can't be undone.
       {error && <span className="classroom-dialog-error" role="alert"> {error}</span>}
     </ConfirmDialog>

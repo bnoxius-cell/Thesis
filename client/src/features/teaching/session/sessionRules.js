@@ -7,6 +7,8 @@ export const SESSION_NOTE_MAX = 200;
 export const MAX_SESSION_MINUTES = 180;
 export const PHOTO_INTERVALS = Object.freeze([30, 60, 120, 300, 600]);
 export const MAX_PHOTOS = 3;
+// server/utils/classScan.js
+export const PHOTO_DAYS = 30;
 
 export const DEFAULT_INTERVAL = 300;
 export const SESSION_ENGINE_VERSION = "face-api-1.7.15-session-2";

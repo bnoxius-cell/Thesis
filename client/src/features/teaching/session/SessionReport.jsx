@@ -7,12 +7,12 @@ import Page from "@/app/shell/Page";
 import NotFound from "@/app/NotFound";
 import { deleteSession, updateSession } from "@/shared/api/classes";
 import { useSession, useTeachingClass } from "../useTeaching";
-import SessionTimeline from "./SessionTimeline";
+import SessionPhotos from "./SessionPhotos";
 import { NOTE_HINT, NOTE_LABEL, SESSION_BANDS } from "./sessionCopy";
-import { sessionSummary } from "./sessionMaths";
+import { photoSummary } from "./sessionMaths";
 import {
-  HONESTY_TEXT, HONESTY_TITLE, STILL_RECORDING, deleteReportText, reportTimes, reportTitle,
-  sessionVerdict, summaryLines, tileValues, unreadLine,
+  HONESTY_TITLE, OLD_SESSION_LINE, STILL_RUNNING, deleteReportText, honestyText, isOldSession, reportTimes,
+  reportTitle, sessionVerdict, summaryLines, tileValues, unreadLine,
 } from "./sessionReportCopy";
 import { SESSION_NOTE_MAX } from "./sessionRules";
 import "@/shared/ui/classroom.css";
@@ -100,14 +100,15 @@ function Overall({ totals }) {
   );
 }
 
-// The numbers of an ended session, and deleting it.
-function Report({ classId, session }) {
+// The numbers of an ended session, its photos, and deleting it.
+function Report({ classId, session, onChanged, onReload }) {
   const navigate = useNavigate();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const lines = summaryLines(sessionSummary(session.samples), session.startedAt);
-  const reportText = deleteReportText(session, false);
+  // A session from before photos only shows its totals.
+  const old = isOldSession(session);
+  const lines = old ? [] : summaryLines(photoSummary(session.samples, session.intervalSeconds), session.startedAt);
 
   const close = () => {
     setAsking(false);
@@ -128,16 +129,20 @@ function Report({ classId, session }) {
   return (
     <>
       <Overall totals={session.totals} />
-      <SessionTimeline session={session} />
-      <Card as="section" className="classroom-card teach-session-card">
-        <h2 className="teach-session-title">What stood out</h2>
-        <ul className="teach-session-points">
-          {lines.map((line) => <li key={line}>{line}</li>)}
-        </ul>
-      </Card>
+      {old ? <p className="classroom-text">{OLD_SESSION_LINE}</p> : (
+        <>
+          <SessionPhotos classId={classId} session={session} onChanged={onChanged} onReload={onReload} />
+          <Card as="section" className="classroom-card teach-session-card">
+            <h2 className="teach-session-title">What stood out</h2>
+            <ul className="teach-session-points">
+              {lines.map((line) => <li key={line}>{line}</li>)}
+            </ul>
+          </Card>
+        </>
+      )}
       <div className="teach-advice teach-report__honesty">
         <h2 className="teach-advice__title">{HONESTY_TITLE}</h2>
-        <p>{HONESTY_TEXT}</p>
+        <p>{honestyText(session)}</p>
       </div>
       <div className="classroom-actions">
         <Button variant="secondary" onClick={() => setAsking(true)}>Delete report</Button>
@@ -152,7 +157,7 @@ function Report({ classId, session }) {
         onConfirm={confirm}
         onCancel={close}
       >
-        {reportText.body}
+        {deleteReportText(session)}
         {error && <span className="classroom-dialog-error" role="alert"> {error}</span>}
       </ConfirmDialog>
     </>
@@ -160,14 +165,15 @@ function Report({ classId, session }) {
 }
 
 // /teaching/:classId/sessions/:sessionId (Figma 47-SE-6 491:820, phone 491:1053; delete confirms 47-SE-7
-// 491:920, phone 491:1154). The date and times sit in the body: the phone header shows no subtitle.
+// 491:920, phone 491:1154), with plan 51's photo rows in place of the video and charts. The date and times
+// sit in the body: the phone header shows no subtitle.
 export default function SessionReport() {
   const { classId, sessionId } = useParams();
   const { found: row } = useTeachingClass(classId);
   const loaded = useSession(classId, sessionId);
   const { update } = loaded;
   const session = loaded.data?.session;
-  // The server's answers to a change leave the samples out.
+  // A change's answer is merged in: a note edit leaves the samples out, a photo delete sends them.
   const changed = useCallback(
     (next) => update((data) => ({ ...data, session: { ...data.session, ...next } })),
     [update],
@@ -190,8 +196,8 @@ export default function SessionReport() {
           </div>
           <Note classId={classId} session={session} onSaved={changed} />
           {session.state === "recording"
-            ? <p className="classroom-text">{STILL_RECORDING}</p>
-            : <Report classId={classId} session={session} />}
+            ? <p className="classroom-text">{STILL_RUNNING}</p>
+            : <Report classId={classId} session={session} onChanged={changed} onReload={loaded.reload} />}
         </div>
       )}
     </Page>

@@ -5,8 +5,9 @@ import { absoluteFileUrl } from "@/shared/lib/fileLinks";
 
 // "View photo": asks for a short-lived link on click (each one is logged), reads the picture at once and shows
 // it in a dialog. The link itself is never kept, and the picture is dropped when the dialog closes.
-// `fetchLink` asks for the link; `onGone` runs when the server says there's no photo any more.
-export default function PhotoButton({ fetchLink, title, subtitle, alt, onGone }) {
+// `fetchLink` asks for the link; `onGone` runs when the server says there's no photo any more. `label` names
+// the button for screen readers on a page with several.
+export default function PhotoButton({ fetchLink, title, subtitle, alt, label, onGone }) {
   const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState(null); // an object URL
 
@@ -34,7 +35,7 @@ export default function PhotoButton({ fetchLink, title, subtitle, alt, onGone })
 
   return (
     <>
-      <Button variant="secondary" busy={busy} onClick={open}>View photo</Button>
+      <Button variant="secondary" busy={busy} onClick={open} aria-label={label}>View photo</Button>
       {photo && (
         <Modal sheet title={title} subtitle={subtitle} className="teach-photo" onClose={() => setPhoto(null)}>
           <img className="teach-photo__img" src={photo} alt={alt} />
