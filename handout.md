@@ -3,9 +3,14 @@
 Read this, then `roadmap.md` (ordered open work) and `next-prompt.md` (only if it exists). Subagents skip all three unless told. Rewrite this file, don't append; 60 lines at most. History: `.claude/docs/archive/` (2026-11-13, 2026-11-14, 2026-12-13).
 
 ## State (2026-12-13, end of day)
-- `production` = 6577c89 (owner pushed 2026-12-14): chats and sharing Release 1, on top of the 2026-12-13 PDF work. Deploys not confirmed.
+- `production` = 067a13b (2026-12-14): class session photos; before it, chats and sharing Release 1, on top of the 2026-12-13 PDF work. Deploys not confirmed.
 - Not confirmed: the Render and Vercel deploys, a browser look at the style fix, real Gemini on a large upload (owner's 4 files, 230 pages showed "Making it"), a real phone.
 - Re-defense is January 2027.
+
+## Class session photos (plan 51, 2026-12-14)
+- On `production` (067a13b, owner said ship 2026-12-14). No video: up to 3 photos at the teacher's interval (default 5 min), stored on the server 30 days; only faculty re-accept (`LEGAL_VERSION` unchanged on purpose).
+- Tester passed with a fake camera. Owner should try a real phone's rear camera.
+- Left: an expired photo shows View until the hourly job (answers 410); class scan and mood photos have the same before-the-job gap; "Stop camera" has no confirm.
 
 ## Chats and sharing (plan 49, owner 2026-12-13 "do it all")
 - Release 1 (A1 to C2) is on `production`: Chats rename, + picker, `#` search, exam and event cards, counts, Shared tab, legal 2026-12-14, What's new note 2026-12-14.
