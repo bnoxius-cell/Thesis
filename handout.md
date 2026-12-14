@@ -2,9 +2,9 @@
 
 Read this, then `roadmap.md` (ordered open work) and `next-prompt.md` (only if it exists). Subagents skip all three unless told. Rewrite this file, don't append; 60 lines at most. History: `.claude/docs/archive/` (2026-11-13, 2026-11-14, 2026-12-13).
 
-## State (2026-12-13, end of day)
-- `production` = 067a13b (2026-12-14): class session photos; before it, chats and sharing Release 1, on top of the 2026-12-13 PDF work. Deploys not confirmed.
-- Not confirmed: the Render and Vercel deploys, a browser look at the style fix, real Gemini on a large upload (owner's 4 files, 230 pages showed "Making it"), a real phone.
+## State (2026-12-14)
+- `production` = 067a13b: class session photos; before it, chats and sharing Release 1, on top of the 2026-12-13 PDF work. Vercel deploy succeeded, API health 200.
+- Not confirmed: that Render is on the new code, a browser look at the style fix, real Gemini on a large upload (owner's 4 files, 230 pages showed "Making it"), a real phone.
 - Re-defense is January 2027.
 
 ## Class session photos (plan 51, 2026-12-14)
