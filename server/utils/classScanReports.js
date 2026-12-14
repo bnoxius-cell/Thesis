@@ -14,8 +14,9 @@ import { serverError } from './httpErrors.js';
 
 const emptyCounts = () => Object.fromEntries(SCAN_BANDS.map((band) => [band, 0]));
 
-// Until when the photo is kept, or null once it's gone (or was never stored).
 export const PHOTO_EXPIRED = `This photo was deleted after ${PHOTO_DAYS} days.`;
+
+// Until when the photo is kept, or null once it's gone (or was never stored).
 export const photoKeptUntil = (scan) => (scan.photo ? scan.photoExpiresAt : null);
 
 const scanSummary = (scan, counts) => ({
