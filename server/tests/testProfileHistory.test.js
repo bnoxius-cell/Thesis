@@ -1,41 +1,42 @@
 import { test, expect } from 'vitest';
-import { createProfiles, advanceProfile, comparePair, readSnapshot } from '@/features/facecheck/testProfileHistory.js';
+import { createProfiles, updateProfile } from '@/features/facecheck/testProfileHistory.js';
+import { compareWithBaseline, compareToUsual, summarize } from '@/features/facecheck/engine/faceSignal.js';
 
-
-test('a full rotation preserves one independent score per account', () => {
-    let session = createProfiles();
+test('each account starts with independent consent and retains the full camera measurement', () => {
+    const samples = Array.from({ length: 200 }, (_, i) => ({
+        at: i * 100, luma: 140, face: { expressions: { neutral: 1 }, eyeOpenness: 0.3 },
+    }));
+    const { reading } = summarize(samples, 20000);
+    expect(reading).toMatchObject({ quality: 1, blinkPerMin: 0, modelVersion: expect.any(String) });
+    let state = createProfiles();
     for (let i = 0; i < 12; i++) {
-        expect(session.index).toBe(i);
-        expect(session.histories[i]).toEqual([]);
-        session = advanceProfile(session, { tension: i, quality: 1 }, true);
+        expect(state.index).toBe(i);
+        expect(state.accounts[i]).toEqual({ consent: false, readings: [] });
+        state = updateProfile(state, { type: 'consent' });
+        state = updateProfile(state, { type: 'next', reading, time: i });
     }
-    expect(session.index).toBe(0);
-    session.histories.forEach((history, i) => expect(history).toEqual([{ tension: i }]));
-    expect(createProfiles().histories.every(history => !history.length)).toBe(true);
-});
-
-test('a single picture produces a score and unusable photos give no score', async () => {
-    const detect = async () => ({ expressions: { sad: 0.5, neutral: 0.5 } });
-    expect(await readSnapshot({}, detect, () => 120)).toEqual({ reading: { tension: 40 } });
-    expect(await readSnapshot({}, detect, () => 0)).toEqual({ failure: 'too-dark' });
-    expect(await readSnapshot({}, async () => null, () => 120)).toEqual({ failure: 'no-face' });
-});
-
-test('all 12 accounts compare against their own first picture and reject a third', () => {
-    let session = createProfiles();
-    for (let i = 0; i < 12; i++) session = advanceProfile(session, { tension: i }, true);
-    for (let i = 0; i < 12; i++) session = advanceProfile(session, { tension: i + 20 }, true);
-    for (let i = 0; i < 12; i++) session = advanceProfile(session, { tension: 99 }, true);
-    session.histories.forEach((pair, i) => {
-        expect(pair).toEqual([{ tension: i }, { tension: i + 20 }]);
-        expect(comparePair(...pair)).toBe('More tense');
-        expect(comparePair(pair[1], pair[0])).toBe('More relaxed');
+    expect(state.index).toBe(0);
+    state.accounts.forEach((account, i) => {
+        expect(account.readings).toEqual([{ ...reading, createdAt: i }]);
     });
 });
 
-test('a cancelled second picture keeps the first score', () => {
-    const first = advanceProfile(createProfiles(), { tension: 0 }, false);
-    expect(first.index).toBe(0);
-    expect(advanceProfile(first, null, true).histories[0]).toEqual([{ tension: 0 }]);
-    expect(comparePair(first.histories[0][0], { tension: 10 })).toBe('About the same');
+test('only two completed checks count and only the selected history can be deleted', () => {
+    let state = createProfiles();
+    state = updateProfile(state, { type: 'consent' });
+    for (const tension of [20, 80, 99]) {
+        state = updateProfile(state, { type: 'save', reading: { tension }, time: tension });
+    }
+    const pair = state.accounts[0].readings;
+    expect(pair.map(item => item.tension)).toEqual([20, 80]);
+    expect(compareWithBaseline(pair[1], pair[0].tension).kind).toBe('more-tense');
+    expect(compareWithBaseline(pair[0], pair[1].tension).kind).toBe('more-relaxed');
+    expect(compareWithBaseline(pair[0], 30).kind).toBe('usual');
+    expect(compareToUsual(pair[1], [pair[0]]).kind).toBe('learning');
+    state = updateProfile(state, { type: 'delete' });
+    expect(state.accounts[0].readings).toEqual([pair[0]]);
+    state = updateProfile(state, { type: 'next', reading: null });
+    expect(state.accounts[1].readings).toEqual([]);
+    expect(state.accounts[0].readings).toEqual([pair[0]]);
+    expect(createProfiles().accounts[0].readings).toEqual([]);
 });

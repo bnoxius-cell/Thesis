@@ -8,7 +8,7 @@ import ScreenHeading from "./ScreenHeading";
 // The first screen (Figma 469:1756): what the face check does and keeps, and its own tick, separate
 // from the Terms. Turn on stays off until the box is ticked. The tick is not remembered: it is only
 // ever asked once, and withdrawing starts this screen over.
-export default function ConsentScreen({ busy, error, onTurnOn, onNotNow }) {
+export default function ConsentScreen({ busy, error, onTurnOn, onNotNow, local = false }) {
   const [agreed, setAgreed] = useState(false);
 
   return (
@@ -27,7 +27,7 @@ export default function ConsentScreen({ busy, error, onTurnOn, onNotNow }) {
           {ACCURACY_NOTE} {NEVER_CHANGES}
         </CheckInFact>
         <CheckInFact icon={Trash2} title="You stay in control">
-          Turn it off or delete your readings any time in Settings, under Privacy.
+          {local ? "Delete a reading on the result screen. Leaving this page clears the readings." : "Turn it off or delete your readings any time in Settings, under Privacy."}
         </CheckInFact>
       </Card>
       <label className="fc-agree">

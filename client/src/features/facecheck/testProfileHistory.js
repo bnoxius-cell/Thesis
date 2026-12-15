@@ -1,25 +1,20 @@
-import { expressionTension, MIN_LUMA, USUAL_BAND } from "./engine/faceSignal";
-
-export async function readSnapshot(frame, detect, readLuma) {
-  if (readLuma(frame) < MIN_LUMA) return { failure: "too-dark" };
-  const face = await detect(frame);
-  if (!face) return { failure: "no-face" };
-  return { reading: { tension: Math.round(100 * expressionTension(face.expressions)) } };
-}
-
-export function comparePair(first, second) {
-  const change = second.tension - first.tension;
-  if (change > USUAL_BAND) return "More tense";
-  if (change < -USUAL_BAND) return "More relaxed";
-  return "About the same";
-}
-
 export function createProfiles() {
-  return { index: 0, histories: Array.from({ length: 12 }, () => []) };
+  return {
+    index: 0,
+    accounts: Array.from({ length: 12 }, () => ({ consent: false, readings: [] })),
+  };
 }
 
-export function advanceProfile({ index, histories }, reading, next) {
-  const updated = histories.slice();
-  if (reading && histories[index].length < 2) updated[index] = [...histories[index], { tension: reading.tension }];
-  return { index: next ? (index + 1) % histories.length : index, histories: updated };
+export function updateProfile(state, { type, reading, time }) {
+  const { index, accounts } = state;
+  const account = accounts[index];
+  const updated = accounts.slice();
+  if (type === "consent") {
+    updated[index] = { ...account, consent: true };
+  } else if (type === "delete") {
+    updated[index] = { ...account, readings: account.readings.slice(0, -1) };
+  } else if (reading && account.consent && account.readings.length < 2) {
+    updated[index] = { ...account, readings: [...account.readings, { ...reading, createdAt: time }] };
+  }
+  return { accounts: updated, index: type === "next" ? (index + 1) % accounts.length : index };
 }

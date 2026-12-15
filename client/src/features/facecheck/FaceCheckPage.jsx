@@ -1,5 +1,6 @@
 import FaceCheckHeader from "@/shared/ui/FaceCheckHeader";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { createProfiles, updateProfile } from "./testProfileHistory";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/shared/ui";
 import { giveFaceConsent, hasFaceConsent } from "@/shared/api/face";
@@ -13,7 +14,6 @@ import CameraPreview from "./CameraPreview";
 import { CaptureBody, CaptureHeading } from "./CaptureScreen";
 import ConsentScreen from "./ConsentScreen";
 import FailureScreen from "./FailureScreen";
-import TestProfiles from "./TestProfiles";
 import LoadingScreen from "./LoadingScreen";
 import PermissionScreen from "./PermissionScreen";
 import ResultScreen from "./ResultScreen";
@@ -38,25 +38,30 @@ function useCheckInLink() {
 // 20 second check and the result. It saves nothing on any failure. The camera is only ever on inside
 // useFaceCheck, which turns it off on leaving, so Exit, Esc and every route change are safe.
 export default function FaceCheckPage() {
-  const [params] = useSearchParams();
-  const testing = params.get("test") === "1";
   usePageTitle("Face check");
-  return <FaceCheckSession key={String(testing)} testing={testing} />;
+  const [params] = useSearchParams();
+  return params.get("test") === "1" ? <ProfileSession /> : <FaceCheckSession />;
 }
 
-function FaceCheckSession({ testing }) {
+function ProfileSession() {
+  const [{ accounts, index }, dispatch] = useReducer(updateProfile, null, createProfiles);
+  return <FaceCheckSession key={index} profile={accounts[index]} dispatch={dispatch} />;
+}
+
+function FaceCheckSession({ profile, dispatch }) {
   const navigate = useNavigate();
   const from = useLocation().state?.from;
   const checkIn = useCheckInLink();
   const { userData, getUserData } = useAuth();
   const camera = hasCamera();
-  const check = useFaceCheck({ snapshot: testing });
+  const check = useFaceCheck();
   const { status, start, stop } = check;
   const [consenting, setConsenting] = useState(false);
   const [consentError, setConsentError] = useState("");
-  const autoStarted = useRef(false);
+  const autoStarted = useRef(Boolean(profile?.consent));
 
-  const hasConsent = hasFaceConsent(userData);
+  const hasConsent = profile ? profile.consent : hasFaceConsent(userData);
+  const complete = profile?.readings.length === 2;
   const idle = status === "idle";
   const sampling = status === "sampling";
 
@@ -76,7 +81,7 @@ function FaceCheckSession({ testing }) {
 
   // A browser that already allows this site's camera goes straight to the check: the explainer is for
   // the first time. Only once per visit, so Cancel and Stop don't start it again.
-  const canAutoStart = !testing && hasConsent && camera && idle;
+  const canAutoStart = hasConsent && camera && idle && !complete;
   useEffect(() => {
     if (!canAutoStart || autoStarted.current) return undefined;
     let live = true;
@@ -92,6 +97,10 @@ function FaceCheckSession({ testing }) {
   }, [canAutoStart, start]);
 
   const turnOn = async () => {
+    if (profile) {
+      dispatch({ type: "consent" });
+      return;
+    }
     setConsenting(true);
     setConsentError("");
     const { error } = await giveFaceConsent();
@@ -102,13 +111,29 @@ function FaceCheckSession({ testing }) {
     else if (!refreshed) setConsentError("Face check is on, but we couldn't refresh your account. Tap Turn on face check to try again.");
   };
 
+  const nextAccount = () => {
+    stop();
+    dispatch({ type: "next", reading: check.reading, time: Date.now() });
+  };
+
+  const finishReading = () => {
+    if (complete || profile.readings.length === 1) return nextAccount();
+    dispatch({ type: "save", reading: check.reading, time: Date.now() });
+    stop();
+  };
+
+  const discard = () => {
+    if (complete) dispatch({ type: "delete" });
+    stop();
+  };
+
   // Which screen is up. `head` is the one screen with words above the picture; the rest is all `body`.
   let screen = "wait";
   let head = null;
   let body = null;
-  if (testing) {
-    screen = "testing";
-    body = <TestProfiles check={check} camera={camera} onLeave={leave} />;
+  if (profile && (complete || status === "done")) {
+    screen = "result";
+    body = <ResultScreen reading={check.reading ?? profile.readings[1]} profile={profile} onLeave={finishReading} onDiscard={discard} />;
   } else if (!camera && idle) {
     screen = "no-camera";
     body = <FailureScreen failure="no-camera" backLabel="Back to Wellbeing" onLeave={leave} />;
@@ -129,7 +154,7 @@ function FaceCheckSession({ testing }) {
     body = <CaptureBody progress={check.progress} hint={check.hint} onStop={stop} />;
   } else if (!hasConsent) {
     screen = "consent";
-    body = <ConsentScreen busy={consenting} error={consentError} onTurnOn={turnOn} onNotNow={leave} />;
+    body = <ConsentScreen local={Boolean(profile)} busy={consenting} error={consentError} onTurnOn={turnOn} onNotNow={leave} />;
   } else {
     screen = "permission";
     body = <PermissionScreen onStart={start} onNotNow={leave} />;
@@ -137,13 +162,13 @@ function FaceCheckSession({ testing }) {
 
   return (
     <div className="checkin">
-      <FaceCheckHeader individual>
+      <FaceCheckHeader individual onNext={profile ? nextAccount : undefined}>
         <Button variant="ghost" onClick={leave}>Exit</Button>
       </FaceCheckHeader>
       <div className="checkin-main">
         <div className="checkin-column fc-column">
           {head && <div className="fc-screen">{head}</div>}
-          {!testing && <CameraPreview videoRef={check.videoRef} live={sampling} />}
+          <CameraPreview videoRef={check.videoRef} live={sampling} />
           {body && <div className="fc-screen" key={screen}>{body}</div>}
         </div>
       </div>

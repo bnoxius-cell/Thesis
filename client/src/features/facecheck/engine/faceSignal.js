@@ -144,7 +144,10 @@ export function summarize(samples, elapsedMs) {
 export function compareToUsual(reading, previous = []) {
   const earlier = previous.map((item) => item?.tension).filter(Number.isFinite);
   if (earlier.length < READINGS_FOR_USUAL) return { kind: "learning", needed: READINGS_FOR_USUAL - earlier.length };
-  const usual = median(earlier);
+  return compareWithBaseline(reading, median(earlier));
+}
+
+export function compareWithBaseline(reading, usual) {
   const difference = reading.tension - usual;
   let kind = "usual";
   if (difference > USUAL_BAND) kind = "more-tense";

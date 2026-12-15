@@ -6,7 +6,7 @@ import { deleteFaceReading, saveFaceReading } from "@/shared/api/face";
 import { QUESTIONNAIRES } from "@/features/checkin/questionnaires";
 import { resultWords } from "@/features/checkin/resultWords";
 import { ACCURACY_NOTE, NEVER_CHANGES } from "./copy";
-import { compareToUsual, READINGS_FOR_USUAL } from "./engine/faceSignal";
+import { compareToUsual, compareWithBaseline, READINGS_FOR_USUAL } from "./engine/faceSignal";
 import { COMPARISON_WORDS, SCALE_STEPS } from "./readingWords";
 import ScreenHeading from "./ScreenHeading";
 import { disagreesWithSurvey } from "./surveyAgreement";
@@ -77,7 +77,28 @@ function Estimate({ earlier, comparison }) {
 // result shows, so leaving any way keeps it; Delete this reading removes it from the server again.
 //   reading   useFaceCheck's reading
 //   checkIn   null, or { kind, id, score } when it followed a check-in (score may be missing)
-export default function ResultScreen({ reading, checkIn, onLeave }) {
+export default function ResultScreen({ reading, checkIn, onLeave, profile, onDiscard }) {
+  if (profile) {
+    const first = profile.readings[0];
+    const comparison = first && compareWithBaseline(reading, first.tension);
+    return (
+      <ResultView
+        onLeave={onLeave}
+        remove={onDiscard}
+        estimate={
+          <>
+            <p className="fc-estimate__headline">{reading.tension}/100</p>
+            {comparison && <Scale kind={comparison.kind} />}
+            {first && <p className="fc-estimate__note">Compared with your first face check ({first.tension}/100).</p>}
+          </>
+        }
+      />
+    );
+  }
+  return <SavedResult reading={reading} checkIn={checkIn} onLeave={onLeave} />;
+}
+
+function SavedResult({ reading, checkIn, onLeave }) {
   const earlier = useFaceReadings({ limit: USUAL_FROM });
   // { status: "saving" }, { status: "saved", id } or { status: "failed", error, refused }.
   const [saved, setSaved] = useState(SAVING);
@@ -132,6 +153,20 @@ export default function ResultScreen({ reading, checkIn, onLeave }) {
   const error = failed ? saved.error : deleteError;
 
   return (
+    <ResultView
+      title={title} onLeave={onLeave} remove={remove}
+      checkIn={checkIn} questionnaire={questionnaire} hasScore={hasScore} differs={differs}
+      saving={saving} deleting={deleting} failed={failed} error={error} retry={retry} saved={saved}
+      estimate={<Estimate earlier={earlier} comparison={comparison} />}
+    />
+  );
+}
+
+function ResultView({
+  title = "Your face check is done", onLeave, remove, estimate,
+  checkIn, questionnaire, hasScore, differs, saving, deleting, failed, error, retry, saved,
+}) {
+  return (
     <>
       <ScreenHeading icon={ScanFace} eyebrow="Face check result" title={title} />
       <Card className="checkin-card fc-side">
@@ -150,7 +185,7 @@ export default function ResultScreen({ reading, checkIn, onLeave }) {
         )}
         <div className="fc-side__part">
           <p className="fc-side__label">Estimate of how tense your face looked</p>
-          <Estimate earlier={earlier} comparison={comparison} />
+          {estimate}
         </div>
       </Card>
       {differs && (
