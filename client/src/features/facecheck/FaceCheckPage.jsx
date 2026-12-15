@@ -1,3 +1,4 @@
+import FaceCheckHeader from "@/shared/ui/FaceCheckHeader";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/shared/ui";
@@ -126,10 +127,9 @@ export default function FaceCheckPage() {
 
   return (
     <div className="checkin">
-      <header className="checkin-top">
+      <FaceCheckHeader individual>
         <Button variant="ghost" onClick={leave}>Exit</Button>
-        <span className="checkin-top__label">Face check</span>
-      </header>
+      </FaceCheckHeader>
       <div className="checkin-main">
         <div className="checkin-column fc-column">
           {head && <div className="fc-screen">{head}</div>}

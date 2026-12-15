@@ -1,0 +1,31 @@
+@layer pages {
+  .face-check-header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+  }
+
+  .face-check-header .classroom-exit {
+    align-self: center;
+    margin: 0;
+  }
+
+  .face-check-header__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--text-primary);
+    font: 600 var(--text-lg) / 26px var(--font-ui);
+  }
+
+  .face-check-header .checkin-top__label {
+    margin-inline-start: auto;
+  }
+
+  @media (max-width: 380px) {
+    .face-check-header .checkin-top__label {
+      display: none;
+    }
+  }
+}

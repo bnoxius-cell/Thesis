@@ -1,3 +1,4 @@
+import FaceCheckHeader from "@/shared/ui/FaceCheckHeader";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
@@ -124,7 +125,9 @@ function Scan({ row }) {
 
   return (
     <div className="classroom-focus">
-      <button type="button" className="classroom-exit" onClick={leave} disabled={saving}>Exit</button>
+      <FaceCheckHeader>
+        <button type="button" className="classroom-exit" onClick={leave} disabled={saving}>Exit</button>
+      </FaceCheckHeader>
       <div key={screen} className="classroom-focus__screen">
         {step === "pick" && (
           <>

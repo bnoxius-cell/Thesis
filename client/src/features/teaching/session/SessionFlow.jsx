@@ -1,3 +1,4 @@
+import FaceCheckHeader from "@/shared/ui/FaceCheckHeader";
 import { useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button, Card, ConfirmDialog, Field, FocusHeading, Segment } from "@/shared/ui";
@@ -180,9 +181,11 @@ function Session({ row }) {
 
   return (
     <div className="classroom-focus">
-      <button type="button" className="classroom-exit" onClick={exit} disabled={step === "saving" || step === "done"}>
-        Exit
-      </button>
+      <FaceCheckHeader>
+        <button type="button" className="classroom-exit" onClick={exit} disabled={step === "saving" || step === "done"}>
+          Exit
+        </button>
+      </FaceCheckHeader>
       {/* One key per screen, so each arrives with the quiet fade and takes focus. */}
       <div key={screen} className="classroom-focus__screen">
         {step === "ready" && <Before choice={session.choice} startError={session.startError} onStart={session.start} />}

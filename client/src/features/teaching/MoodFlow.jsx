@@ -1,3 +1,4 @@
+import FaceCheckHeader from "@/shared/ui/FaceCheckHeader";
 import { useState } from "react";
 import { BusySpinner, Button, Card, CheckRow, Field, FocusHeading, ProgressBar, Segment } from "@/shared/ui";
 import { MOOD_MOMENTS } from "@/shared/lib/classScanWords";
@@ -148,7 +149,9 @@ function Mood({ row }) {
 
   return (
     <div className="classroom-focus">
-      <button type="button" className="classroom-exit" onClick={leave} disabled={saving}>Exit</button>
+      <FaceCheckHeader>
+        <button type="button" className="classroom-exit" onClick={leave} disabled={saving}>Exit</button>
+      </FaceCheckHeader>
       <div key={screen} className="classroom-focus__screen">
         {step === "confirm" && <Confirm name={row.name} onContinue={mood.confirm} />}
         {step === "pick" && (
