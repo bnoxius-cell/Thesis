@@ -40,3 +40,21 @@ test('only two completed checks count and only the selected history can be delet
     expect(state.accounts[0].readings).toEqual([pair[0]]);
     expect(createProfiles().accounts[0].readings).toEqual([]);
 });
+
+test('previous wraps, preserves a completed reading and allows a retake without changing neighbors', () => {
+    let state = createProfiles();
+    state = updateProfile(state, { type: 'consent' });
+    state = updateProfile(state, { type: 'previous', reading: { tension: 23 }, time: 1 });
+    expect(state.index).toBe(11);
+    expect(state.accounts[11].readings).toEqual([]);
+    state = updateProfile(state, { type: 'next' });
+    state = updateProfile(state, { type: 'next', reading: { tension: 41 }, time: 2 });
+    state = updateProfile(state, { type: 'previous' });
+    expect(state.index).toBe(0);
+    expect(state.review).toBe(true);
+    state = updateProfile(state, { type: 'delete' });
+    expect(state.review).toBe(false);
+    state = updateProfile(state, { type: 'next', reading: { tension: 18 }, time: 3 });
+    expect(state.accounts[0].readings.map(r => r.tension)).toEqual([23, 18]);
+    expect(state.accounts[1].readings).toEqual([]);
+});

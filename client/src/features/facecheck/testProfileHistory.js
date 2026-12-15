@@ -16,5 +16,10 @@ export function updateProfile(state, { type, reading, time }) {
   } else if (reading && account.consent && account.readings.length < 2) {
     updated[index] = { ...account, readings: [...account.readings, { ...reading, createdAt: time }] };
   }
-  return { accounts: updated, index: type === "next" ? (index + 1) % accounts.length : index };
+  const step = type === "previous" ? -1 : type === "next" ? 1 : 0;
+  return {
+    accounts: updated,
+    index: (index + step + accounts.length) % accounts.length,
+    review: type === "previous",
+  };
 }

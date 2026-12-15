@@ -79,7 +79,7 @@ function Estimate({ earlier, comparison }) {
 //   checkIn   null, or { kind, id, score } when it followed a check-in (score may be missing)
 export default function ResultScreen({ reading, checkIn, onLeave, profile, onDiscard }) {
   if (profile) {
-    const first = profile.readings[0];
+    const first = profile.readings[0] !== reading ? profile.readings[0] : null;
     const comparison = first && compareWithBaseline(reading, first.tension);
     return (
       <ResultView

@@ -1,8 +1,10 @@
 import Logo from "@/assets/logo.png";
 import Button from "./Button";
+import IconButton from "./IconButton";
+import { ArrowLeft } from "lucide-react";
 import "./FaceCheckHeader.css";
 
-export default function FaceCheckHeader({ children, individual = false, onNext }) {
+export default function FaceCheckHeader({ children, individual = false, onNext, onPrevious }) {
   return (
     <header className={individual ? "checkin-top face-check-header" : "face-check-header"}>
       {children}
@@ -11,7 +13,12 @@ export default function FaceCheckHeader({ children, individual = false, onNext }
         StressCare
       </span>
       {individual && <span className="checkin-top__label">Face check</span>}
-      {onNext && <Button variant="secondary" onClick={onNext}>Next account</Button>}
+      {onNext && (
+        <div className="face-check-header__accounts">
+          {onPrevious && <IconButton icon={ArrowLeft} label="Previous account" onClick={onPrevious} />}
+          <Button variant="secondary" onClick={onNext}>Next account</Button>
+        </div>
+      )}
     </header>
   );
 }

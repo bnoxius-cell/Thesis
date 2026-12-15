@@ -1,6 +1,7 @@
 import FaceCheckHeader from "@/shared/ui/FaceCheckHeader";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { createProfiles, updateProfile } from "./testProfileHistory";
+import ScoreExamples from "./ScoreExamples";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/shared/ui";
 import { giveFaceConsent, hasFaceConsent } from "@/shared/api/face";
@@ -40,15 +41,16 @@ function useCheckInLink() {
 export default function FaceCheckPage() {
   usePageTitle("Face check");
   const [params] = useSearchParams();
+  if (params.get("test") === "1" && params.get("demo") === "1") return <ScoreExamples />;
   return params.get("test") === "1" ? <ProfileSession /> : <FaceCheckSession />;
 }
 
 function ProfileSession() {
-  const [{ accounts, index }, dispatch] = useReducer(updateProfile, null, createProfiles);
-  return <FaceCheckSession key={index} profile={accounts[index]} dispatch={dispatch} />;
+  const [{ accounts, index, review }, dispatch] = useReducer(updateProfile, null, createProfiles);
+  return <FaceCheckSession key={index} profile={accounts[index]} review={review} dispatch={dispatch} />;
 }
 
-function FaceCheckSession({ profile, dispatch }) {
+function FaceCheckSession({ profile, review, dispatch }) {
   const navigate = useNavigate();
   const from = useLocation().state?.from;
   const checkIn = useCheckInLink();
@@ -62,6 +64,7 @@ function FaceCheckSession({ profile, dispatch }) {
 
   const hasConsent = profile ? profile.consent : hasFaceConsent(userData);
   const complete = profile?.readings.length === 2;
+  const reviewingFirst = review && profile?.readings.length === 1;
   const idle = status === "idle";
   const sampling = status === "sampling";
 
@@ -111,19 +114,20 @@ function FaceCheckSession({ profile, dispatch }) {
     else if (!refreshed) setConsentError("Face check is on, but we couldn't refresh your account. Tap Turn on face check to try again.");
   };
 
-  const nextAccount = () => {
+  const switchAccount = (type) => {
     stop();
-    dispatch({ type: "next", reading: check.reading, time: Date.now() });
+    dispatch({ type, reading: check.reading, time: Date.now() });
   };
 
   const finishReading = () => {
-    if (complete || profile.readings.length === 1) return nextAccount();
+    if (reviewingFirst) return dispatch({ type: "continue" });
+    if (complete || profile.readings.length === 1) return switchAccount("next");
     dispatch({ type: "save", reading: check.reading, time: Date.now() });
     stop();
   };
 
   const discard = () => {
-    if (complete) dispatch({ type: "delete" });
+    if (complete || reviewingFirst) dispatch({ type: "delete" });
     stop();
   };
 
@@ -131,9 +135,9 @@ function FaceCheckSession({ profile, dispatch }) {
   let screen = "wait";
   let head = null;
   let body = null;
-  if (profile && (complete || status === "done")) {
+  if (profile && (complete || reviewingFirst || status === "done")) {
     screen = "result";
-    body = <ResultScreen reading={check.reading ?? profile.readings[1]} profile={profile} onLeave={finishReading} onDiscard={discard} />;
+    body = <ResultScreen reading={check.reading ?? profile.readings.at(-1)} profile={profile} onLeave={finishReading} onDiscard={discard} />;
   } else if (!camera && idle) {
     screen = "no-camera";
     body = <FailureScreen failure="no-camera" backLabel="Back to Wellbeing" onLeave={leave} />;
@@ -162,7 +166,11 @@ function FaceCheckSession({ profile, dispatch }) {
 
   return (
     <div className="checkin">
-      <FaceCheckHeader individual onNext={profile ? nextAccount : undefined}>
+      <FaceCheckHeader
+        individual
+        onNext={profile ? () => switchAccount("next") : undefined}
+        onPrevious={profile ? () => switchAccount("previous") : undefined}
+      >
         <Button variant="ghost" onClick={leave}>Exit</Button>
       </FaceCheckHeader>
       <div className="checkin-main">

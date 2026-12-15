@@ -23,6 +23,13 @@
     margin-inline-start: auto;
   }
 
+  .face-check-header__accounts {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-inline-start: auto;
+  }
+
   @media (max-width: 380px) {
     .face-check-header .checkin-top__label {
       display: none;
