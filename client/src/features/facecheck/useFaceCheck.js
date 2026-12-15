@@ -4,7 +4,6 @@ import { CameraError, attachCamera, detachCamera, openCamera, stopCamera } from 
 import { loadDetector } from "./engine/detector";
 import { CHECK_MS } from "./engine/faceSignal";
 import { sampleFace } from "./engine/sampler";
-import { readSnapshot } from "./testProfileHistory";
 
 const IDLE = Object.freeze({ status: "idle", progress: 0, hint: null, reading: null, failure: null });
 const failed = (failure) => ({ ...IDLE, status: "failed", failure });
@@ -26,7 +25,7 @@ const FAILURE_AT = Object.freeze({ starting: "camera-failed", loading: "load-fai
 //   start()   starts a check (again after done or failed); ignored while one runs
 //   stop()    stops any check and goes back to idle
 // Options: durationMs (default 20 s); onSample(sample) for every frame, for /dev/face only.
-export default function useFaceCheck({ durationMs = CHECK_MS, onSample, snapshot = false } = {}) {
+export default function useFaceCheck({ durationMs = CHECK_MS, onSample } = {}) {
   const videoRef = useRef(null);
   const runRef = useRef(null);
   const onSampleRef = useRef(onSample);
@@ -77,11 +76,6 @@ export default function useFaceCheck({ durationMs = CHECK_MS, onSample, snapshot
       signal.throwIfAborted();
 
       step = "sampling";
-      if (snapshot) {
-        run.detect = detect;
-        setState({ ...IDLE, status: "preview" });
-        return;
-      }
       setState((current) => ({ ...current, status: step }));
       const result = await sampleFace({
         video,
@@ -94,7 +88,6 @@ export default function useFaceCheck({ durationMs = CHECK_MS, onSample, snapshot
           onSampleRef.current?.(sample);
         },
       });
-      signal.throwIfAborted();
       release(run);
       setState(result.reading ? { ...IDLE, status: "done", progress: 1, reading: result.reading } : failed(result.failure));
     } catch (error) {
@@ -104,29 +97,7 @@ export default function useFaceCheck({ durationMs = CHECK_MS, onSample, snapshot
       console.error("Face check failed", error);
       setState(failed(error instanceof CameraError ? error.reason : FAILURE_AT[step]));
     }
-  }, [durationMs, release, snapshot]);
-
-  const takePicture = async () => {
-    const run = runRef.current;
-    if (!run?.detect) return;
-    const detect = run.detect;
-    run.detect = null;
-    setState({ ...IDLE, status: "analyzing" });
-    try {
-      const video = videoRef.current;
-      const frame = document.createElement("canvas");
-      frame.width = video.videoWidth;
-      frame.height = video.videoHeight;
-      frame.getContext("2d").drawImage(video, 0, 0);
-      stopCamera(run.stream);
-      detachCamera(video);
-      const result = await readSnapshot(frame, detect, createLumaReader());
-      if (runRef.current !== run) return;
-      finish(result.failure ? failed(result.failure) : { ...IDLE, status: "done", reading: result.reading });
-    } catch {
-      if (runRef.current === run) finish(failed("check-failed"));
-    }
-  };
+  }, [durationMs, release]);
 
   useEffect(() => {
     const onVisibility = () => {
@@ -139,5 +110,5 @@ export default function useFaceCheck({ durationMs = CHECK_MS, onSample, snapshot
     };
   }, [finish]);
 
-  return { ...state, videoRef, start, stop, takePicture };
+  return { ...state, videoRef, start, stop };
 }

@@ -2,14 +2,6 @@
    focus screen, so the page, the column, the headings and the buttons come from checkin.css; this is
    what is only here: the camera picture, the countdown, the result card and the small pieces. Tokens only. */
 @layer pages {
-  .fc-test-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-  }
-
   .fc-column {
     max-width: 560px;
   }

@@ -13,7 +13,6 @@ import CameraPreview from "./CameraPreview";
 import { CaptureBody, CaptureHeading } from "./CaptureScreen";
 import ConsentScreen from "./ConsentScreen";
 import FailureScreen from "./FailureScreen";
-import TestProfiles from "./TestProfiles";
 import LoadingScreen from "./LoadingScreen";
 import PermissionScreen from "./PermissionScreen";
 import ResultScreen from "./ResultScreen";
@@ -38,19 +37,13 @@ function useCheckInLink() {
 // 20 second check and the result. It saves nothing on any failure. The camera is only ever on inside
 // useFaceCheck, which turns it off on leaving, so Exit, Esc and every route change are safe.
 export default function FaceCheckPage() {
-  const [params] = useSearchParams();
-  const testing = params.get("test") === "1";
-  usePageTitle(testing ? "Face check testing" : "Face check");
-  return <FaceCheckSession key={String(testing)} testing={testing} />;
-}
-
-function FaceCheckSession({ testing }) {
+  usePageTitle("Face check");
   const navigate = useNavigate();
   const from = useLocation().state?.from;
   const checkIn = useCheckInLink();
   const { userData, getUserData } = useAuth();
   const camera = hasCamera();
-  const check = useFaceCheck({ snapshot: testing });
+  const check = useFaceCheck();
   const { status, start, stop } = check;
   const [consenting, setConsenting] = useState(false);
   const [consentError, setConsentError] = useState("");
@@ -76,7 +69,7 @@ function FaceCheckSession({ testing }) {
 
   // A browser that already allows this site's camera goes straight to the check: the explainer is for
   // the first time. Only once per visit, so Cancel and Stop don't start it again.
-  const canAutoStart = !testing && hasConsent && camera && idle;
+  const canAutoStart = hasConsent && camera && idle;
   useEffect(() => {
     if (!canAutoStart || autoStarted.current) return undefined;
     let live = true;
@@ -106,10 +99,7 @@ function FaceCheckSession({ testing }) {
   let screen = "wait";
   let head = null;
   let body = null;
-  if (testing) {
-    screen = "testing";
-    body = <TestProfiles check={check} camera={camera} onLeave={leave} />;
-  } else if (!camera && idle) {
+  if (!camera && idle) {
     screen = "no-camera";
     body = <FailureScreen failure="no-camera" backLabel="Back to Wellbeing" onLeave={leave} />;
   } else if (userData === null) {
@@ -143,7 +133,7 @@ function FaceCheckSession({ testing }) {
       <div className="checkin-main">
         <div className="checkin-column fc-column">
           {head && <div className="fc-screen">{head}</div>}
-          {!testing && <CameraPreview videoRef={check.videoRef} live={sampling} />}
+          <CameraPreview videoRef={check.videoRef} live={sampling} />
           {body && <div className="fc-screen" key={screen}>{body}</div>}
         </div>
       </div>
